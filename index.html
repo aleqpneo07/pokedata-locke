@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PokéData Locke — Pokédex Rápida, Tracker Nuzlocke/Randomlocke y Lector de Saves</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Navigation -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#bulbasaur" class="brand" id="brand-home" title="Ir a Bulbasaur">
+        <span class="brand-icon" aria-hidden="true">
+          <img src="assets/logo.png" alt="PokéData Locke" class="brand-logo-img" width="42" height="42" />
+        </span>
+        <span class="brand-text">
+          <strong>PokéData Locke</strong>
+          <small id="dataset-badge">Cargando…</small>
+        </span>
+      </a>
+
+      <!-- Global Search -->
+      <div class="search-wrap" id="search-wrap">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+          <input
+            type="text"
+            id="global-search"
+            placeholder="Buscar Pokémon, Mega, Gigamax, Alola o #…"
+            autocomplete="off"
+            aria-label="Buscar Pokémon"
+          />
+          <button type="button" id="search-clear" class="search-clear hidden" aria-label="Limpiar búsqueda">✕</button>
+          <kbd class="search-kbd">/</kbd>
+        </div>
+        <div id="search-dropdown" class="search-dropdown hidden" role="listbox"></div>
+      </div>
+
+      <!-- Header Actions -->
+      <nav class="topbar-actions">
+        <button type="button" class="btn btn-ghost" id="btn-typechart" title="Tabla completa de 18 tipos y calculadora">
+          <span class="btn-emoji">🛡️</span>
+          <span class="btn-label">Tabla de Tipos</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-open-compare" title="Comparar 2 o 3 Pokémon">
+          <span class="btn-emoji">⚔️</span>
+          <span class="btn-label">Comparar</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-random" title="Pokémon aleatorio">
+          <span class="btn-emoji">🎲</span>
+          <span class="btn-label">Aleatorio</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="btn-theme" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          🌙
+        </button>
+      </nav>
+    </div>
+
+    <!-- Primary Second-Screen Tabs -->
+    <div class="tabs-bar">
+      <div class="container tabs-inner" id="main-tabs" role="tablist">
+        <button type="button" class="main-tab active" data-tab="pokedex" role="tab">🔍 Pokédex</button>
+        <button type="button" class="main-tab" data-tab="team" role="tab">
+          🎒 Equipo &amp; PC <span class="tab-pill" id="tab-team-count">0/6</span>
+        </button>
+        <button type="button" class="main-tab" data-tab="tracker" role="tab">
+          🗺️ Tracker Locke <span class="tab-pill" id="tab-cap-pill">Cap 15</span>
+        </button>
+        <button type="button" class="main-tab" data-tab="combat" role="tab">⚡ Combate</button>
+        <button type="button" class="main-tab" data-tab="arena" role="tab">
+          🏟️ Arena Showdown <span class="tab-pill hidden" id="tab-arena-pill">⚔️ Reto</span>
+        </button>
+        <button type="button" class="main-tab" data-tab="cards" role="tab">🃏 Cartas</button>
+        <button type="button" class="main-tab" data-tab="social" role="tab">
+          🎲 Colegas <span class="tab-pill hidden" id="tab-room-pill">🟢 Online</span>
+        </button>
+        <button type="button" class="main-tab" data-tab="save" role="tab">💾 Cargar Save</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="loading-banner" class="loading-banner">
+      Cargando base de datos oficial de Pokémon y movimientos…
+    </div>
+
+    <!-- TAB 1: POKÉDEX RÁPIDA DE COMBATE -->
+    <div id="tab-pokedex" class="tab-panel">
+      <section id="pokemon-detail" class="detail-shell hidden" aria-live="polite">
+        <div id="form-switcher" class="form-switcher hidden"></div>
+
+        <div class="detail-grid">
+          <!-- Left Column: Identity, Artwork, Types, Overrides, Abilities -->
+          <aside class="card identity-card">
+            <div class="identity-head">
+              <div class="dex-meta">
+                <span class="dex-num" id="det-num">#0001</span>
+                <span class="meta-pill" id="det-gen">Gen 1</span>
+                <span class="meta-pill override-pill hidden" id="override-active-badge">🎲 Override Randomizer</span>
+              </div>
+              <h1 class="poke-title" id="det-name">Bulbasaur</h1>
+              <p class="poke-subtitle hidden" id="det-subtitle"></p>
+            </div>
+
+            <div class="artwork-stage" id="artwork-stage">
+              <div class="artwork-glow" id="artwork-glow"></div>
+              <div class="sprite-frame">
+                <img id="det-sprite" src="" alt="" class="poke-sprite" />
+              </div>
+              <div class="stage-controls">
+                <button type="button" class="toggle-chip active" id="btn-animated" title="Alternar sprite animado o estático">🎬 Animado</button>
+                <button type="button" class="toggle-chip" id="btn-shiny" title="Ver versión Shiny">✨ Shiny</button>
+                <button type="button" class="toggle-chip dynamax-chip" id="btn-dynamax" title="Simular Dinamax (PS ×2 en Nivel 10)">💥 Dinamax</button>
+                <button type="button" class="toggle-chip" id="btn-compare-this" title="Comparar este Pokémon">⚔️ Comparar</button>
+              </div>
+              <div class="stage-quick-add">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-add-to-team">+ Al Equipo</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-add-to-pc">+ Al PC</button>
+              </div>
+            </div>
+
+            <div class="identity-block">
+              <span class="block-label">Tipos</span>
+              <div class="types-row" id="det-types"></div>
+            </div>
+
+            <!-- Override Manual (Modo Randomizer) -->
+            <div class="override-box">
+              <div class="override-head">
+                <span class="block-label">🎲 Override Randomizer</span>
+                <button type="button" class="link-btn" id="btn-override-reset">Restaurar</button>
+              </div>
+              <div class="override-grid">
+                <select id="override-type1" class="select-input select-sm" aria-label="Tipo 1 manual"></select>
+                <select id="override-type2" class="select-input select-sm" aria-label="Tipo 2 manual"></select>
+              </div>
+              <select id="override-ability" class="select-input select-sm" aria-label="Habilidad defensiva manual"></select>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-override-save">💾 Guardar override para esta especie</button>
+            </div>
+
+            <div class="identity-block">
+              <span class="block-label">Habilidades oficiales</span>
+              <ul class="abilities-list" id="det-abilities"></ul>
+            </div>
+
+            <div class="identity-block info-kv-grid">
+              <div class="kv-box">
+                <span class="kv-label">Altura</span>
+                <strong id="det-height">—</strong>
+              </div>
+              <div class="kv-box">
+                <span class="kv-label">Peso</span>
+                <strong id="det-weight">—</strong>
+              </div>
+            </div>
+
+            <div class="identity-block hidden" id="det-item-wrap">
+              <span class="block-label">Objeto requerido</span>
+              <div class="required-item-pill" id="det-item"></div>
+            </div>
+
+            <div class="identity-block hidden" id="det-evo-wrap">
+              <span class="block-label">Línea Evolutiva y Método</span>
+              <div class="evo-links" id="det-evo"></div>
+            </div>
+          </aside>
+
+          <!-- Right Column: Base Stats + Type Defenses -->
+          <div class="data-column">
+            <article class="card stats-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Estadísticas Base</h2>
+                  <p class="card-desc">Valores oficiales contrastados · Barras de rendimiento y rango</p>
+                </div>
+                <div class="stats-controls">
+                  <span class="role-badge" id="det-role">—</span>
+                  <div class="segmented" role="group" aria-label="Nivel de cálculo">
+                    <button type="button" class="seg-btn active" data-level="100">Nv. 100</button>
+                    <button type="button" class="seg-btn" data-level="50">Nv. 50</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="item-boost-bar">
+                <div class="ib-field">
+                  <label for="item-select">🎒 Objeto equipado</label>
+                  <select id="item-select" class="select-input"></select>
+                </div>
+                <div class="ib-field ib-field-sm">
+                  <label for="stage-select">⚡ Boost en combate</label>
+                  <select id="stage-select" class="select-input"></select>
+                </div>
+              </div>
+
+              <div class="item-info-banner hidden" id="item-info-banner"></div>
+              <div class="dynamax-banner hidden" id="dynamax-banner">
+                <span>💥 <strong>Modo Dinamax activo (Nv. 10):</strong> Los PS en combate se duplican (×2).</span>
+              </div>
+
+              <div class="stats-table-wrap">
+                <table class="stats-table">
+                  <thead>
+                    <tr>
+                      <th class="col-stat">Stat</th>
+                      <th class="col-val">Base</th>
+                      <th class="col-bar">Distribución</th>
+                      <th class="col-minmax" title="0 IV, 0 EV, Naturaleza desfavorable">Mín</th>
+                      <th class="col-minmax" title="31 IV, 252 EV, Naturaleza favorable">Máx</th>
+                      <th class="col-eff hidden" id="th-eff">Con Objeto</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stats-tbody"></tbody>
+                  <tfoot>
+                    <tr class="stats-total-row">
+                      <td>Total (BST)</td>
+                      <td class="col-val"><strong id="det-bst">318</strong></td>
+                      <td colspan="4" class="total-note" id="det-bst-note">Suma oficial de estadísticas base</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </article>
+
+            <article class="card defenses-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Defensas y Efectividades de Tipo</h2>
+                  <p class="card-desc">Multiplicadores exactos considerando tipos y habilidad activa</p>
+                </div>
+              </div>
+
+              <div class="defense-groups" id="defense-groups"></div>
+              <div class="ability-notes hidden" id="ability-notes"></div>
+
+              <div class="matrix-section">
+                <div class="matrix-header">
+                  <span class="block-label">Tabla Completa de los 18 Tipos</span>
+                  <span class="matrix-hint">Daño recibido de cada tipo atacante</span>
+                </div>
+                <div class="type-defense-grid" id="type-defense-grid"></div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Catalog Section -->
+      <section id="catalog-section" class="catalog-section hidden">
+        <div class="card catalog-card">
+          <div class="catalog-head">
+            <div>
+              <h2 class="card-title">Explorar Pokédex Completa</h2>
+              <p class="card-desc" id="catalog-count-desc">Mostrando todas las formas oficiales</p>
+            </div>
+            <div class="catalog-filters">
+              <select id="filter-type1" class="select-input" aria-label="Filtrar por Tipo 1">
+                <option value="">Todos los tipos</option>
+              </select>
+              <select id="filter-type2" class="select-input" aria-label="Filtrar por Tipo 2">
+                <option value="">Segundo tipo (cualquiera)</option>
+              </select>
+              <select id="filter-sort" class="select-input" aria-label="Ordenar por">
+                <option value="num">Orden: # Pokédex</option>
+                <option value="bst">Mayor Total (BST)</option>
+                <option value="hp">Mayor PS</option>
+                <option value="atk">Mayor Ataque</option>
+                <option value="def">Mayor Defensa</option>
+                <option value="spa">Mayor At. Esp.</option>
+                <option value="spd">Mayor Def. Esp.</option>
+                <option value="spe">Mayor Velocidad</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="category-tabs" id="category-tabs" role="tablist">
+            <button type="button" class="cat-tab active" data-cat="all">Todos</button>
+            <button type="button" class="cat-tab" data-cat="base">Base</button>
+            <button type="button" class="cat-tab" data-cat="mega">Megaevoluciones</button>
+            <button type="button" class="cat-tab" data-cat="gmax">Gigamax</button>
+            <button type="button" class="cat-tab" data-cat="regional">Regionales</button>
+            <button type="button" class="cat-tab" data-cat="alternate">Alternativas</button>
+          </div>
+
+          <div class="catalog-grid" id="catalog-grid"></div>
+
+          <div class="catalog-footer">
+            <button type="button" id="btn-load-more" class="btn btn-primary hidden">
+              Cargar más Pokémon
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: GESTOR DE EQUIPO, PC Y CEMENTERIO -->
+    <div id="tab-team" class="tab-panel hidden">
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Añadir Pokémon sin fricción</h2>
+            <p class="card-desc">Solo especie y nivel obligatorios; mote, ruta, movimientos y overrides son opcionales</p>
+          </div>
+        </div>
+        <div class="quick-add-form">
+          <div class="qa-search-wrap">
+            <input type="text" id="team-add-search" class="text-input" placeholder="Especie (ej. Swampert, Gengar…)" autocomplete="off" />
+            <div id="team-add-dd" class="search-dropdown hidden"></div>
+          </div>
+          <input type="number" id="team-add-level" class="text-input" min="1" max="100" value="15" title="Nivel" placeholder="Nivel" />
+          <input type="text" id="team-add-nick" class="text-input" placeholder="Mote (opcional)" />
+          <input type="text" id="team-add-route" class="text-input" placeholder="Ruta (opcional)" />
+          <select id="team-add-dest" class="select-input">
+            <option value="team">Equipo Activo</option>
+            <option value="pc">Caja (PC)</option>
+            <option value="graveyard">Cementerio</option>
+          </select>
+          <button type="button" class="btn btn-primary" id="btn-team-add">+ Añadir</button>
+        </div>
+      </section>
+
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Equipo Activo (<span id="team-active-count">0</span>/6)</h2>
+            <p class="card-desc">Envía al PC o Cementerio en 1 clic, edita movimientos/overrides o genera tu <code>.txt</code> para Pokémon Showdown</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-team-export-txt" title="Generar y descargar archivo .txt en formato Showdown / PKHeX">📄 Generar .txt (Showdown)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-team-copy-txt" title="Copiar texto del equipo para Showdown u otras webs">📋 Copiar .txt</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-team-pc" title="Vaciar Equipo, PC y Cementerio">🗑️ Vaciar Equipo y PC</button>
+          </div>
+        </div>
+        <div id="team-txt-preview-wrap" class="hidden" style="margin-bottom:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+            <span id="team-txt-status" class="card-desc"></span>
+            <button type="button" class="mini-btn" id="btn-team-close-txt">✕ Cerrar vista previa</button>
+          </div>
+          <textarea id="team-txt-preview" class="pkhex-textarea" readonly style="min-height:120px"></textarea>
+        </div>
+        <div id="team-slots-grid" class="team-grid"></div>
+      </section>
+
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Matriz de Cobertura del Equipo</h2>
+            <p class="card-desc">Debilidades críticas frente a los 18 tipos y cobertura ofensiva de los movimientos equipados</p>
+          </div>
+        </div>
+        <div id="team-coverage-panel"></div>
+      </section>
+
+      <div class="two-col-grid">
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">💻 Caja (PC) (<span id="pc-count">0</span>)</h2>
+              <p class="card-desc">Reservas listas para entrar al equipo</p>
+            </div>
+          </div>
+          <div id="pc-list" class="box-list"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🪦 Cementerio (<span id="gy-count">0</span>)</h2>
+              <p class="card-desc">Caídos en combate durante el Locke</p>
+            </div>
+          </div>
+          <div id="graveyard-list" class="box-list"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- TAB 3: TRACKER DE RANDOMLOCKE / NUZLOCKE -->
+    <div id="tab-tracker" class="tab-panel hidden">
+      <div class="tracker-top-grid">
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Estado de la Partida</h2>
+              <p class="card-desc">Vidas, medallas y Level Cap automático según la plantilla</p>
+            </div>
+          </div>
+
+          <div class="tracker-controls-row">
+            <div class="ib-field">
+              <label for="tracker-game-select">🎮 Plantilla de juego</label>
+              <select id="tracker-game-select" class="select-input"></select>
+            </div>
+            <div class="ib-field">
+              <label>❤️ Vidas restantes</label>
+              <div class="stepper">
+                <button type="button" class="btn btn-ghost btn-sm" id="tracker-lives-dec">−</button>
+                <strong id="tracker-lives-val" class="stepper-val">10</strong>
+                <button type="button" class="btn btn-ghost btn-sm" id="tracker-lives-inc">+</button>
+              </div>
+            </div>
+            <div class="ib-field">
+              <label for="tracker-levelcap">🔒 Level Cap actual</label>
+              <input type="number" id="tracker-levelcap" class="text-input" min="1" max="100" value="15" />
+            </div>
+          </div>
+
+          <div class="block-label" style="margin-top:12px">🏅 Medallas conseguidas (clic para marcar)</div>
+          <div id="tracker-badges-grid" class="badges-grid"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📝 Bloc de Notas de la Seed</h2>
+              <p class="card-desc">Apunta tiendas con Caramelos Raros, MTs clave o iniciales de amigos (autoguardado)</p>
+            </div>
+          </div>
+          <textarea id="tracker-seed-notes" class="seed-notes" placeholder="Ej. Ciudad Portual vende Hiperpoción · Inicial rival: Garchomp · Ruta 102 MT Terremoto…"></textarea>
+        </section>
+      </div>
+
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Registro de Rutas y Encuentros</h2>
+            <p class="card-desc">Primer encuentro por zona, estado de captura y envío rápido al Equipo o PC</p>
+          </div>
+          <div class="route-toolbar">
+            <input type="text" id="route-filter" class="text-input" placeholder="Filtrar ruta…" />
+            <input type="text" id="new-route-name" class="text-input" placeholder="Nueva ruta personalizada…" />
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-route">+ Ruta</button>
+          </div>
+        </div>
+        <div class="routes-table-wrap">
+          <table class="routes-table">
+            <thead>
+              <tr>
+                <th>Ruta / Zona</th>
+                <th>Pokémon</th>
+                <th>Mote</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tracker-routes-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 4: UTILIDADES RÁPIDAS DE COMBATE -->
+    <div id="tab-combat" class="tab-panel hidden">
+      <div class="two-col-grid">
+        <!-- Speed Checker -->
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">⚡ Comprobador de Velocidad</h2>
+              <p class="card-desc">Comprueba si superas en velocidad al rival (rango IVs 0–31 y naturaleza)</p>
+            </div>
+          </div>
+
+          <div class="combat-subbox">
+            <span class="block-label">Tu Pokémon</span>
+            <div class="combat-form-grid">
+              <select id="spd-from-team" class="select-input">
+                <option value="">Cargar del Equipo Activo…</option>
+              </select>
+              <div class="ib-field">
+                <label for="spd-my-val">Tu Velocidad exacta</label>
+                <input type="number" id="spd-my-val" class="text-input" value="95" min="1" max="999" />
+              </div>
+              <select id="spd-my-stage" class="select-input"></select>
+              <select id="spd-my-item" class="select-input">
+                <option value="none">Sin objeto de Vel.</option>
+                <option value="choicescarf">Pañuelo Elección (×1.5)</option>
+                <option value="ironball">Bola Férrea (×0.5)</option>
+              </select>
+            </div>
+            <label class="check-inline">
+              <input type="checkbox" id="spd-my-para" /> Mi Pokémon está paralizado (×0.5 Velocidad)
+            </label>
+          </div>
+
+          <div class="combat-subbox">
+            <span class="block-label">Rival</span>
+            <div class="combat-form-grid">
+              <div class="qa-search-wrap">
+                <input type="text" id="spd-rival-search" class="text-input" placeholder="Buscar especie rival…" value="Garchomp" autocomplete="off" />
+                <div id="spd-rival-dd" class="search-dropdown hidden"></div>
+              </div>
+              <div class="ib-field">
+                <label for="spd-rival-level">Nivel rival</label>
+                <input type="number" id="spd-rival-level" class="text-input" value="40" min="1" max="100" />
+              </div>
+              <select id="spd-rival-stage" class="select-input"></select>
+              <select id="spd-rival-item" class="select-input">
+                <option value="none">Sin objeto de Vel.</option>
+                <option value="choicescarf">Pañuelo Elección (×1.5)</option>
+                <option value="ironball">Bola Férrea (×0.5)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="spd-result-box" class="combat-result-box"></div>
+        </section>
+
+        <!-- Simplified Damage Calculator -->
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">💥 Calculadora de Daño (Modo Locke)</h2>
+              <p class="card-desc">Estima si aguantas un golpe o haces OHKO con movimiento real, STAB y Crítico</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-combat-typechart">🛡️ Tabla de Tipos</button>
+          </div>
+
+          <div class="combat-subbox">
+            <span class="block-label">Atacante</span>
+            <div class="combat-form-grid">
+              <select id="dmg-atk-team" class="select-input">
+                <option value="">Cargar del Equipo…</option>
+              </select>
+              <div class="qa-search-wrap">
+                <input type="text" id="dmg-atk-search" class="text-input" placeholder="Atacante…" value="Charizard" autocomplete="off" />
+                <div id="dmg-atk-dd" class="search-dropdown hidden"></div>
+              </div>
+              <div class="ib-field">
+                <label for="dmg-atk-level">Nivel</label>
+                <input type="number" id="dmg-atk-level" class="text-input" value="36" min="1" max="100" />
+              </div>
+              <div class="ib-field">
+                <label for="dmg-atk-stat">Stat Atq/At.Esp (opc.)</label>
+                <input type="number" id="dmg-atk-stat" class="text-input" placeholder="Auto" min="1" max="999" />
+              </div>
+              <select id="dmg-atk-stage" class="select-input"></select>
+              <select id="dmg-atk-item" class="select-input">
+                <option value="none">Sin objeto ofensivo</option>
+                <option value="lifeorb">Vidasfera (×1.3 daño)</option>
+                <option value="choiceband">Cinta Elección (×1.5 Fís.)</option>
+                <option value="choicespecs">Gafas Elección (×1.5 Esp.)</option>
+                <option value="expertbelt">Cinta Experto (×1.2 sup.)</option>
+                <option value="muscleband">Cinta Fuerte (×1.1 Fís.)</option>
+                <option value="wiseglasses">Gafas Especiales (×1.1 Esp.)</option>
+                <option value="lightball">Bola Luminosa (Pikachu ×2)</option>
+                <option value="thickclub">Hueso Grueso (Marowak ×2)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="combat-subbox">
+            <span class="block-label">Movimiento y Modificadores</span>
+            <div class="combat-form-grid">
+              <div class="qa-search-wrap">
+                <input type="text" id="dmg-move-search" class="text-input" placeholder="Buscar movimiento…" value="Lanzallamas" autocomplete="off" />
+                <div id="dmg-move-dd" class="search-dropdown hidden"></div>
+              </div>
+              <div class="ib-field">
+                <label for="dmg-move-power">Potencia</label>
+                <input type="number" id="dmg-move-power" class="text-input" value="90" min="0" max="300" />
+              </div>
+              <select id="dmg-move-type" class="select-input"></select>
+              <select id="dmg-move-cat" class="select-input">
+                <option value="Special">Especial</option>
+                <option value="Physical">Físico</option>
+                <option value="Status">Estado</option>
+              </select>
+            </div>
+            <div class="combat-toggles">
+              <label class="check-inline"><input type="checkbox" id="dmg-stab" checked /> STAB (×1.5)</label>
+              <label class="check-inline"><input type="checkbox" id="dmg-crit" /> Golpe Crítico (×1.5)</label>
+            </div>
+          </div>
+
+          <div class="combat-subbox">
+            <span class="block-label">Defensor</span>
+            <div class="combat-form-grid">
+              <select id="dmg-def-team" class="select-input">
+                <option value="">Cargar del Equipo…</option>
+              </select>
+              <div class="qa-search-wrap">
+                <input type="text" id="dmg-def-search" class="text-input" placeholder="Defensor…" value="Venusaur" autocomplete="off" />
+                <div id="dmg-def-dd" class="search-dropdown hidden"></div>
+              </div>
+              <div class="ib-field">
+                <label for="dmg-def-level">Nivel</label>
+                <input type="number" id="dmg-def-level" class="text-input" value="36" min="1" max="100" />
+              </div>
+              <div class="ib-field">
+                <label for="dmg-def-hp">PS Máx (opc.)</label>
+                <input type="number" id="dmg-def-hp" class="text-input" placeholder="Auto" min="1" max="999" />
+              </div>
+              <div class="ib-field">
+                <label for="dmg-def-stat">Def/Def.Esp (opc.)</label>
+                <input type="number" id="dmg-def-stat" class="text-input" placeholder="Auto" min="1" max="999" />
+              </div>
+              <select id="dmg-def-stage" class="select-input"></select>
+              <select id="dmg-def-iv" class="select-input">
+                <option value="15">Rival estándar (15 IV)</option>
+                <option value="31">Líder / Jefe (31 IV)</option>
+                <option value="0">Salvaje mínimo (0 IV)</option>
+              </select>
+              <select id="dmg-def-type1" class="select-input" aria-label="Tipo 1 defensor"></select>
+              <select id="dmg-def-type2" class="select-input" aria-label="Tipo 2 defensor"></select>
+              <select id="dmg-def-ability" class="select-input" aria-label="Habilidad defensiva"></select>
+            </div>
+          </div>
+
+          <div id="dmg-result-box" class="combat-result-box"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- TAB 5: MÓDULO SOCIAL PARA JUGAR CON COLEGAS -->
+    <div id="tab-social" class="tab-panel hidden">
+      <!-- Firebase Real-Time Multiplayer Room -->
+      <section class="card section-card firebase-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🌐 Sala Multijugador en Tiempo Real (Firebase)</h2>
+            <p class="card-desc">Conéctate con tu compañero usando un código de sala para ver su Equipo, PC, Cementerio, Medallas y Rutas al instante</p>
+          </div>
+          <span class="meta-pill fb-badge" id="fb-status-pill">⚪ Sin conectar</span>
+        </div>
+
+        <div class="fb-connect-grid">
+          <div class="ib-field">
+            <label for="fb-db-url">URL de Firebase Realtime Database</label>
+            <input type="url" id="fb-db-url" class="text-input" placeholder="https://tu-proyecto-default-rtdb.europe-west1.firebasedatabase.app" />
+          </div>
+          <div class="ib-field">
+            <label for="fb-player-name">Tu nombre</label>
+            <input type="text" id="fb-player-name" class="text-input" placeholder="Ej. Ale" />
+          </div>
+          <div class="ib-field">
+            <label for="fb-room-code">Código de sala</label>
+            <div class="inline-add-row">
+              <input type="text" id="fb-room-code" class="text-input" placeholder="Ej. LOCKE-4821" />
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-fb-gen-code" title="Generar código aleatorio">🎲</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="fb-actions-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-fb-connect">🔗 Conectar a la Sala</button>
+          <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-sync-now">📤 Sincronizar ahora</button>
+          <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-copy-invite">📋 Copiar enlace de invitación</button>
+          <button type="button" class="btn btn-danger btn-sm hidden" id="btn-fb-disconnect">🔌 Desconectar</button>
+        </div>
+
+        <div class="fb-status-msg card-desc" id="fb-status-msg"></div>
+
+        <details class="fb-guide">
+          <summary>📖 Guía rápida: cómo crear tu base de datos gratis en Firebase (1 minuto)</summary>
+          <ol class="fb-guide-steps">
+            <li>Entra en <strong>console.firebase.google.com</strong> → <em>Agregar proyecto</em> (gratis, plan Spark).</li>
+            <li>En el menú izquierdo abre <strong>Compilación → Realtime Database → Crear base de datos</strong> (elige región <em>europe-west1</em> y <em>Modo de prueba</em>).</li>
+            <li>Copia la URL que aparece arriba (acaba en <code>.firebasedatabase.app</code>) y pégala en el campo de arriba. En <em>Reglas</em> puedes usar:
+              <pre class="fb-rules-code">{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}</pre>
+            </li>
+          </ol>
+        </details>
+
+        <!-- Connected Players in Room -->
+        <div id="fb-room-players-wrap" class="hidden" style="margin-top:14px">
+          <span class="block-label">👥 Jugadores en esta sala (clic en "Ver partida" para ver su Equipo, PC, Cementerio y Rutas en vivo)</span>
+          <div id="fb-room-players" class="fb-players-grid"></div>
+        </div>
+
+        <!-- Live Read-Only Partner Viewer -->
+        <div id="fb-partner-viewer" class="fb-partner-viewer hidden"></div>
+      </section>
+
+      <div class="two-col-grid">
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">👥 Marcador de Colegas</h2>
+              <p class="card-desc">Vidas restantes, victorias y derrotas por jugador</p>
+            </div>
+          </div>
+          <div class="inline-add-row">
+            <input type="text" id="social-new-player" class="text-input" placeholder="Nombre del jugador…" />
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-player">+ Jugador</button>
+          </div>
+          <div id="social-players-list" class="social-list"></div>
+
+          <hr class="divider" />
+          <span class="block-label">⚔️ Registrar Combate entre Medallas</span>
+          <div class="match-form">
+            <input type="text" id="match-badge" class="text-input" placeholder="Medalla / Ronda (ej. Medalla 3)" />
+            <select id="match-p1" class="select-input"></select>
+            <select id="match-p2" class="select-input"></select>
+            <select id="match-winner" class="select-input"></select>
+            <input type="text" id="match-note" class="text-input" placeholder="Nota opcional (ej. MVP Lucario)" />
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-match">Registrar Combate</button>
+          </div>
+          <div id="social-matches-list" class="social-list"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🎡 Ruleta de Retos y Castigos</h2>
+              <p class="card-desc">Sorteos entre medallas personalizables</p>
+            </div>
+          </div>
+          <div class="wheel-wrap">
+            <div class="wheel-pointer" aria-hidden="true">▼</div>
+            <canvas id="wheel-canvas" width="280" height="280"></canvas>
+            <button type="button" class="btn btn-primary" id="btn-spin-wheel">🎡 ¡Girar Ruleta!</button>
+            <div id="wheel-result" class="wheel-result">Pulsa girar para sortear un reto</div>
+          </div>
+          <div class="inline-add-row" style="margin-top:12px">
+            <input type="text" id="wheel-new-opt" class="text-input" placeholder="Añadir reto o castigo…" />
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-wheel-opt">+ Añadir</button>
+          </div>
+          <div id="wheel-options-list" class="wheel-tags"></div>
+        </section>
+      </div>
+
+      <div class="two-col-grid">
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📜 Reglas del Locke</h2>
+              <p class="card-desc">Recordatorio visible y editable de las normas del grupo</p>
+            </div>
+          </div>
+          <div class="inline-add-row">
+            <input type="text" id="social-new-rule" class="text-input" placeholder="Añadir nueva regla…" />
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-rule">+ Regla</button>
+          </div>
+          <div id="social-rules-list" class="rules-list"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📦 Copia de Seguridad y Compartir (JSON)</h2>
+              <p class="card-desc">Exporta o importa toda tu partida (equipo, PC, tracker, notas y reglas)</p>
+            </div>
+          </div>
+          <div class="backup-actions">
+            <button type="button" class="btn btn-primary" id="btn-export-json">📥 Exportar partida (.json)</button>
+            <label class="btn btn-ghost" for="input-import-json">
+              📤 Importar partida (.json)
+              <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" />
+            </label>
+            <button type="button" class="btn btn-danger" id="btn-reset-all">🗑️ Reiniciar datos locales</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- TAB 6: CARGAR SAVE DE EMULADOR & PKHEX -->
+    <div id="tab-save" class="tab-panel hidden">
+      <div class="two-col-grid">
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">💾 Lector Binario Nativo &amp; Auto-Sync</h2>
+              <p class="card-desc">Soporta Gen 3 (GBA `.sav`) y Gen 4/5 (NDS `.sav` / `.dsv`) directo en el navegador</p>
+            </div>
+          </div>
+
+          <div class="save-config-row">
+            <label for="save-gy-box">🪦 Marcar Caja como Cementerio:</label>
+            <select id="save-gy-box" class="select-input">
+              <option value="0">Ninguna (importar todo al PC)</option>
+            </select>
+          </div>
+
+          <div id="save-dropzone" class="dropzone" tabindex="0">
+            <div class="dropzone-icon">📂</div>
+            <strong>Arrastra y suelta aquí tu archivo `.sav` o `.dsv`</strong>
+            <span class="card-desc">o haz clic para seleccionarlo desde tu PC</span>
+            <input type="file" id="save-file-input" accept=".sav,.dsv,.srm" class="hidden" />
+          </div>
+
+          <div class="autosync-box">
+            <div class="autosync-actions">
+              <button type="button" class="btn btn-primary" id="btn-autosync-pick">🔄 Vincular archivo de guardado (Auto-sync)</button>
+              <button type="button" class="btn btn-ghost hidden" id="btn-autosync-stop">⏹️ Detener Auto-sync</button>
+            </div>
+            <p class="card-desc" id="autosync-status">
+              En Chrome/Edge/Brave, vincula tu `.sav` para detectar automáticamente cada vez que guardes en el emulador (mantiene tus overrides de Randomizer).
+            </p>
+          </div>
+
+          <div id="save-preview-panel" class="save-preview hidden"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📋 Importador Universal PKHeX / Showdown</h2>
+              <p class="card-desc">Compatible al 100% con 3DS, Switch y cualquier ROM Hack exportando texto desde PKHeX</p>
+            </div>
+          </div>
+          <textarea id="pkhex-text-input" class="pkhex-textarea" placeholder="Pega aquí el texto de tu equipo o cajas exportado desde PKHeX / Showdown…&#10;&#10;Ejemplo:&#10;Chispas (Pikachu) @ Bola Luminosa&#10;Ability: Static&#10;Level: 25&#10;Timid Nature&#10;- Thunderbolt&#10;- Quick Attack"></textarea>
+          <div class="pkhex-actions">
+            <select id="pkhex-dest" class="select-input">
+              <option value="replace_team">Reemplazar Equipo Activo</option>
+              <option value="append_team">Añadir al Equipo Activo</option>
+              <option value="pc">Añadir a Caja (PC)</option>
+              <option value="graveyard">Añadir a Cementerio</option>
+            </select>
+            <label class="btn btn-ghost btn-sm" style="cursor:pointer">
+              📂 Cargar .txt
+              <input type="file" id="pkhex-file-input" accept=".txt,text/plain" class="hidden" />
+            </label>
+            <button type="button" class="btn btn-primary" id="btn-import-pkhex">📥 Importar texto</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-pkhex-export-team" title="Generar y descargar .txt de tu Equipo Activo para Showdown">📄 Generar .txt del Equipo</button>
+          </div>
+          <div id="pkhex-status" class="card-desc"></div>
+        </section>
+      </div>
+
+      <!-- HINT CUANDO AÚN NO SE HA CARGADO UN SAVE BB2 -->
+      <section id="bb2-editor-hint" class="card section-card bb2-hint-card" style="margin-top:16px">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h2 class="card-title">🛠️ Editor Boundless Black 2 (Recompensas, Castigos &amp; Re-sellado SHA-256)</h2>
+            <p class="card-desc">
+              ¿Juegas a <strong>Pokémon Boundless Black 2</strong>? Arrastra arriba tu archivo <code>.sav</code> o <code>.dsv</code> de <strong>1 MB</strong> para desbloquear el editor nativo: añade Caramelos Raros u objetos competitivos a la mochila, quita ítems/libera Pokémon por Cartas, inyecta Pokémon Gen 1–9 o sets de Showdown y descarga tu save <strong>re-sellado con SHA-256</strong> listo para DeSmuME/melonDS sin corrupción.
+            </p>
+          </div>
+          <span class="meta-pill">100% Offline · Sin PKHeX</span>
+        </div>
+      </section>
+
+      <!-- EDITOR COMPLETO DE BOUNDLESS BLACK 2 -->
+      <section id="bb2-editor-card" class="card section-card bb2-editor-card hidden" style="margin-top:16px">
+        <!-- VENTANA ESTILO PKHeX -->
+        <div class="pkx-window" id="pkx-window">
+          <div class="pkx-titlebar">
+            <span class="pkx-title-ico">◓</span>
+            <span id="pkx-title">PKHeX (BB2) - Boundless Black 2</span>
+            <span class="pkx-win-btns"><span>—</span><span>☐</span><span>✕</span></span>
+          </div>
+          <div class="pkx-menubar">
+            <div class="pkx-menu">
+              <button type="button" class="pkx-menu-btn" data-pkx-menu="file">Archivo</button>
+              <div class="pkx-dropdown">
+                <label class="pkx-dd-item" title="Opcional: carga Boundless Black 2.nds una sola vez para obtener nombres/bolsillos exactos de los ítems y movimientos nuevos del hack">
+                  📂 Cargar ROM BB2 (.nds)…
+                  <input type="file" id="bb2-rom-input" accept=".nds" class="hidden" />
+                </label>
+                <button type="button" class="pkx-dd-item hidden" id="bb2-rom-clear">🗑️ Quitar ROM</button>
+                <div class="pkx-dd-sep"></div>
+                <button type="button" class="pkx-dd-item" id="btn-bb2-download">💾 Exportar SAV re-sellado…</button>
+              </div>
+            </div>
+            <div class="pkx-menu">
+              <button type="button" class="pkx-menu-btn" data-pkx-menu="tools">Herramientas</button>
+              <div class="pkx-dropdown">
+                <button type="button" class="pkx-dd-item" data-pkx-tool="rewards">🎁 Recompensas y Castigos</button>
+                <button type="button" class="pkx-dd-item" data-pkx-tool="bag">🎒 Mochila</button>
+                <button type="button" class="pkx-dd-item" data-pkx-tool="inject">✨ Inyectar Pokémon</button>
+              </div>
+            </div>
+            <div class="pkx-menu">
+              <button type="button" class="pkx-menu-btn" data-pkx-menu="opts">Opciones</button>
+              <div class="pkx-dropdown">
+                <div class="pkx-dd-note">Cierra DeSmuME / melonDS antes de reemplazar el .sav/.dsv y guarda una copia .bak.</div>
+              </div>
+            </div>
+            <span class="pkx-menubar-right" id="bb2-rom-badge">Modo Base (Gen 1–9 + ítems Gen 5)</span>
+          </div>
+
+          <div class="pkx-body">
+            <div id="bb2-mon-editor" class="pkx-editor"></div>
+
+            <div class="pkx-right">
+              <div class="pkx-tabs">
+                <button type="button" class="pkx-tab active" data-pkx-view="box">Caja</button>
+                <button type="button" class="pkx-tab" data-pkx-view="party">Equipo</button>
+                <button type="button" class="pkx-tab" data-pkx-view="sav">SAV</button>
+              </div>
+              <div class="pkx-tabpane">
+                <div id="pkx-box-nav" class="pkx-box-nav">
+                  <button type="button" class="pkx-btn" id="pkx-box-prev">&lt;&lt;</button>
+                  <select id="bb2-box-select" class="pkx-select"></select>
+                  <button type="button" class="pkx-btn" id="pkx-box-next">&gt;&gt;</button>
+                </div>
+                <div id="bb2-slot-grid" class="pkx-grid"></div>
+                <div id="pkx-sav-pane" class="pkx-sav-pane hidden"></div>
+                <div class="pkx-grid-foot"><span id="bb2-box-counter">0/30</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pkx-statusbar">
+            <span id="bb2-status-toast" class="bb2-status-toast hidden"></span>
+            <span class="pkx-status-right">
+              <span class="meta-pill bb2-pill-ok" id="bb2-seal-badge">✅ Sello SHA-256</span>
+              <span class="meta-pill" id="bb2-dirty-badge">Sin cambios pendientes</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="bb2-safety-banner">
+          <strong>⚠️ Aviso antes de sobrescribir:</strong> cierra el juego en DeSmuME / melonDS antes de reemplazar el <code>.sav</code> o <code>.dsv</code> en la carpeta <code>Battery</code> (el emulador guarda la partida en RAM y la sobrescribiría al cerrar), y conserva siempre una copia de seguridad <code>.bak</code>.
+        </div>
+
+        <div class="bb2-subtabs" id="bb2-subtabs">
+          <button type="button" class="btn btn-ghost btn-sm active" data-bb2-tab="rewards">🎁 Recompensas y Castigos</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bb2-tab="bag">🎒 Mochila</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bb2-tab="inject">✨ Inyectar Pokémon</button>
+        </div>
+
+        <!-- SUB-PANEL 1: RECOMPENSAS Y CASTIGOS -->
+        <div id="bb2-pane-rewards" class="bb2-pane">
+          <div class="bb2-rewards-top">
+            <div class="bb2-subcard">
+              <h3 class="bb2-subcard-title">🏆 Recompensas rápidas de combate (1 clic)</h3>
+              <p class="card-desc" style="margin-bottom:10px">Añade al instante recompensas al bolsillo correspondiente de la Mochila o suma Dinero / PB:</p>
+              <div class="bb2-quick-grid">
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="rarecandy">🍬 Caramelos Raros ×5</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="masterball">🟣 Master Ball ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="ultraball">🟡 Ultra Balls ×10</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="fullrestore">💊 Restaurar Todo ×5</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="maxrevive">💎 Revivir Máx ×3</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="leftovers">🍏 Restos ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="lifeorb">🔮 Vidasfera ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="choicescarf">🧣 Pañuelo Elección ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="choiceband">🎀 Cinta Elección ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="choicespecs">🕶️ Gafas Elección ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="focussash">🥋 Banda Aguante ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="eviolite">🪨 Mineral Evol ×1</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="sitrusberry">🍋 Baya Zidra ×5</button>
+                <button type="button" class="bb2-quick-btn" data-bb2-reward="lumberry">🍇 Baya Ziuela ×5</button>
+                <button type="button" class="bb2-quick-btn is-currency" data-bb2-reward="money50k">💰 +50.000 ₽</button>
+                <button type="button" class="bb2-quick-btn is-currency" data-bb2-reward="bp100">⚔️ +100 PB</button>
+              </div>
+            </div>
+
+            <div class="bb2-subcard">
+              <h3 class="bb2-subcard-title">💰 Dinero y Puntos de Batalla (PB)</h3>
+              <div class="bb2-currency-rows">
+                <div class="bb2-currency-row">
+                  <label for="bb2-money-input">Dinero (₽ · máx. 9.999.999)</label>
+                  <div class="bb2-inline-form">
+                    <input type="number" id="bb2-money-input" class="text-input" min="0" max="9999999" />
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-bb2-apply-money">Aplicar</button>
+                  </div>
+                </div>
+                <div class="bb2-currency-row">
+                  <label for="bb2-bp-input">Puntos de Batalla (PB · máx. 9.999)</label>
+                  <div class="bb2-inline-form">
+                    <input type="number" id="bb2-bp-input" class="text-input" min="0" max="9999" />
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-bb2-apply-bp">Aplicar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bb2-punish-grid">
+            <div class="bb2-subcard">
+              <h3 class="bb2-subcard-title">🗑️ Cartas: A la Basura / Venta Forzosa</h3>
+              <p class="card-desc">Retira el objeto equipado de un Pokémon concreto o al azar de tu Equipo activo.</p>
+              <div class="bb2-inline-form" style="margin-top:8px">
+                <select id="bb2-punish-item-select" class="select-input" style="flex:1"></select>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-bb2-strip-selected">🗑️ Quitar elegido</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-bb2-strip-random">🎲 Quitar al azar</button>
+              </div>
+            </div>
+
+            <div class="bb2-subcard">
+              <h3 class="bb2-subcard-title">💀 Carta: Tragedia (Liberar de Caja)</h3>
+              <p class="card-desc">Sortea un Pokémon al azar entre las 40 cajas del PC y confirma si quieres liberarlo.</p>
+              <div class="bb2-inline-form" style="margin-top:8px">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-bb2-tragedy-roll">🎲 Sortear Pokémon de Caja</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-bb2-tragedy-confirm" disabled>💀 Confirmar liberar</button>
+              </div>
+              <div id="bb2-tragedy-preview" class="bb2-tragedy-preview hidden"></div>
+            </div>
+          </div>
+
+          <div class="bb2-subcard">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+              <h3 class="bb2-subcard-title" style="margin:0">📝 Historial de cambios en esta sesión</h3>
+              <span class="card-desc" id="bb2-changelog-count">0 cambios</span>
+            </div>
+            <div id="bb2-changelog" class="bb2-changelog">
+              <span class="card-desc">Todavía no has aplicado cambios al save.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-PANEL 2: MOCHILA -->
+        <div id="bb2-pane-bag" class="bb2-pane hidden">
+          <div class="bb2-pocket-tabs" id="bb2-pocket-tabs"></div>
+          <div class="bb2-subcard" style="margin-bottom:12px">
+            <div class="bb2-bag-add-row">
+              <input type="text" id="bb2-bag-search" class="text-input" placeholder="Buscar objeto por nombre o ID…" style="flex:1;min-width:180px" />
+              <select id="bb2-bag-item-select" class="select-input" style="flex:2;min-width:220px"></select>
+              <input type="number" id="bb2-bag-qty" class="text-input" value="1" min="1" max="999" style="width:90px" title="Cantidad" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-bb2-bag-add">➕ Añadir a la mochila</button>
+            </div>
+          </div>
+          <div id="bb2-bag-list" class="bb2-bag-list"></div>
+        </div>
+
+        <!-- SUB-PANEL 4: INYECTAR POKÉMON -->
+        <div id="bb2-pane-inject" class="bb2-pane hidden">
+          <div class="bb2-subcard" style="margin-bottom:12px">
+            <div class="bb2-inject-dest-row">
+              <div class="ib-field" style="min-width:220px;flex:1">
+                <label for="bb2-inject-dest">📍 Destino en el save</label>
+                <select id="bb2-inject-dest" class="select-input">
+                  <option value="first_box">Primer hueco libre en Cajas (PC)</option>
+                  <option value="party">Equipo Activo (si hay hueco &lt; 6)</option>
+                  <option value="box_specific">Caja específica (1–40)</option>
+                </select>
+              </div>
+              <div class="ib-field hidden" id="bb2-inject-box-wrap" style="min-width:140px">
+                <label for="bb2-inject-box-num">Caja</label>
+                <select id="bb2-inject-box-num" class="select-input"></select>
+              </div>
+              <div class="ib-field hidden" id="bb2-inject-slot-wrap" style="min-width:110px">
+                <label for="bb2-inject-slot-num">Hueco</label>
+                <select id="bb2-inject-slot-num" class="select-input"></select>
+              </div>
+              <label class="check-inline" style="margin-top:18px">
+                <input type="checkbox" id="bb2-inject-dex" checked />
+                <span>📖 Registrar como capturado en la Pokédex</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="bb2-inject-cols">
+            <div class="bb2-subcard">
+              <h3 class="bb2-subcard-title">✨ Constructor Rápido (Gen 1–9 · 1.025 especies)</h3>
+              <div class="bb2-form-grid">
+                <div class="ib-field" style="grid-column:span 2">
+                  <label for="bb2-inj-search">Buscar Pokémon (nombre o #Nacional)</label>
+                  <input type="text" id="bb2-inj-search" class="text-input" placeholder="Ej. Meowscarada, Pikachu, Garchomp, #908…" />
+                </div>
+                <div class="ib-field" style="grid-column:span 2">
+                  <label for="bb2-inj-species">Especie</label>
+                  <select id="bb2-inj-species" class="select-input"></select>
+                </div>
+                <div class="ib-field">
+                  <label for="bb2-inj-nick">Apodo (opcional)</label>
+                  <input type="text" id="bb2-inj-nick" class="text-input" maxlength="10" placeholder="Sin apodo" />
+                </div>
+                <div class="ib-field">
+                  <label for="bb2-inj-level">Nivel (1–100)</label>
+                  <input type="number" id="bb2-inj-level" class="text-input" min="1" max="100" value="25" />
+                </div>
+                <div class="ib-field">
+                  <label for="bb2-inj-nature">Naturaleza</label>
+                  <select id="bb2-inj-nature" class="select-input"></select>
+                </div>
+                <div class="ib-field">
+                  <label for="bb2-inj-ability">Habilidad</label>
+                  <select id="bb2-inj-ability" class="select-input"></select>
+                </div>
+                <div class="ib-field">
+                  <label for="bb2-inj-item">Objeto equipado</label>
+                  <select id="bb2-inj-item" class="select-input"></select>
+                </div>
+                <div class="ib-field">
+                  <label for="bb2-inj-ivs-mode">IVs iniciales</label>
+                  <select id="bb2-inj-ivs-mode" class="select-input">
+                    <option value="31">31 en todo (competitivo)</option>
+                    <option value="random" selected>Aleatorios (0–31)</option>
+                    <option value="zero">0 en todo</option>
+                  </select>
+                </div>
+                <div class="ib-field"><label for="bb2-inj-m1">Mov. 1</label><select id="bb2-inj-m1" class="select-input"></select></div>
+                <div class="ib-field"><label for="bb2-inj-m2">Mov. 2</label><select id="bb2-inj-m2" class="select-input"></select></div>
+                <div class="ib-field"><label for="bb2-inj-m3">Mov. 3</label><select id="bb2-inj-m3" class="select-input"></select></div>
+                <div class="ib-field"><label for="bb2-inj-m4">Mov. 4</label><select id="bb2-inj-m4" class="select-input"></select></div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:10px">
+                <label class="check-inline">
+                  <input type="checkbox" id="bb2-inj-shiny" />
+                  <span>✨ Shiny</span>
+                </label>
+                <button type="button" class="btn btn-primary" id="btn-bb2-inj-create">✨ Inyectar Pokémon al Save</button>
+              </div>
+            </div>
+
+            <div class="bb2-subcard">
+              <h3 class="bb2-subcard-title">📋 Pegar set Showdown / PKHeX</h3>
+              <p class="card-desc" style="margin-bottom:8px">Pega un set en formato Showdown para crearlo con su especie, nivel, objeto, habilidad, naturaleza, EVs, IVs y movimientos.</p>
+              <textarea id="bb2-inject-showdown" class="pkhex-textarea" style="min-height:210px" placeholder="Meowscarada @ Life Orb&#10;Ability: Protean&#10;Level: 45&#10;Jolly Nature&#10;- Flower Trick&#10;- Knock Off&#10;- U-turn&#10;- Play Rough"></textarea>
+              <div style="display:flex;justify-content:flex-end;margin-top:10px">
+                <button type="button" class="btn btn-primary" id="btn-bb2-inj-showdown">⚡ Importar e Inyectar set</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 7: ARENA SHOWDOWN (@pkmn/sim + @pkmn/randoms) -->
+    <div id="tab-arena" class="tab-panel hidden">
+      <section id="arena-setup-card" class="card section-card arena-setup-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🏟️ Arena Showdown (Motor Oficial @pkmn/sim)</h2>
+            <p class="card-desc">Combates 1:1 con reglas oficiales de Pokémon Showdown: Random Battle (Gen 3–9) o vuestros Equipos del Locke, contra IA o 1v1 Online</p>
+          </div>
+          <span class="meta-pill" id="arena-engine-status">Listo</span>
+        </div>
+
+        <div class="arena-setup-bar">
+          <div class="ib-field" style="min-width:240px;flex:1">
+            <label for="arena-format">🎮 Formato de combate</label>
+            <select id="arena-format" class="select-input"></select>
+          </div>
+          <label class="check-inline" style="margin-bottom:6px">
+            <input type="checkbox" id="arena-team-preview" checked />
+            <span>🎯 Elegir Pokémon inicial (Team Preview)</span>
+          </label>
+          <div class="arena-setup-btns">
+            <button type="button" class="btn btn-ghost" id="btn-arena-toggle-tb">🛠️ Teambuilder <span id="arena-tb-count">(0/6)</span></button>
+            <button type="button" class="btn btn-primary" id="btn-arena-vs-ai">🤖 Combate vs IA</button>
+            <button type="button" class="btn btn-ghost" id="btn-arena-host">⚔️ Retar 1v1 Online (Firebase)</button>
+            <button type="button" class="btn btn-danger hidden" id="btn-arena-forfeit">🏳️ Rendirse / Cerrar</button>
+          </div>
+        </div>
+
+        <div id="arena-invite-banner" class="arena-invite-banner hidden"></div>
+      </section>
+
+      <!-- Showdown Teambuilder (Image 2 Reference Interface + 0-32 SP Editor) -->
+      <section id="arena-teambuilder-panel" class="card section-card hidden">
+        <div class="card-header" style="margin-bottom:10px">
+          <div>
+            <h3 class="card-title">🛠️ Teambuilder Showdown — Equipo del Locke (Sin restricciones)</h3>
+            <p class="card-desc">Selecciona cualquier Pokémon arriba o importa tu <code>.txt</code>; haz clic en <strong>Objeto</strong>, <strong>Habilidad</strong>, <strong>Movimientos</strong> o en el recuadro de <strong>Stats (0–32 SP)</strong> para editar al estilo Showdown</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-arena-close-tb">▲ Ocultar</button>
+        </div>
+
+        <div class="pstb-shell">
+          <div class="pstb-tabs" id="pstb-tabs"></div>
+
+          <!-- Overview Mode (< Equipo) -->
+          <div id="pstb-overview-view" class="pstb-overview-view">
+            <div class="arena-tb-bulk-bar">
+              <div class="arena-tb-bulk-group">
+                <label for="arena-tb-bulk-level" class="block-label" style="margin:0">Nivel equipo:</label>
+                <input type="number" id="arena-tb-bulk-level" class="text-input" min="1" max="100" value="50" style="width:74px" />
+                <button type="button" class="btn btn-primary btn-sm" id="btn-arena-apply-lvl">Aplicar Nv. a todos</button>
+              </div>
+              <div class="arena-tb-bulk-group">
+                <button type="button" class="mini-btn" id="btn-arena-lvl-50">Todos Nv. 50</button>
+                <button type="button" class="mini-btn" id="btn-arena-lvl-100">Todos Nv. 100</button>
+                <button type="button" class="mini-btn" id="btn-arena-lvl-cap">Al Cap del Locke</button>
+                <button type="button" class="mini-btn" id="btn-arena-ivs-31">IVs 31 a todos</button>
+                <button type="button" class="mini-btn" id="btn-pstb-toggle-io">📋 Importar / Exportar .txt</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-arena-clear-team">🗑️ Vaciar</button>
+              </div>
+            </div>
+
+            <div id="arena-tb-team-grid" class="arena-tb-grid"></div>
+
+            <div id="pstb-io-box" class="combat-subbox" style="margin-bottom:0">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <span class="block-label">📋 Importar / Exportar Showdown (.txt) — admite SPs (0–32) y EVs clásicos</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <label class="btn btn-ghost btn-sm" style="cursor:pointer">
+                    📂 Cargar .txt
+                    <input type="file" id="arena-tb-file-input" accept=".txt,text/plain" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-arena-tb-import">📥 Importar texto</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-arena-tb-export">📤 Exportar .txt</button>
+                </div>
+              </div>
+              <textarea id="arena-tb-text" class="pkhex-textarea" style="min-height:112px" placeholder="Pega aquí tu equipo Showdown / PKHeX o sube un archivo .txt…"></textarea>
+              <div id="arena-tb-status" class="card-desc"></div>
+            </div>
+          </div>
+
+          <!-- Single-Pokémon Showdown Set Editor View (Image 2 Exact Layout) -->
+          <div id="pstb-editor-view" class="pstb-editor-view hidden">
+            <div class="pstb-toolbar">
+              <span id="pstb-editor-status" class="pstb-editor-status"></span>
+              <div class="pstb-toolbar-btns">
+                <button type="button" class="pstb-tool-btn" id="btn-pstb-copy" title="Copiar set en formato Showdown">📋 Copy</button>
+                <button type="button" class="pstb-tool-btn" id="btn-pstb-import-export" title="Importar / Exportar equipo o set">📥 Import/Export</button>
+                <button type="button" class="pstb-tool-btn" id="btn-pstb-move-pos" title="Mover al primer hueco (Lead)">➕ Move</button>
+                <button type="button" class="pstb-tool-btn is-danger" id="btn-pstb-delete-mon" title="Eliminar este Pokémon del equipo">🗑️ Delete</button>
+              </div>
+            </div>
+
+            <div class="pstb-set-card" id="pstb-set-card">
+              <!-- Col 1: Nickname, Sprite, Species -->
+              <div class="pstb-col-poke">
+                <label class="pstb-field-lbl" for="pstb-nick">Nickname</label>
+                <input type="text" id="pstb-nick" class="pstb-input" placeholder="Mote…" autocomplete="off" />
+                <div class="pstb-sprite-wrap" id="pstb-sprite-wrap" title="Haz clic para cambiar Pokémon">
+                  <img id="pstb-sprite" alt="" />
+                </div>
+                <label class="pstb-field-lbl" for="pstb-species">Pokémon</label>
+                <input type="text" id="pstb-species" class="pstb-input" placeholder="Buscar especie…" autocomplete="off" />
+              </div>
+
+              <!-- Col 2: Details (Level, Gender, Shiny, Tera Type) + Types + Item & Ability -->
+              <div class="pstb-col-mid">
+                <div>
+                  <span class="pstb-field-lbl">Details</span>
+                  <div class="pstb-details-box">
+                    <label class="pstb-detail-cell">
+                      <span>Level</span>
+                      <input type="number" id="pstb-level" class="pstb-input pstb-detail-input" min="1" max="100" value="50" />
+                    </label>
+                    <label class="pstb-detail-cell">
+                      <span>Gender</span>
+                      <select id="pstb-gender" class="pstb-input pstb-detail-input">
+                        <option value="">—</option>
+                        <option value="M">M ♂</option>
+                        <option value="F">F ♀</option>
+                      </select>
+                    </label>
+                    <label class="pstb-detail-cell">
+                      <span>Shiny</span>
+                      <select id="pstb-shiny" class="pstb-input pstb-detail-input">
+                        <option value="no">No</option>
+                        <option value="yes">Yes ✨</option>
+                      </select>
+                    </label>
+                    <label class="pstb-detail-cell">
+                      <span>Tera Type</span>
+                      <select id="pstb-tera" class="pstb-input pstb-detail-input"></select>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pstb-type-badges" id="pstb-type-badges"></div>
+
+                <div class="pstb-item-ab-row">
+                  <div class="pstb-item-field">
+                    <label class="pstb-field-lbl" for="pstb-item">Item</label>
+                    <div class="pstb-item-input-wrap">
+                      <img id="pstb-item-icon" class="pstb-item-icon hidden" alt="" />
+                      <input type="text" id="pstb-item" class="pstb-input" placeholder="(Ninguno)" autocomplete="off" />
+                    </div>
+                  </div>
+                  <div class="pstb-ab-field">
+                    <label class="pstb-field-lbl" for="pstb-ability">Ability</label>
+                    <input type="text" id="pstb-ability" class="pstb-input" placeholder="Habilidad…" autocomplete="off" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Col 3: 4 Moves -->
+              <div class="pstb-col-moves">
+                <span class="pstb-field-lbl">Moves</span>
+                <div class="pstb-moves-stack" id="pstb-moves-stack">
+                  <div class="pstb-move-wrap"><span class="pstb-move-dot" data-pstb-dot="0"></span><input type="text" class="pstb-input pstb-move-input" data-pstb-move="0" placeholder="Movimiento 1…" autocomplete="off" /></div>
+                  <div class="pstb-move-wrap"><span class="pstb-move-dot" data-pstb-dot="1"></span><input type="text" class="pstb-input pstb-move-input" data-pstb-move="1" placeholder="Movimiento 2…" autocomplete="off" /></div>
+                  <div class="pstb-move-wrap"><span class="pstb-move-dot" data-pstb-dot="2"></span><input type="text" class="pstb-input pstb-move-input" data-pstb-move="2" placeholder="Movimiento 3…" autocomplete="off" /></div>
+                  <div class="pstb-move-wrap"><span class="pstb-move-dot" data-pstb-dot="3"></span><input type="text" class="pstb-input pstb-move-input" data-pstb-move="3" placeholder="Movimiento 4…" autocomplete="off" /></div>
+                </div>
+              </div>
+
+              <!-- Col 4: Clickable Stats Preview Box -->
+              <div class="pstb-col-stats">
+                <span class="pstb-field-lbl">Stats <small style="font-weight:500;opacity:0.75">(clic para editar SP/EV/IV)</small></span>
+                <button type="button" id="pstb-stats-preview" class="pstb-stats-preview" title="Haz clic para abrir el editor de EVs/SP (0–32), IVs y Naturaleza"></button>
+              </div>
+            </div>
+
+            <!-- Lower Context-Sensitive Pane (Items / Abilities / Moves / Species / Stats / Import-Export) -->
+            <div class="pstb-lower-pane" id="pstb-lower-pane"></div>
+          </div>
+        </div>
+      </section>
+
+      <div id="arena-battle-shell" class="arena-battle-shell hidden">
+        <div class="ps-room-grid">
+          <!-- Left: Classic Showdown 640x360 Battlefield + Controls -->
+          <div class="ps-left-col">
+            <div class="ps-battle-stage" id="ps-battle-stage">
+              <!-- Showdown Left Trainer & Team Sidebar (Player) -->
+              <div class="ps-sidebar ps-leftbar" id="ps-leftbar"></div>
+
+              <!-- Center Battlefield (Sky, Floor, Floating Statbars, Animated Sprites) -->
+              <div class="ps-center-arena">
+                <div class="ps-top-overlay">
+                  <span class="ps-turn-badge" id="arena-turn-pill">Turn 1</span>
+                  <span class="ps-weather-badge hidden" id="arena-weather-pill"></span>
+                  <span class="ps-field-badge hidden" id="arena-field-pill"></span>
+                </div>
+
+                <!-- Showdown 6v6 Team Preview Stage -->
+                <div class="ps-preview-stage hidden" id="ps-preview-stage"></div>
+
+                <!-- Opponent Side Hazards -->
+                <div class="ps-hazards ps-hazards-opp" id="ps-hazards-opp"></div>
+
+                <!-- Opponent Active (Upper Right) -->
+                <div class="ps-slot ps-slot-opp" id="arena-opp-zone"></div>
+
+                <!-- Player Active (Lower Left) -->
+                <div class="ps-slot ps-slot-me" id="arena-me-zone"></div>
+
+                <!-- Player Side Hazards -->
+                <div class="ps-hazards ps-hazards-me" id="ps-hazards-me"></div>
+
+                <!-- Battle Move Animations Layer -->
+                <div class="ps-fx-layer" id="ps-fx-layer"></div>
+              </div>
+
+              <!-- Showdown Right Trainer & Team Sidebar (Opponent) -->
+              <div class="ps-sidebar ps-rightbar" id="ps-rightbar"></div>
+
+              <!-- Showdown Hover Info Tooltip -->
+              <div class="ps-tooltip hidden" id="ps-tooltip"></div>
+            </div>
+
+            <!-- Classic Showdown Controls Panel -->
+            <div class="ps-controls-box" id="arena-controls">
+              <div class="ps-controls-prompt" id="arena-controls-status">Preparando combate…</div>
+              <div class="ps-preview-section hidden" id="arena-preview-section">
+                <div class="ps-section-label">Team Preview — Haz clic en el Pokémon que saldrá primero (Lead)</div>
+                <div class="ps-preview-grid" id="arena-preview-grid"></div>
+              </div>
+              <div class="ps-moves-section" id="arena-moves-section">
+                <div class="ps-section-label">Attack</div>
+                <div class="ps-moves-grid" id="arena-moves-grid"></div>
+              </div>
+              <div class="ps-gimmicks hidden" id="arena-gimmicks"></div>
+              <div class="ps-switch-section" id="arena-switch-section">
+                <div class="ps-section-label">Switch</div>
+                <div class="ps-switch-grid" id="arena-switch-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Classic Showdown Battle Log -->
+          <aside class="ps-log-panel">
+            <div class="ps-log-head">
+              <strong id="arena-format-pill">Gen 9 Random Battle</strong>
+              <div style="display:flex;align-items:center;gap:6px">
+                <button type="button" class="mini-btn hidden" id="btn-arena-skip-anim">⏭️ Saltar</button>
+                <span class="ps-log-sub">Log en directo</span>
+              </div>
+            </div>
+            <div class="ps-log-body" id="arena-log-body"></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 8: CARTAS DE CASTIGO Y BENEFICIO -->
+    <div id="tab-cards" class="tab-panel hidden">
+      <section id="cards-draw-section" class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🃏 Generador de Cartas</h2>
+            <p class="card-desc">Saca una carta aleatoria de Castigo o Beneficio para el rival con el que juegas</p>
+          </div>
+          <span class="meta-pill" id="cards-pool-pill">30 cartas activas</span>
+        </div>
+
+        <div id="cards-room-banner" class="arena-invite-banner hidden" style="margin-bottom:14px"></div>
+
+        <div class="cards-draw-layout">
+          <div class="cards-draw-controls">
+            <div class="segmented" role="group" aria-label="Tipo de carta a sortear">
+              <button type="button" class="seg-btn active" data-cards-pool="all">Todas</button>
+              <button type="button" class="seg-btn" data-cards-pool="punishment">💀 Castigos</button>
+              <button type="button" class="seg-btn" data-cards-pool="benefit">✨ Beneficios</button>
+            </div>
+            <label class="check-inline">
+              <input type="checkbox" id="cards-weighted" checked />
+              <span>⚖️ Por rareza (60% Común · 28% Rara · 12% Legendario)</span>
+            </label>
+          </div>
+
+          <button type="button" class="btn btn-primary cards-draw-btn" id="btn-draw-card">
+            🃏 Sacar Carta Aleatoria
+          </button>
+
+          <div id="cards-draw-stage" class="cards-draw-stage"></div>
+        </div>
+
+        <div id="cards-history-wrap" class="cards-history-wrap hidden">
+          <div class="cards-history-head">
+            <span class="block-label" style="margin:0">Historial reciente</span>
+            <button type="button" class="mini-btn" id="btn-cards-clear-history">Limpiar</button>
+          </div>
+          <div id="cards-history-list" class="cards-history-list"></div>
+        </div>
+      </section>
+
+      <section id="cards-catalog-section" class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📚 Mazo Completo (30)</h2>
+            <p class="card-desc">Pulsa ✕ en cualquier carta si queréis excluirla del sorteo aleatorio</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <div class="segmented" role="group" aria-label="Filtrar mazo">
+              <button type="button" class="seg-btn active" data-cards-filter="all">Todas (30)</button>
+              <button type="button" class="seg-btn" data-cards-filter="benefit">✨ Beneficios (7)</button>
+              <button type="button" class="seg-btn" data-cards-filter="punishment">💀 Castigos (23)</button>
+            </div>
+            <button type="button" class="mini-btn hidden" id="btn-cards-restore-all">↺ Reactivar todas</button>
+          </div>
+        </div>
+
+        <div id="cards-catalog-body" class="cards-catalog-body"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Compare Modal (2 or 3 Pokémon) -->
+  <div id="compare-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
+    <div class="modal-panel modal-xl">
+      <div class="modal-head">
+        <div class="compare-modal-title-wrap">
+          <h2 id="compare-modal-title">⚔️ Comparador Rápido (2 o 3 Pokémon)</h2>
+          <div class="segmented" role="group" aria-label="Nivel en comparador">
+            <button type="button" class="seg-btn active" data-cmp-level="100">Nv. 100</button>
+            <button type="button" class="seg-btn" data-cmp-level="50">Nv. 50</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-c">+ Añadir 3º Pokémon</button>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="compare-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="compare-selectors" id="compare-selectors-grid">
+          <div class="compare-pick">
+            <label for="compare-search-a">Pokémon A</label>
+            <div class="compare-search-wrap">
+              <input type="text" id="compare-search-a" placeholder="Buscar Pokémon A…" autocomplete="off" />
+              <button type="button" class="cmp-clear" id="cmp-clear-a" title="Limpiar">✕</button>
+              <div id="compare-dd-a" class="search-dropdown hidden"></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost cmp-swap-btn" id="btn-cmp-swap" title="Intercambiar A y B">⇄</button>
+          <div class="compare-pick">
+            <label for="compare-search-b">Pokémon B</label>
+            <div class="compare-search-wrap">
+              <input type="text" id="compare-search-b" placeholder="Buscar Pokémon B…" autocomplete="off" />
+              <button type="button" class="cmp-clear" id="cmp-clear-b" title="Limpiar">✕</button>
+              <div id="compare-dd-b" class="search-dropdown hidden"></div>
+            </div>
+          </div>
+          <div class="compare-pick hidden" id="compare-pick-c">
+            <label for="compare-search-c">Pokémon C</label>
+            <div class="compare-search-wrap">
+              <input type="text" id="compare-search-c" placeholder="Buscar Pokémon C…" autocomplete="off" />
+              <button type="button" class="cmp-clear" id="cmp-clear-c" title="Limpiar">✕</button>
+              <div id="compare-dd-c" class="search-dropdown hidden"></div>
+            </div>
+          </div>
+        </div>
+        <div id="compare-result" class="compare-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Type Chart & Dual-Type Tester Modal -->
+  <div id="typechart-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="typechart-modal-title">
+    <div class="modal-panel modal-xl">
+      <div class="modal-head">
+        <h2 id="typechart-modal-title">🛡️ Calculadora y Tabla Oficial de Tipos</h2>
+        <button type="button" class="modal-close" data-close-modal="typechart-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="dual-tester">
+          <div class="dual-tester-controls">
+            <span class="block-label">Probador rápido de combinación de tipos defensivos</span>
+            <div class="dual-selects">
+              <select id="tester-type1" class="select-input"></select>
+              <select id="tester-type2" class="select-input">
+                <option value="">Ninguno (Monotipo)</option>
+              </select>
+            </div>
+          </div>
+          <div id="tester-output" class="defense-groups"></div>
+        </div>
+
+        <div class="full-chart-wrap">
+          <span class="block-label">Matriz Completa 18×18 (Fila = Tipo Atacante → Columna = Tipo Defensor)</span>
+          <div class="full-chart-scroll" id="full-type-chart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Mon Modal (Showdown Teambuilder: Level, Nature, EVs, IVs, Moves & Overrides) -->
+  <div id="mon-edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mon-edit-title">
+    <div class="modal-panel modal-xl">
+      <div class="modal-head">
+        <h2 id="mon-edit-title">✏️ Editar Pokémon (Teambuilder)</h2>
+        <button type="button" class="modal-close" data-close-modal="mon-edit-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="edit-mon-grid">
+          <div class="ib-field">
+            <label for="edit-mon-nick">Mote</label>
+            <input type="text" id="edit-mon-nick" class="text-input" />
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-level">Nivel (1–100)</label>
+            <input type="number" id="edit-mon-level" class="text-input" min="1" max="100" />
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-nature">Naturaleza</label>
+            <select id="edit-mon-nature" class="select-input"></select>
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-item-search">Objeto equipado (todos Gen 1–9)</label>
+            <div class="qa-search-wrap" style="display:flex;gap:6px">
+              <input type="text" id="edit-mon-item-search" class="text-input" placeholder="Buscar objeto (ej. Restos, Charizardita X, Vidasfera…)" autocomplete="off" />
+              <button type="button" class="mini-btn" id="edit-mon-item-clear" title="Quitar objeto">✕</button>
+              <div id="edit-mon-item-dd" class="search-dropdown hidden"></div>
+            </div>
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-battle-ability">Habilidad (Showdown)</label>
+            <div class="qa-search-wrap">
+              <input type="text" id="edit-mon-battle-ability" class="text-input" placeholder="Habilidad (ej. Intimidate, Levitate…)" autocomplete="off" />
+              <div id="edit-mon-ab-dd" class="search-dropdown hidden"></div>
+            </div>
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-tera">Tipo Tera (Gen 9)</label>
+            <select id="edit-mon-tera" class="select-input">
+              <option value="">Automático (1er Tipo)</option>
+            </select>
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-route">Ruta de captura</label>
+            <input type="text" id="edit-mon-route" class="text-input" />
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-ability">Override Habilidad defensiva (Locke)</label>
+            <select id="edit-mon-ability" class="select-input"></select>
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-type1">Override Tipo 1 (Randomizer)</label>
+            <select id="edit-mon-type1" class="select-input"></select>
+          </div>
+          <div class="ib-field">
+            <label for="edit-mon-type2">Override Tipo 2 (Randomizer)</label>
+            <select id="edit-mon-type2" class="select-input"></select>
+          </div>
+        </div>
+
+        <!-- Showdown-style EV / IV / Live Stat Editor -->
+        <div class="tb-stats-box">
+          <div class="tb-stats-head">
+            <span class="block-label">📊 Editor de SP/EVs, IVs y Stats Finales (Estilo Showdown)</span>
+            <div class="tb-quick-btns">
+              <div class="pstb-scale-pills" role="group" aria-label="Escala EV/SP">
+                <button type="button" class="mini-btn active" id="btn-modal-scale-sp">SP 0–32</button>
+                <button type="button" class="mini-btn" id="btn-modal-scale-ev">EV 0–252</button>
+              </div>
+              <span class="meta-pill" id="edit-ev-counter">SP: 0 / 66</span>
+              <button type="button" class="mini-btn" id="btn-tb-evs-zero">Puntos → 0</button>
+              <button type="button" class="mini-btn" id="btn-tb-ivs-31">IVs → 31</button>
+              <button type="button" class="mini-btn" id="btn-tb-0atk">0 Atk</button>
+              <button type="button" class="mini-btn" id="btn-tb-0spe">0 Spe</button>
+              <button type="button" class="mini-btn" id="btn-tb-lvl50">Nv. 50</button>
+              <button type="button" class="mini-btn" id="btn-tb-lvl100">Nv. 100</button>
+            </div>
+          </div>
+          <div class="tb-stats-table" id="edit-tb-stats-table"></div>
+        </div>
+
+        <div>
+          <span class="block-label">Movimientos (hasta 4 — calculan la cobertura ofensiva del equipo)</span>
+          <div class="qa-search-wrap" style="margin-top:6px">
+            <input type="text" id="edit-move-search" class="text-input" placeholder="Buscar movimiento para añadir (ej. Terremoto, Rayo Hielo…)" autocomplete="off" />
+            <div id="edit-move-dd" class="search-dropdown hidden"></div>
+          </div>
+          <div id="edit-mon-moves-list" class="edit-moves-chips"></div>
+        </div>
+
+        <div class="edit-mon-actions">
+          <button type="button" class="btn btn-primary" id="btn-save-mon-edit">💾 Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>PokéData Locke · Herramienta de segunda pantalla para Randomlocke y Nuzlocke (100% cliente-side)</span>
+      <span>Datos oficiales contrastados (Gen 1–9, Megas, Gigamax, Dinamax y formas regionales)</span>
+    </div>
+  </footer>
+
+  <button type="button" id="btn-scroll-top" class="scroll-top-btn" title="Volver arriba">↑ Subir</button>
+  <div id="global-toast" class="global-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
