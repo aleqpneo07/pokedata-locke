@@ -887,6 +887,16 @@ function renderCatalog() {
   } else {
     loadMoreBtn.classList.add("hidden");
   }
+
+  const clearBtn = $("btn-clear-catalog-filters");
+  if (clearBtn) {
+    const hasFilter =
+      state.catalogCategory !== "all" ||
+      Boolean(state.catalogType1) ||
+      Boolean(state.catalogType2) ||
+      state.catalogSort !== "num";
+    clearBtn.classList.toggle("hidden", !hasFilter);
+  }
 }
 
 /* =========================================================
@@ -1943,7 +1953,10 @@ function exportTeamTxtAction({
   }
   if (textareaEl) textareaEl.value = txt;
   if (wrapEl) wrapEl.classList.remove("hidden");
-  if (copy) navigator.clipboard?.writeText(txt).catch(() => {});
+  if (copy) {
+    navigator.clipboard?.writeText(txt).catch(() => {});
+    showGlobalToast("📋 Texto del equipo copiado para Showdown");
+  }
   if (download) triggerTextDownload(txt, filename);
   if (statusEl) {
     statusEl.textContent = download
@@ -2406,6 +2419,21 @@ function bindEvents() {
 
   $("btn-load-more").addEventListener("click", () => {
     state.catalogLimit += state.catalogPageSize;
+    renderCatalog();
+  });
+
+  $("btn-clear-catalog-filters")?.addEventListener("click", () => {
+    state.catalogCategory = "all";
+    state.catalogType1 = "";
+    state.catalogType2 = "";
+    state.catalogSort = "num";
+    state.catalogLimit = state.catalogPageSize;
+    $("filter-type1").value = "";
+    $("filter-type2").value = "";
+    $("filter-sort").value = "num";
+    document.querySelectorAll("#category-tabs .cat-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.cat === "all");
+    });
     renderCatalog();
   });
 

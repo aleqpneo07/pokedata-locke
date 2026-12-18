@@ -1634,30 +1634,28 @@ body {
 
 .tabs-inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
   padding-top: 7px;
   padding-bottom: 7px;
-  scrollbar-width: none;
-}
-
-.tabs-inner::-webkit-scrollbar {
-  display: none;
 }
 
 .main-tab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  padding: 7px 14px;
+  padding: 7px 13px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -1675,12 +1673,25 @@ body {
 }
 
 .tab-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  padding: 1px 7px;
+  line-height: 1;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.28);
+  background: rgba(148, 163, 184, 0.18);
   color: inherit;
+}
+
+[data-theme="light"] .tab-pill {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.main-tab.active .tab-pill {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 
 .tab-panel {
@@ -6565,6 +6576,136 @@ body.arena-wide main.container {
   transform: translateX(-50%) translateY(0);
 }
 
+/* =========================================================
+ * GLOBAL ALIGNMENT, CENTERING, CONTRAST & SMOOTH POLISH
+ * ========================================================= */
+
+@keyframes panelFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.tab-panel:not(.hidden) {
+  animation: panelFadeIn 0.16s ease-out;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Centrado uniforme de textos en píldoras, botones y badges */
+.meta-pill,
+.mini-btn,
+.form-pill,
+.cat-tab,
+.role-badge,
+.def-mult-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+.type-badge {
+  min-width: 64px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.type-badge-sm {
+  min-width: 50px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.type-cell-head,
+.type-cell-val {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.kv-box {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 3px;
+}
+
+.poke-card {
+  align-items: center;
+  text-align: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.poke-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.poke-card-top {
+  width: 100%;
+}
+
+.poke-card-types {
+  justify-content: center;
+}
+
+.bb2-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  min-height: 38px;
+}
+
+.select-input {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.select-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Contraste refinado en tema claro y oscuro */
+[data-theme="light"] .save-preview {
+  background: rgba(22, 163, 74, 0.09);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #0f172a;
+}
+
+[data-theme="light"] .bb2-safety-banner {
+  background: rgba(217, 119, 6, 0.09);
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #0f172a;
+}
+
+[data-theme="light"] .bb2-status-toast {
+  color: #14532d;
+  background: rgba(34, 197, 94, 0.14);
+}
+
+[data-theme="light"] .bb2-status-toast.is-error {
+  color: #7f1d1d;
+  background: rgba(239, 68, 68, 0.14);
+}
+
+[data-theme="light"] .tier-pill {
+  color: #1d4ed8;
+  border-color: rgba(37, 99, 235, 0.35);
+}
+
 </style>
 </head>
 <body>
@@ -6595,7 +6736,7 @@ body.arena-wide main.container {
             aria-label="Buscar Pokémon"
           />
           <button type="button" id="search-clear" class="search-clear hidden" aria-label="Limpiar búsqueda">✕</button>
-          <kbd class="search-kbd">/</kbd>
+          <kbd class="search-kbd" title="Pulsa / o Ctrl+K para buscar">/</kbd>
         </div>
         <div id="search-dropdown" class="search-dropdown hidden" role="listbox"></div>
       </div>
@@ -6834,6 +6975,7 @@ body.arena-wide main.container {
                 <option value="spd">Mayor Def. Esp.</option>
                 <option value="spe">Mayor Velocidad</option>
               </select>
+              <button type="button" id="btn-clear-catalog-filters" class="btn btn-ghost btn-sm hidden" title="Restablecer filtros del catálogo">🧹 Limpiar</button>
             </div>
           </div>
 
@@ -14671,6 +14813,16 @@ function renderCatalog() {
   } else {
     loadMoreBtn.classList.add("hidden");
   }
+
+  const clearBtn = $("btn-clear-catalog-filters");
+  if (clearBtn) {
+    const hasFilter =
+      state.catalogCategory !== "all" ||
+      Boolean(state.catalogType1) ||
+      Boolean(state.catalogType2) ||
+      state.catalogSort !== "num";
+    clearBtn.classList.toggle("hidden", !hasFilter);
+  }
 }
 
 /* =========================================================
@@ -15727,7 +15879,10 @@ function exportTeamTxtAction({
   }
   if (textareaEl) textareaEl.value = txt;
   if (wrapEl) wrapEl.classList.remove("hidden");
-  if (copy) navigator.clipboard?.writeText(txt).catch(() => {});
+  if (copy) {
+    navigator.clipboard?.writeText(txt).catch(() => {});
+    showGlobalToast("📋 Texto del equipo copiado para Showdown");
+  }
   if (download) triggerTextDownload(txt, filename);
   if (statusEl) {
     statusEl.textContent = download
@@ -16190,6 +16345,21 @@ function bindEvents() {
 
   $("btn-load-more").addEventListener("click", () => {
     state.catalogLimit += state.catalogPageSize;
+    renderCatalog();
+  });
+
+  $("btn-clear-catalog-filters")?.addEventListener("click", () => {
+    state.catalogCategory = "all";
+    state.catalogType1 = "";
+    state.catalogType2 = "";
+    state.catalogSort = "num";
+    state.catalogLimit = state.catalogPageSize;
+    $("filter-type1").value = "";
+    $("filter-type2").value = "";
+    $("filter-sort").value = "num";
+    document.querySelectorAll("#category-tabs .cat-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.cat === "all");
+    });
     renderCatalog();
   });
 
