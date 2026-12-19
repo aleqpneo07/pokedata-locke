@@ -133,6 +133,7 @@ import {
   evaluateAutoMissions,
 } from "./services/economyService.js";
 import { renderEconomyHub } from "./modules/economyView.js";
+import { renderHomeView, renderChangelogView } from "./modules/homeAndChangelogView.js";
 import {
   SHOWDOWN_FORMATS,
   SIDE_COND_ES,
@@ -228,6 +229,8 @@ const state = {
   fbEventsFilter: "all",
   missionsFilter: "all",
   lastSharedSyncedAt: 0,
+  lastLockeTab: "dashboard",
+  lastWikiTab: "pokedex",
   ecoSubtab: "shop",
   ecoShopPocket: "all",
   ecoShopQuery: "",
@@ -355,16 +358,55 @@ function canDynamax(p) {
 }
 
 function refreshMetaBadgesUi() {
-  $("tab-team-count").textContent = `${state.locke.team.length}/6`;
-  $("tab-cap-pill").textContent = `Cap ${state.locke.tracker.levelCap}`;
+  const teamCountEl = $("tab-team-count");
+  if (teamCountEl) teamCountEl.textContent = `${state.locke.team.length}/6`;
+  const capEl = $("tab-cap-pill");
+  if (capEl) capEl.textContent = `Cap ${state.locke.tracker.levelCap}`;
+  const coinsVal = Number(state.locke.economy?.coins) || 0;
   const coinsPill = $("tab-coins-pill");
-  if (coinsPill) coinsPill.textContent = `₽ ${Number(state.locke.economy?.coins) || 0}`;
+  if (coinsPill) coinsPill.textContent = `₽ ${coinsVal}`;
+  const topbarCoins = $("topbar-coins-val");
+  if (topbarCoins) topbarCoins.textContent = `₽ ${coinsVal}`;
+
+  const ecoNotify = getEconomyNotificationCount(state.locke, state.byId);
   const ecoDot = $("tab-eco-dot");
-  if (ecoDot) {
-    ecoDot.classList.toggle("hidden", getEconomyNotificationCount(state.locke, state.byId) === 0);
+  if (ecoDot) ecoDot.classList.toggle("hidden", ecoNotify === 0);
+  const topbarEcoDot = $("topbar-eco-dot");
+  if (topbarEcoDot) topbarEcoDot.classList.toggle("hidden", ecoNotify === 0);
+
+  const mgDot = $("tab-minigames-dot");
+  if (mgDot) {
+    const today = getUtcDayKey();
+    const hasFreeSpin = state.locke.economy?.daily?.lastFreeSpinDay !== today;
+    mgDot.classList.toggle("hidden", !hasFreeSpin);
   }
+
+  const nameEl = $("topbar-player-name");
+  if (nameEl) {
+    const resolvedName =
+      state.fbClient?.playerName ||
+      $("fb-player-name")?.value.trim() ||
+      loadFirebaseConfig().playerName ||
+      "Entrenador";
+    nameEl.textContent = resolvedName;
+  }
+
+  const avImg = $("topbar-avatar-img");
+  if (avImg && state.byId?.size) {
+    const avId = state.fbSelectedAvatar || loadFirebaseConfig().avatar || "darkrai";
+    const avSp = state.byId.get(avId) || state.byId.get("darkrai");
+    if (avSp && avImg.dataset.avatarId !== avSp.id) {
+      avImg.dataset.avatarId = avSp.id;
+      attachSpriteWithFallback(avImg, avSp, false, false);
+    }
+  }
+
   const atbCount = $("arena-tb-count");
   if (atbCount) atbCount.textContent = `(${state.locke.team.length}/6)`;
+
+  if (state.activeTab === "home") {
+    renderHomeTab();
+  }
 }
 
 function persistAndRefreshMeta(syncShared = false) {
@@ -445,20 +487,94 @@ function getGameTemplateById(gameId) {
   );
 }
 
-function switchTab(tabName) {
+const TAB_SECTION_MAP = {
+  home: "home",
+  changelog: "changelog",
+  pokedex: "wiki",
+  combat: "wiki",
+  dashboard: "locke",
+  team: "locke",
+  tracker: "locke",
+  guide: "locke",
+  economy: "locke",
+  cards: "locke",
+  arena: "locke",
+  social: "locke",
+  save: "locke",
+};
+
+function syncSubnavActiveState() {
+  const section = TAB_SECTION_MAP[state.activeTab] || "home";
+  document.querySelectorAll("#primary-nav .primary-nav-link").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.section === section);
+  });
+
+  const bar = $("subnav-bar");
+  const lockeNav = $("subnav-locke");
+  const wikiNav = $("subnav-wiki");
+  if (bar) bar.classList.toggle("hidden", section !== "locke" && section !== "wiki");
+  if (lockeNav) lockeNav.classList.toggle("hidden", section !== "locke");
+  if (wikiNav) wikiNav.classList.toggle("hidden", section !== "wiki");
+
+  document.querySelectorAll("#subnav-bar .subnav-link[data-tab]").forEach((btn) => {
+    const matchTab = btn.dataset.tab === state.activeTab;
+    const matchEco =
+      btn.dataset.tab !== "economy" || !btn.dataset.ecoSubtab || btn.dataset.ecoSubtab === state.ecoSubtab;
+    btn.classList.toggle("active", matchTab && matchEco);
+  });
+}
+
+function renderHomeTab() {
+  const root = $("home-root");
+  if (!root) return;
+  const tpl = getGameTemplateById(state.locke.tracker.gameId);
+  const badgeCount = Array.isArray(state.locke.tracker.badges)
+    ? state.locke.tracker.badges.filter(Boolean).length
+    : 0;
+  renderHomeView(root, {
+    gameName: tpl?.name || "Nuzlocke",
+    teamCount: state.locke.team.length,
+    badgeCount,
+    lives: Number(state.locke.tracker.lives) || 0,
+    totalLives: Number(state.locke.tracker.totalLives) || 10,
+    roomCode: state.fbClient?.roomCode || "",
+    isOnline: Boolean(state.fbClient),
+    coins: Number(state.locke.economy?.coins) || 0,
+    ecoNotifyCount: getEconomyNotificationCount(state.locke, state.byId),
+    pokemonCount: state.pokemon?.length || 0,
+    movesCount: state.moves?.length || 0,
+    onOpenLocke: () => switchTab(state.lastLockeTab || "dashboard"),
+    onOpenWiki: () => switchTab(state.lastWikiTab || "pokedex"),
+    onNavigate: (tab, ecoSubtab) => switchTab(tab, ecoSubtab ? { ecoSubtab } : undefined),
+  });
+}
+
+function renderChangelogTab() {
+  renderChangelogView($("changelog-root"));
+}
+
+function switchTab(tabName, opts = {}) {
   state.activeTab = tabName;
+  if (tabName === "economy" && opts.ecoSubtab) {
+    state.ecoSubtab = opts.ecoSubtab;
+    state.ecoActiveInvPicker = null;
+  }
+  const section = TAB_SECTION_MAP[tabName] || "home";
+  if (section === "locke") state.lastLockeTab = tabName;
+  else if (section === "wiki") state.lastWikiTab = tabName;
+
   try {
     localStorage.setItem("pokedata_active_tab", tabName);
   } catch {}
   document.body.classList.toggle("arena-wide", tabName === "arena");
-  document.querySelectorAll("#main-tabs .main-tab").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === tabName);
-  });
+  syncSubnavActiveState();
   document.querySelectorAll(".tab-panel").forEach((panel) => {
     panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
   });
 
-  if (tabName === "dashboard") renderDashboardTab();
+  if (tabName === "home") renderHomeTab();
+  else if (tabName === "changelog") renderChangelogTab();
+  else if (tabName === "dashboard") renderDashboardTab();
   else if (tabName === "team") renderTeamTab();
   else if (tabName === "tracker") renderTrackerTab();
   else if (tabName === "guide") renderGuideTab();
@@ -2357,14 +2473,17 @@ function renderAutoSyncStatusUi(info) {
   }
 
   if (tabPill) {
+    tabPill.classList.remove("is-watching", "is-error");
     if (info.status === "synced") {
-      tabPill.textContent = "🟢 Sync";
+      tabPill.title = "Auto-Sync activo (sincronizado)";
       tabPill.classList.remove("hidden");
     } else if (info.status === "watching") {
-      tabPill.textContent = "🟡 Watch";
+      tabPill.title = "Auto-Sync vigilando archivo";
+      tabPill.classList.add("is-watching");
       tabPill.classList.remove("hidden");
     } else if (info.status === "error") {
-      tabPill.textContent = "🔴 Sync";
+      tabPill.title = "Error en Auto-Sync";
+      tabPill.classList.add("is-error");
       tabPill.classList.remove("hidden");
     } else {
       tabPill.classList.add("hidden");
@@ -2725,6 +2844,7 @@ function renderEconomyTab() {
     onSubtab: (st) => {
       state.ecoSubtab = st;
       state.ecoActiveInvPicker = null;
+      syncSubnavActiveState();
       renderEconomyTab();
     },
     onShopPocket: (pk) => {
@@ -3478,11 +3598,26 @@ function closeModal(id) {
 }
 
 function bindEvents() {
-  // Primary tabs
-  $("main-tabs").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-tab]");
-    if (btn) switchTab(btn.dataset.tab);
+  // Two-level minimalist navigation
+  $("primary-nav")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-section]");
+    if (!btn) return;
+    const sec = btn.dataset.section;
+    if (sec === "home") switchTab("home");
+    else if (sec === "changelog") switchTab("changelog");
+    else if (sec === "locke") switchTab(state.lastLockeTab || "dashboard");
+    else if (sec === "wiki") switchTab(state.lastWikiTab || "pokedex");
   });
+
+  $("subnav-bar")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-tab]");
+    if (!btn) return;
+    const ecoSubtab = btn.dataset.ecoSubtab || undefined;
+    switchTab(btn.dataset.tab, ecoSubtab ? { ecoSubtab } : undefined);
+  });
+
+  $("topbar-room-btn")?.addEventListener("click", () => switchTab("social"));
+  $("topbar-profile-btn")?.addEventListener("click", () => switchTab("economy", { ecoSubtab: "shop" }));
 
   // Global Search
   const searchInput = $("global-search");
@@ -3549,6 +3684,7 @@ function bindEvents() {
     const inField = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
     if ((e.key === "/" && !inField) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
       e.preventDefault();
+      if (state.activeTab !== "pokedex") switchTab("pokedex");
       searchInput.focus();
       searchInput.select();
     } else if (e.key === "Escape") {
@@ -3731,8 +3867,7 @@ function bindEvents() {
 
   $("brand-home").addEventListener("click", (e) => {
     e.preventDefault();
-    switchTab("pokedex");
-    selectPokemon("bulbasaur");
+    switchTab("home");
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
@@ -4838,22 +4973,31 @@ function setFirebaseStatusUi(kind, message) {
   const pill = $("fb-status-pill");
   const msg = $("fb-status-msg");
   const tabPill = $("tab-room-pill");
+  const topBtn = $("topbar-room-btn");
+  const topLbl = $("topbar-room-label");
   pill.classList.remove("is-online", "is-error");
+  topBtn?.classList.remove("is-online", "is-error");
 
   if (kind === "connected") {
     pill.textContent = `🟢 Conectado (${state.fbClient?.roomCode || ""})`;
     pill.classList.add("is-online");
-    tabPill.classList.remove("hidden");
+    tabPill?.classList.remove("hidden");
+    topBtn?.classList.add("is-online");
+    if (topLbl) topLbl.textContent = state.fbClient?.roomCode || "Online";
   } else if (kind === "connecting") {
     pill.textContent = "🟡 Conectando…";
-    tabPill.classList.add("hidden");
+    tabPill?.classList.add("hidden");
+    if (topLbl) topLbl.textContent = "Conectando…";
   } else if (kind === "error") {
     pill.textContent = "🔴 Error de conexión";
     pill.classList.add("is-error");
-    tabPill.classList.add("hidden");
+    tabPill?.classList.add("hidden");
+    topBtn?.classList.add("is-error");
+    if (topLbl) topLbl.textContent = "Error";
   } else {
     pill.textContent = "⚪ Sin conectar";
-    tabPill.classList.add("hidden");
+    tabPill?.classList.add("hidden");
+    if (topLbl) topLbl.textContent = "Local";
   }
   msg.textContent = message || "";
 }
@@ -5258,11 +5402,13 @@ function initFirebaseRoomControls() {
           autoReconnect: Boolean(curCfg.autoReconnect),
         });
         drawAvatarPicker();
-      updateWatcherCommandPreview();
+        refreshMetaBadgesUi();
+        updateWatcherCommandPreview();
       },
     });
   };
   drawAvatarPicker();
+  $("fb-player-name")?.addEventListener("input", () => refreshMetaBadgesUi());
   renderFirebaseRoom();
 
   $("btn-fb-gen-code").addEventListener("click", () => {
@@ -10206,13 +10352,18 @@ async function init() {
     selectPokemon(initialId, false);
     renderCatalog();
 
-    if (!state.byId.has(initialHash) && !new URLSearchParams(location.search).get("room")) {
+    const validTabs = ["home", "changelog", "dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "economy", "social", "save"];
+    if (new URLSearchParams(location.search).get("room")) {
+      switchTab("social");
+    } else if (state.byId.has(initialHash)) {
+      switchTab("pokedex");
+    } else {
+      let target = "home";
       try {
         const savedTab = localStorage.getItem("pokedata_active_tab");
-        if (savedTab && ["dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "economy", "social", "save"].includes(savedTab)) {
-          switchTab(savedTab);
-        }
+        if (savedTab && validTabs.includes(savedTab)) target = savedTab;
       } catch {}
+      switchTab(target);
     }
 
     // Test hook for automated verification

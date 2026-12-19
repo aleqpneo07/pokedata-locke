@@ -32,6 +32,7 @@ JS_ORDER = [
     "js/modules/editionGuideView.js",
     "js/modules/multiplayerView.js",
     "js/modules/economyView.js",
+    "js/modules/homeAndChangelogView.js",
     "js/bb2Editor.js",
     "js/saveParser.js",
     "js/firebaseSync.js",

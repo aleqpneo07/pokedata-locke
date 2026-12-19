@@ -1,0 +1,241 @@
+/**
+ * Vista de Inicio minimalista (hero centrado + 3 tarjetas de acceso rápido)
+ * y vista de Notas de actualización (changelog real de PokéData Locke).
+ * Compatible con ES Modules nativos y bundle_singlefile.py.
+ */
+
+export const CHANGELOG_ENTRIES = [
+  {
+    version: "v2.6",
+    tag: "Actual",
+    title: "Rediseño minimalista y nueva navegación",
+    summary:
+      "Interfaz más limpia con barra superior de 4 secciones (Inicio, Locke, Wiki y Notas), sub-barra contextual de una sola línea y página de inicio centrada.",
+    bullets: [
+      "Cabecera compacta con acceso a Inicio, Locke, Wiki y Notas, más estado de sala y perfil con saldo ₽.",
+      "Sub-barra contextual dentro de Locke (Mi Run, Equipo, Tracker, Guía, Misiones, Minijuegos, Tienda, Inventario, Intercambios, Cartas, Arena, Sala y Save).",
+      "Sub-barra de Wiki dedicada con Pokédex, Calculadoras, Tabla de Tipos, Comparador, Aleatorio y buscador integrado.",
+      "Nueva vista de Notas de actualización con el historial real del proyecto.",
+    ],
+  },
+  {
+    version: "v2.5",
+    tag: "Launcher",
+    title: "PokéData Launcher (.exe) y sincronización bidireccional",
+    summary:
+      "Aplicación de escritorio Windows para lanzar tus emuladores, sincronizar saves con la web cerrada y canjear objetos en Boundless Black 2.",
+    bullets: [
+      "Sincronización bidireccional con Firebase RTDB y reconexión automática que respeta siempre el guardado más reciente (localUpdatedAt).",
+      "Preservación de economía y recompensas automáticas por medallas nuevas y rachas limpias desde sync_watcher.py.",
+      "Inyección de objetos pendientes con bb2ItemId en saves BB2 creando backup .bak y doble sello SHA-256 B2DEXEXT.",
+      "Panel de escritorio con Biblioteca, Canjes, 12 misiones autoverificadas, detección de emuladores y lanzador CLI de Randomizer.",
+    ],
+  },
+  {
+    version: "v2.4",
+    tag: "Economía",
+    title: "Tienda de sala, minijuegos, misiones, reto diario e intercambios",
+    summary:
+      "Ecosistema completo de economía colaborativa dentro de tu sala con 8 bolsillos, minijuegos diarios y comercio web.",
+    bullets: [
+      "Tienda con 73 objetos (megapiedras, 21 mentas, Cápsula/Parche Habilidad, Master Ball, Amuleto Iris, Captura extra y tokens).",
+      "Minijuegos: Ruleta CS:GO, Rasca y Gana y Gachapón de 200 cápsulas.",
+      "12 misiones autoverificadas y Reto Diario con 4 modos (Clásico, Píxel, Pokédex y Silueta).",
+      "Intercambios web en tiempo real: Directo, Misterioso y Donación.",
+    ],
+  },
+  {
+    version: "v2.3",
+    tag: "Auto-Sync",
+    title: "Auto-sincronización en vivo con emulador",
+    summary:
+      "Actualiza tu equipo, cajas, cementerio y medallas automáticamente cada vez que guardas partida en el emulador.",
+    bullets: [
+      "Método A nativo en el navegador mediante File System Access API (Chrome / Edge / Brave) con huella SHA-256.",
+      "Método B opcional con script puente Python (tools/sync_watcher.py) compatible con GBA, NDS y Boundless Black 2.",
+      "Indicador de estado en vivo en la barra de navegación.",
+    ],
+  },
+  {
+    version: "v2.2",
+    tag: "Multijugador",
+    title: "Salas multijugador en tiempo real (Offline-First)",
+    summary:
+      "Juega y comparte tu progreso al instante con colegas desde GitHub Pages usando Firebase Realtime Database.",
+    bullets: [
+      "Modo híbrido: funciona al 100% en local y se sincroniza en vivo al conectar una sala.",
+      "16 avatares de entrenador, equipos y medallas en directo, feed de eventos y tablero de misiones compartidas.",
+      "Enlaces de invitación directos (?room=…) y copias de seguridad JSON.",
+    ],
+  },
+  {
+    version: "v2.1",
+    tag: "Ecosistema",
+    title: "Dashboard Mi Run y Guías de Edición",
+    summary:
+      "Centro de control para gestionar vidas, cláusulas, level caps, Cementerio y jefes de cada edición.",
+    bullets: [
+      "Vista Mi Run con KPIs de vidas, medallas, próximo líder y últimas bajas.",
+      "Guías estructuradas en JSON (incluyendo Pokémon Boundless Black 2) con líderes, Alto Mando y combates clave.",
+      "Diálogos integrados y notificaciones toast en sustitución de alertas nativas.",
+    ],
+  },
+  {
+    version: "v2.0",
+    tag: "Combate",
+    title: "Arena Showdown 1v1, Cartas y Editor Boundless Black 2",
+    summary:
+      "Combates PvP e IA con interfaz estilo Showdown, mazo de cartas de reto y editor binario nativo con sellado SHA-256.",
+    bullets: [
+      "Arena Showdown con Team Preview, EVs/IVs actuales, habilidades, objetos y sincronización online.",
+      "Apartado de Cartas minimalistas para aplicar castigos y beneficios aleatorios.",
+      "Editor nativo para Boundless Black 2 (1 MB · 40 cajas · B2DEXEXT) y exportación .txt a Showdown.",
+    ],
+  },
+  {
+    version: "v1.0",
+    tag: "Base",
+    title: "Pokédex Rápida Gen 1–9, Tabla de Tipos y Calculadoras",
+    summary:
+      "Primera versión con estadísticas oficiales contrastadas, formas alternativas y herramientas de cálculo de combate.",
+    bullets: [
+      "Buscador instantáneo con Mega, Dinamax, Gigamax y formas regionales.",
+      "Tabla defensiva y modal de 18 tipos con multiplicadores claros (×4, ×2, ½, ¼, 0).",
+      "Sprites animados, efecto de objetos competitivos, comparador 2/3 Pokémon y calculadoras de velocidad y daño.",
+    ],
+  },
+];
+
+function _hcEsc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function renderHomeView(rootEl, ctx) {
+  if (!rootEl) return;
+  const {
+    gameName = "Edición Nuzlocke",
+    teamCount = 0,
+    badgeCount = 0,
+    lives = 10,
+    totalLives = 10,
+    roomCode = "",
+    isOnline = false,
+    coins = 0,
+    ecoNotifyCount = 0,
+    pokemonCount = 0,
+    movesCount = 0,
+    onOpenLocke,
+    onOpenWiki,
+    onNavigate,
+  } = ctx || {};
+
+  const roomLabel = isOnline && roomCode ? `Sala ${roomCode}` : "Modo local";
+  const ecoMeta =
+    ecoNotifyCount > 0
+      ? `<span class="home-card-badge is-alert">${ecoNotifyCount} pendiente${ecoNotifyCount === 1 ? "" : "s"}</span>`
+      : `<span class="home-card-badge">${isOnline ? "En directo" : "Offline-first"}</span>`;
+
+  rootEl.innerHTML = `
+    <section class="home-hero">
+      <div class="home-hero-spotlight" aria-hidden="true"></div>
+      <div class="home-hero-emblem">
+        <img src="assets/logo.png" alt="PokéData Locke" class="home-hero-logo" width="164" height="164" />
+      </div>
+      <div class="home-hero-wordmark">PokéData Locke</div>
+      <h1 class="home-hero-title">¡Organiza tus Lockes con tus amigos!</h1>
+      <p class="home-hero-sub">
+        Gestiona tu run, consulta la Pokédex al instante, sincroniza tu emulador en directo y compite en salas privadas… ¡Todo en un mismo sitio!
+      </p>
+      <div class="home-hero-actions">
+        <button type="button" class="btn btn-primary home-cta-btn" id="home-cta-locke">Entrar a mi Locke</button>
+        <button type="button" class="btn btn-ghost home-cta-btn" id="home-cta-wiki">Explorar Wiki</button>
+      </div>
+    </section>
+
+    <section class="home-quick-grid" aria-label="Resumen rápido">
+      <button type="button" class="card home-quick-card" data-home-nav="run">
+        <div class="home-card-top">
+          <span class="home-card-kicker">Tu Run actual</span>
+          <span class="home-card-badge" title="${_hcEsc(gameName)}">${_hcEsc(gameName)}</span>
+        </div>
+        <div class="home-card-stats">
+          <span><strong>${teamCount}/6</strong> equipo</span>
+          <span><strong>${badgeCount}/8</strong> medallas</span>
+          <span><strong>${lives}/${totalLives}</strong> vidas</span>
+        </div>
+        <span class="home-card-foot">Abrir Mi Run →</span>
+      </button>
+
+      <button type="button" class="card home-quick-card" data-home-nav="room">
+        <div class="home-card-top">
+          <span class="home-card-kicker">Sala &amp; Economía</span>
+          ${ecoMeta}
+        </div>
+        <div class="home-card-stats">
+          <span><strong>${_hcEsc(roomLabel)}</strong></span>
+          <span><strong>₽ ${Number(coins) || 0}</strong></span>
+        </div>
+        <span class="home-card-foot">${ecoNotifyCount > 0 ? "Ver misiones disponibles →" : "Ir a Sala Multijugador →"}</span>
+      </button>
+
+      <button type="button" class="card home-quick-card" data-home-nav="wiki">
+        <div class="home-card-top">
+          <span class="home-card-kicker">Wiki &amp; Pokédex</span>
+          <span class="home-card-badge">Gen 1–9</span>
+        </div>
+        <div class="home-card-stats">
+          <span><strong>${Number(pokemonCount).toLocaleString("es-ES")}</strong> formas</span>
+          <span><strong>${Number(movesCount)}</strong> movs</span>
+        </div>
+        <span class="home-card-foot">Abrir Pokédex y calculadoras →</span>
+      </button>
+    </section>
+  `;
+
+  rootEl.querySelector("#home-cta-locke")?.addEventListener("click", () => onOpenLocke?.());
+  rootEl.querySelector("#home-cta-wiki")?.addEventListener("click", () => onOpenWiki?.());
+  rootEl.querySelector('[data-home-nav="run"]')?.addEventListener("click", () => onNavigate?.("dashboard"));
+  rootEl.querySelector('[data-home-nav="room"]')?.addEventListener("click", () => {
+    if (ecoNotifyCount > 0) onNavigate?.("economy", "missions");
+    else onNavigate?.("social");
+  });
+  rootEl.querySelector('[data-home-nav="wiki"]')?.addEventListener("click", () => onNavigate?.("pokedex"));
+}
+
+export function renderChangelogView(rootEl) {
+  if (!rootEl) return;
+  const cardsHtml = CHANGELOG_ENTRIES.map((entry, idx) => {
+    const isLatest = idx === 0;
+    const bulletsHtml = entry.bullets.map((b) => `<li>${_hcEsc(b)}</li>`).join("");
+    return `
+      <article class="card changelog-card${isLatest ? " is-latest" : ""}">
+        <div class="changelog-card-head">
+          <div class="changelog-version-row">
+            <span class="changelog-version">${_hcEsc(entry.version)}</span>
+            <span class="changelog-tag${isLatest ? " is-current" : ""}">${_hcEsc(entry.tag)}</span>
+          </div>
+        </div>
+        <h2 class="changelog-card-title">${_hcEsc(entry.title)}</h2>
+        <p class="changelog-card-summary">${_hcEsc(entry.summary)}</p>
+        <ul class="changelog-bullets">${bulletsHtml}</ul>
+      </article>
+    `;
+  }).join("");
+
+  rootEl.innerHTML = `
+    <section class="changelog-shell">
+      <header class="changelog-head">
+        <span class="dash-kicker">Historial del proyecto</span>
+        <h1 class="changelog-title">Notas de actualización</h1>
+        <p class="changelog-sub">
+          Cambios y mejoras que hemos ido incorporando en PokéData Locke, desde la Pokédex base hasta el launcher de escritorio.
+        </p>
+      </header>
+      <div class="changelog-list">${cardsHtml}</div>
+    </section>
+  `;
+}

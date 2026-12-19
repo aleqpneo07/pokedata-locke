@@ -13,84 +13,72 @@
   <link rel="stylesheet" href="css/ecosystem.css" />
 </head>
 <body>
-  <!-- Sticky Top Navigation -->
+  <!-- Minimalist Two-Level Top Navigation -->
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="#bulbasaur" class="brand" id="brand-home" title="Ir a Bulbasaur">
-        <span class="brand-icon" aria-hidden="true">
-          <img src="assets/logo.png" alt="PokéData Locke" class="brand-logo-img" width="42" height="42" />
-        </span>
-        <span class="brand-text">
-          <strong>PokéData Locke</strong>
-          <small id="dataset-badge">Cargando…</small>
-        </span>
-      </a>
+      <div class="topbar-left">
+        <a href="#home" class="brand" id="brand-home" title="Ir a Inicio">
+          <span class="brand-icon" aria-hidden="true">
+            <img src="assets/logo.png" alt="PokéData Locke" class="brand-logo-img" width="34" height="34" />
+          </span>
+          <span class="brand-text">
+            <strong>PokéData Locke</strong>
+          </span>
+        </a>
 
-      <!-- Global Search -->
-      <div class="search-wrap" id="search-wrap">
-        <div class="search-box">
-          <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input
-            type="text"
-            id="global-search"
-            placeholder="Buscar Pokémon, Mega, Gigamax, Alola o #…"
-            autocomplete="off"
-            aria-label="Buscar Pokémon"
-          />
-          <button type="button" id="search-clear" class="search-clear hidden" aria-label="Limpiar búsqueda">✕</button>
-          <kbd class="search-kbd" title="Pulsa / o Ctrl+K para buscar">/</kbd>
-        </div>
-        <div id="search-dropdown" class="search-dropdown hidden" role="listbox"></div>
+        <nav class="primary-nav" id="primary-nav" aria-label="Secciones principales">
+          <button type="button" class="primary-nav-link active" data-section="home">Inicio</button>
+          <button type="button" class="primary-nav-link" data-section="locke">Locke</button>
+          <button type="button" class="primary-nav-link" data-section="wiki">Wiki</button>
+          <button type="button" class="primary-nav-link" data-section="changelog" title="Notas de actualización">Notas</button>
+        </nav>
       </div>
 
-      <!-- Header Actions -->
-      <nav class="topbar-actions">
-        <button type="button" class="btn btn-ghost" id="btn-typechart" title="Tabla completa de 18 tipos y calculadora">
-          <span class="btn-emoji">🛡️</span>
-          <span class="btn-label">Tabla de Tipos</span>
+      <div class="topbar-right">
+        <button type="button" class="topbar-pill" id="topbar-room-btn" title="Ir a Sala Multijugador">
+          <span class="topbar-status-dot" id="topbar-room-dot"></span>
+          <span id="topbar-room-label">Local</span>
         </button>
-        <button type="button" class="btn btn-ghost" id="btn-open-compare" title="Comparar 2 o 3 Pokémon">
-          <span class="btn-emoji">⚔️</span>
-          <span class="btn-label">Comparar</span>
+
+        <button type="button" class="topbar-profile-pill" id="topbar-profile-btn" title="Economía, Tienda y Perfil">
+          <img id="topbar-avatar-img" class="topbar-avatar-img" src="assets/logo.png" alt="" width="26" height="26" />
+          <span class="topbar-profile-meta">
+            <strong id="topbar-player-name">Entrenador</strong>
+            <small><span id="topbar-coins-val">₽ 100</span></small>
+          </span>
+          <span class="eco-notify-dot hidden" id="topbar-eco-dot" title="Misiones o Reto Diario disponibles"></span>
         </button>
-        <button type="button" class="btn btn-ghost" id="btn-random" title="Pokémon aleatorio">
-          <span class="btn-emoji">🎲</span>
-          <span class="btn-label">Aleatorio</span>
-        </button>
-        <button type="button" class="btn btn-icon" id="btn-theme" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+
+        <button type="button" class="btn btn-icon topbar-icon-btn" id="btn-theme" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
           🌙
         </button>
-      </nav>
+      </div>
     </div>
 
-    <!-- Primary Second-Screen Tabs -->
-    <div class="tabs-bar">
-      <div class="container tabs-inner" id="main-tabs" role="tablist">
-        <button type="button" class="main-tab" data-tab="dashboard" role="tab">🏠 Mi Run</button>
-        <button type="button" class="main-tab active" data-tab="pokedex" role="tab">🔍 Pokédex</button>
-        <button type="button" class="main-tab" data-tab="team" role="tab">
-          🎒 Equipo &amp; PC <span class="tab-pill" id="tab-team-count">0/6</span>
-        </button>
-        <button type="button" class="main-tab" data-tab="tracker" role="tab">
-          🗺️ Tracker Locke <span class="tab-pill" id="tab-cap-pill">Cap 15</span>
-        </button>
-        <button type="button" class="main-tab" data-tab="guide" role="tab">📖 Guía</button>
-        <button type="button" class="main-tab" data-tab="combat" role="tab">⚡ Combate</button>
-        <button type="button" class="main-tab" data-tab="arena" role="tab">
-          🏟️ Arena Showdown <span class="tab-pill hidden" id="tab-arena-pill">⚔️ Reto</span>
-        </button>
-        <button type="button" class="main-tab" data-tab="cards" role="tab">🃏 Cartas</button>
-        <button type="button" class="main-tab" data-tab="economy" role="tab">
-          🏪 Economía &amp; Retos <span class="tab-pill" id="tab-coins-pill">₽ 100</span><span class="eco-notify-dot hidden" id="tab-eco-dot" title="Misiones o Reto Diario disponibles"></span>
-        </button>
-        <button type="button" class="main-tab" data-tab="social" role="tab">
-          🎲 Colegas <span class="tab-pill hidden" id="tab-room-pill">🟢 Online</span>
-        </button>
-        <button type="button" class="main-tab" data-tab="save" role="tab">
-          💾 Cargar Save <span class="tab-pill hidden" id="tab-autosync-pill">🟢 Sync</span>
-        </button>
+    <!-- Contextual Single-Line Sub-Navigation -->
+    <div class="subnav-bar hidden" id="subnav-bar">
+      <div class="container subnav-inner hidden" id="subnav-locke" role="tablist" aria-label="Herramientas del Locke">
+        <button type="button" class="subnav-link" data-tab="dashboard" role="tab">Mi Run</button>
+        <button type="button" class="subnav-link" data-tab="team" role="tab">Equipo <span class="subnav-badge" id="tab-team-count">0/6</span></button>
+        <button type="button" class="subnav-link" data-tab="tracker" role="tab">Tracker <span class="subnav-badge" id="tab-cap-pill">Cap 15</span></button>
+        <button type="button" class="subnav-link" data-tab="guide" role="tab">Guía</button>
+        <button type="button" class="subnav-link" data-tab="economy" data-eco-subtab="missions" role="tab">Misiones <span class="eco-notify-dot hidden" id="tab-eco-dot" title="Misiones o Reto Diario disponibles"></span></button>
+        <button type="button" class="subnav-link" data-tab="economy" data-eco-subtab="minigames" role="tab">Minijuegos <span class="eco-notify-dot hidden" id="tab-minigames-dot" title="Tirada diaria gratis disponible"></span></button>
+        <button type="button" class="subnav-link" data-tab="economy" data-eco-subtab="shop" role="tab">Tienda</button>
+        <button type="button" class="subnav-link" data-tab="economy" data-eco-subtab="inventory" role="tab">Inventario</button>
+        <button type="button" class="subnav-link" data-tab="economy" data-eco-subtab="trades" role="tab">Intercambios</button>
+        <button type="button" class="subnav-link" data-tab="cards" role="tab">Cartas</button>
+        <button type="button" class="subnav-link" data-tab="arena" role="tab">Arena <span class="subnav-badge hidden" id="tab-arena-pill">Reto</span></button>
+        <button type="button" class="subnav-link" data-tab="social" role="tab">Sala <span class="subnav-dot hidden" id="tab-room-pill" title="Online"></span></button>
+        <button type="button" class="subnav-link" data-tab="save" role="tab">Save <span class="subnav-dot hidden" id="tab-autosync-pill" title="Auto-Sync activo"></span></button>
+      </div>
+
+      <div class="container subnav-inner hidden" id="subnav-wiki" role="tablist" aria-label="Herramientas de la Wiki">
+        <button type="button" class="subnav-link" data-tab="pokedex" role="tab">Pokédex</button>
+        <button type="button" class="subnav-link" data-tab="combat" role="tab">Calculadoras</button>
+        <button type="button" class="subnav-link" id="btn-typechart" title="Tabla completa de 18 tipos y calculadora">Tabla de Tipos</button>
+        <button type="button" class="subnav-link" id="btn-open-compare" title="Comparar 2 o 3 Pokémon">Comparar</button>
+        <button type="button" class="subnav-link" id="btn-random" title="Pokémon aleatorio">Aleatorio</button>
       </div>
     </div>
   </header>
@@ -100,13 +88,44 @@
       Cargando base de datos oficial de Pokémon y movimientos…
     </div>
 
+    <!-- TAB HOME: INICIO MINIMALISTA -->
+    <div id="tab-home" class="tab-panel">
+      <div id="home-root"></div>
+    </div>
+
+    <!-- TAB CHANGELOG: NOTAS DE ACTUALIZACIÓN -->
+    <div id="tab-changelog" class="tab-panel hidden">
+      <div id="changelog-root"></div>
+    </div>
+
     <!-- TAB 0: DASHBOARD / MI RUN -->
     <div id="tab-dashboard" class="tab-panel hidden">
       <div id="dashboard-root"></div>
     </div>
 
     <!-- TAB 1: POKÉDEX RÁPIDA DE COMBATE -->
-    <div id="tab-pokedex" class="tab-panel">
+    <div id="tab-pokedex" class="tab-panel hidden">
+      <div class="wiki-search-bar">
+        <div class="search-wrap" id="search-wrap">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <input
+              type="text"
+              id="global-search"
+              placeholder="Buscar Pokémon, Mega, Gigamax, Alola o #…"
+              autocomplete="off"
+              aria-label="Buscar Pokémon"
+            />
+            <button type="button" id="search-clear" class="search-clear hidden" aria-label="Limpiar búsqueda">✕</button>
+            <kbd class="search-kbd" title="Pulsa / o Ctrl+K para buscar">/</kbd>
+          </div>
+          <div id="search-dropdown" class="search-dropdown hidden" role="listbox"></div>
+        </div>
+        <span class="wiki-dataset-pill" id="dataset-badge">Cargando…</span>
+      </div>
+
       <section id="pokemon-detail" class="detail-shell hidden" aria-live="polite">
         <div id="form-switcher" class="form-switcher hidden"></div>
 

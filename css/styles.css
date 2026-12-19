@@ -68,7 +68,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
 }
@@ -76,10 +76,11 @@ body {
 .topbar-inner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  min-height: 66px;
-  padding-top: 8px;
-  padding-bottom: 8px;
+  min-height: 58px;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 .brand {
@@ -94,8 +95,8 @@ body {
 .brand-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: transparent;
   overflow: hidden;
