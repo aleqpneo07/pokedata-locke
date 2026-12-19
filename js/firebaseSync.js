@@ -8,16 +8,17 @@ export const FB_CONFIG_STORAGE_KEY = "pokedata_locke_fb_v1";
 export function loadFirebaseConfig() {
   try {
     const raw = localStorage.getItem(FB_CONFIG_STORAGE_KEY);
-    if (!raw) return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai" };
+    if (!raw) return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai", autoReconnect: false };
     const p = JSON.parse(raw);
     return {
       dbUrl: String(p.dbUrl || ""),
       roomCode: String(p.roomCode || ""),
       playerName: String(p.playerName || ""),
       avatar: String(p.avatar || "darkrai"),
+      autoReconnect: Boolean(p.autoReconnect),
     };
   } catch {
-    return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai" };
+    return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai", autoReconnect: false };
   }
 }
 
@@ -147,15 +148,19 @@ export function createFirebaseRoomClient({
   }
 
   async function pushPlayerState(lockeState) {
+    const ts = Number(lockeState.localUpdatedAt) || Date.now();
+    lockeState.localUpdatedAt = ts;
     const payload = {
       name: playerName.trim() || playerSlug,
       slug: playerSlug,
       avatar: playerAvatar,
-      updatedAt: Date.now(),
+      syncSource: "web",
+      updatedAt: ts,
       team: lockeState.team || [],
       pc: lockeState.pc || [],
       graveyard: lockeState.graveyard || [],
       tracker: lockeState.tracker || {},
+      economy: lockeState.economy || null,
     };
     const res = await fetch(playerEndpoint, {
       method: "PUT",
@@ -259,9 +264,20 @@ export function createFirebaseRoomClient({
   async function connect(initialLockeState) {
     onStatusChange?.("connecting", "Conectando a Firebase…");
     await fetchFullRoom();
+    const remoteMe = roomData?.players?.[playerSlug];
+    const remoteTs = Number(remoteMe?.updatedAt) || 0;
+    const localTs = Number(initialLockeState?.localUpdatedAt) || 0;
+    if (remoteMe && remoteTs > localTs) {
+      // Hay un estado más reciente en la nube (p. ej. PokeData Launcher): lo adoptamos sin sobrescribirlo.
+      emitUpdate();
+      startStream();
+      onStatusChange?.("connected", `Sincronizado desde la nube · sala ${cleanRoom}`);
+      return { adoptedRemote: true };
+    }
     await pushPlayerState(initialLockeState);
     startStream();
     onStatusChange?.("connected", `Conectado a sala ${cleanRoom} como ${playerName}`);
+    return { adoptedRemote: false };
   }
 
   function disconnect() {

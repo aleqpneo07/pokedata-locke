@@ -113,6 +113,7 @@ import {
 } from "./data/economyCatalog.js";
 import {
   createDefaultEconomyConfig,
+  normalizeEconomyState,
   ensureDailyReset,
   getUtcDayKey,
   getUtcResetCountdown,
@@ -353,8 +354,7 @@ function canDynamax(p) {
   return Boolean(p && !p.cannotDynamax && p.formCategory !== "mega");
 }
 
-function persistAndRefreshMeta(syncShared = false) {
-  saveLockeState(state.locke);
+function refreshMetaBadgesUi() {
   $("tab-team-count").textContent = `${state.locke.team.length}/6`;
   $("tab-cap-pill").textContent = `Cap ${state.locke.tracker.levelCap}`;
   const coinsPill = $("tab-coins-pill");
@@ -365,6 +365,11 @@ function persistAndRefreshMeta(syncShared = false) {
   }
   const atbCount = $("arena-tb-count");
   if (atbCount) atbCount.textContent = `(${state.locke.team.length}/6)`;
+}
+
+function persistAndRefreshMeta(syncShared = false) {
+  saveLockeState(state.locke);
+  refreshMetaBadgesUi();
   if (state.fbClient) {
     state.fbClient.schedulePush(state.locke, syncShared);
   }
@@ -5168,6 +5173,62 @@ function renderFirebaseRoom() {
   renderSocialEventsAndMissions();
 }
 
+function applyRemoteSelfPlayerState(remotePl) {
+  if (!remotePl || typeof remotePl !== "object") return false;
+  const remoteTs = Number(remotePl.updatedAt) || 0;
+  const localTs = Number(state.locke.localUpdatedAt) || 0;
+  if (remoteTs <= localTs) return false;
+
+  const base = createDefaultLockeState();
+  state.locke.localUpdatedAt = remoteTs;
+  if (Array.isArray(remotePl.team)) state.locke.team = remotePl.team.slice(0, 6);
+  if (Array.isArray(remotePl.pc)) state.locke.pc = remotePl.pc;
+  if (Array.isArray(remotePl.graveyard)) state.locke.graveyard = remotePl.graveyard;
+  if (remotePl.tracker && typeof remotePl.tracker === "object") {
+    const rt = remotePl.tracker;
+    state.locke.tracker = {
+      ...base.tracker,
+      ...state.locke.tracker,
+      ...rt,
+      totalLives: Math.max(
+        1,
+        Number(rt.totalLives) || Number(state.locke.tracker.totalLives) || Number(rt.lives) || 10
+      ),
+      clauses: {
+        ...base.tracker.clauses,
+        ...(state.locke.tracker.clauses || {}),
+        ...(rt.clauses && typeof rt.clauses === "object" ? rt.clauses : {}),
+      },
+      badges: Array.isArray(rt.badges)
+        ? rt.badges.slice(0, 8)
+        : state.locke.tracker.badges,
+      routes: Array.isArray(rt.routes)
+        ? rt.routes
+        : state.locke.tracker.routes,
+    };
+  }
+  if (remotePl.economy && typeof remotePl.economy === "object") {
+    state.locke.economy = normalizeEconomyState(remotePl.economy);
+  }
+  saveLockeState(state.locke, { bumpTimestamp: false });
+  refreshMetaBadgesUi();
+
+  if (state.activeTab === "dashboard") renderDashboardTab();
+  else if (state.activeTab === "team") renderTeamTab();
+  else if (state.activeTab === "tracker") renderTrackerTab();
+  else if (state.activeTab === "guide") renderGuideTab();
+  else if (state.activeTab === "economy") renderEconomyTab();
+  else if (state.activeTab === "social") renderSocialTab();
+  else if (state.activeTab === "arena") renderArenaTeambuilder();
+
+  const msg =
+    remotePl.syncSource === "launcher"
+      ? "☁️ Sincronizado desde PokeData Launcher"
+      : "☁️ Progreso más reciente cargado desde la nube";
+  showUiToast(msg, "success", 3200);
+  return true;
+}
+
 function initFirebaseRoomControls() {
   const saved = loadFirebaseConfig();
   const params = new URLSearchParams(location.search);
@@ -5188,11 +5249,13 @@ function initFirebaseRoomControls() {
       attachSprite: attachSpriteWithFallback,
       onSelect: (avId) => {
         state.fbSelectedAvatar = avId;
+        const curCfg = loadFirebaseConfig();
         saveFirebaseConfig({
           dbUrl: $("fb-db-url").value.trim(),
           roomCode: $("fb-room-code").value.trim(),
           playerName: $("fb-player-name").value.trim(),
           avatar: avId,
+          autoReconnect: Boolean(curCfg.autoReconnect),
         });
         drawAvatarPicker();
       updateWatcherCommandPreview();
@@ -5258,6 +5321,10 @@ function initFirebaseRoomControls() {
             const other = Object.keys(roomData.players).find((s) => s !== mySlug);
             if (other) state.fbViewingSlug = other;
           }
+          // Adopt newer remote state for our own player (e.g. saved by PokeData Launcher while web was closed)
+          if (roomData.players && roomData.players[mySlug]) {
+            applyRemoteSelfPlayerState(roomData.players[mySlug]);
+          }
           // Merge incoming shared social changes from peers without echo loops
           const sh = roomData.shared;
           if (
@@ -5272,7 +5339,7 @@ function initFirebaseRoomControls() {
             if (Array.isArray(sh.rules)) state.locke.social.rules = sh.rules;
             if (Array.isArray(sh.wheelOptions) && sh.wheelOptions.length > 0) state.locke.social.wheelOptions = sh.wheelOptions;
             if (Array.isArray(sh.missions)) state.locke.social.missions = sh.missions;
-            saveLockeState(state.locke);
+            saveLockeState(state.locke, { bumpTimestamp: false });
             if (state.activeTab === "social") renderSocialTab();
           }
           renderFirebaseRoom();
@@ -5284,17 +5351,23 @@ function initFirebaseRoomControls() {
           setFirebaseStatusUi(kind, text);
         },
       });
-      saveFirebaseConfig({ dbUrl, roomCode, playerName, avatar });
+      saveFirebaseConfig({ dbUrl, roomCode, playerName, avatar, autoReconnect: true });
       state.fbClient = client;
-      await client.connect(state.locke);
+      const connRes = await client.connect(state.locke);
       renderFirebaseRoom();
-      recordLockeEvent(
-        "join",
-        `Se conectó a la sala ${client.roomCode}`,
-        getGameTemplateById(state.locke.tracker.gameId).name
-      );
-      showUiToast(`Conectado a la sala ${client.roomCode}`, "success");
+      if (!state.fbAutoConnecting) {
+        recordLockeEvent(
+          "join",
+          `Se conectó a la sala ${client.roomCode}`,
+          getGameTemplateById(state.locke.tracker.gameId).name
+        );
+        if (!connRes?.adoptedRemote) {
+          showUiToast(`Conectado a la sala ${client.roomCode}`, "success");
+        }
+      }
+      state.fbAutoConnecting = false;
     } catch (err) {
+      state.fbAutoConnecting = false;
       state.fbClient = null;
       setFirebaseStatusUi("error", err.message);
       renderFirebaseRoom();
@@ -5302,6 +5375,8 @@ function initFirebaseRoomControls() {
   });
 
   $("btn-fb-disconnect").addEventListener("click", () => {
+    const curCfg = loadFirebaseConfig();
+    saveFirebaseConfig({ ...curCfg, autoReconnect: false });
     if (state.fbClient) {
       state.fbClient.disconnect();
       state.fbClient = null;
@@ -5311,6 +5386,15 @@ function initFirebaseRoomControls() {
       showUiToast("Desconectado de la sala. Modo local activo.", "info");
     }
   });
+
+  if (saved.autoReconnect && urlDb && urlRoom && saved.playerName && !params.get("room")) {
+    setTimeout(() => {
+      if (!state.fbClient) {
+        state.fbAutoConnecting = true;
+        $("btn-fb-connect")?.click();
+      }
+    }, 150);
+  }
 
   $("btn-fb-sync-now").addEventListener("click", async () => {
     if (!state.fbClient) return;

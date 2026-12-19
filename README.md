@@ -74,7 +74,8 @@ Sin configurar ninguna credencial en la nube, **todas las herramientas funcionan
 
 ---
 
-## Auto-Sincronización con Emulador
+## Auto-Sincronización con Emulador y PokéData Launcher (`.exe`)
 
 - **Método A — Nativo en el navegador (Chrome / Edge / Brave):** en **💾 Cargar Save**, pulsa **🔄 Vincular archivo .sav en vivo**. Vigila cambios por `lastModified`, tamaño y huella SHA-256, actualiza tu partida en tiempo real y sube los cambios automáticamente a tu sala Firebase si estás conectado.
 - **Método B — Script puente local (`tools/sync_watcher.py`):** funciona en Windows, Linux y macOS (sin dependencias obligatorias) e ideal para Firefox/Safari o ejecución en segundo plano. Consulta [`tools/README.md`](tools/README.md) o copia el comando pre-rellenado desde la pestaña **Cargar Save**.
+- **Método C — PokéData Launcher (`dist/PokeData-Launcher.exe`):** aplicación de escritorio Windows que lanza tu emulador, sincroniza equipo/medallas/economía bidireccionalmente con Firebase (incluso con la web cerrada), evalúa las 12 misiones autoverificadas e inyecta canjes pendientes en saves de *Pokémon Boundless Black 2* con copia `.bak` y doble sello SHA-256. Al volver a abrir la web, la reconexión automática adopta el progreso más reciente sin sobrescribirlo. Instrucciones de compilación en [`tools/README.md`](tools/README.md).

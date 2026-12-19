@@ -31,6 +31,7 @@ export function buildRoutesFromTemplate(gameId) {
 export function createDefaultLockeState() {
   const defaultGame = GAME_TEMPLATES.find((g) => g.id === "emerald") || GAME_TEMPLATES[0]; // Esmeralda by default
   return {
+    localUpdatedAt: 0,
     team: [],
     pc: [],
     graveyard: [],
@@ -81,6 +82,7 @@ export function loadLockeState() {
     const rawLives = Number(parsed.tracker?.lives);
     const fallbackTotal = Math.max(10, Number.isFinite(rawLives) ? rawLives : 10);
     return {
+      localUpdatedAt: Math.max(0, Number(parsed.localUpdatedAt) || 0),
       team: Array.isArray(parsed.team) ? parsed.team.slice(0, 6) : base.team,
       pc: Array.isArray(parsed.pc) ? parsed.pc : base.pc,
       graveyard: Array.isArray(parsed.graveyard) ? parsed.graveyard : base.graveyard,
@@ -141,8 +143,11 @@ export function loadLockeState() {
   }
 }
 
-export function saveLockeState(data) {
+export function saveLockeState(data, opts = {}) {
   try {
+    if (opts.bumpTimestamp !== false && data && typeof data === "object") {
+      data.localUpdatedAt = Date.now();
+    }
     localStorage.setItem(LOCKE_STORAGE_KEY, JSON.stringify(data));
   } catch (err) {
     console.warn("Error guardando estado en localStorage:", err);
@@ -223,6 +228,7 @@ export function importStateFromJsonText(jsonText) {
   const rawLives = Number(parsed.tracker?.lives);
   const fallbackTotal = Math.max(10, Number.isFinite(rawLives) ? rawLives : 10);
   return {
+    localUpdatedAt: Math.max(0, Number(parsed.localUpdatedAt) || 0),
     team: Array.isArray(parsed.team) ? parsed.team.slice(0, 6) : base.team,
     pc: Array.isArray(parsed.pc) ? parsed.pc : base.pc,
     graveyard: Array.isArray(parsed.graveyard) ? parsed.graveyard : base.graveyard,

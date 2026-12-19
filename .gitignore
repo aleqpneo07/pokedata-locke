@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+tools/.venv/
+tools/build/
+tools/*.spec
+dist/PokeData-Launcher.exe

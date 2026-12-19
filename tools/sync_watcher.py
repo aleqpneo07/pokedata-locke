@@ -36,15 +36,18 @@ from pathlib import Path
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+REPO_ROOT = Path(getattr(sys, "_MEIPASS", SCRIPT_DIR.parent))
 
 # ---------- Constantes comunes ----------
 
 COPY_BASES_BB2 = (0x00000, 0xC5000)
+COPY_SPAN_BB2 = 0x36300
 TABLE_OFF_BB2 = 0x36200
 TABLE_ENTRIES_BB2 = 90
 TABLE_COUNTER_OFF_BB2 = TABLE_OFF_BB2 + TABLE_ENTRIES_BB2 * 2
 TABLE_CRC_OFF_BB2 = TABLE_OFF_BB2 + TABLE_ENTRIES_BB2 * 2 + 0x0E
+BAG_OFF_BB2 = 0x18400
+BAG_IDX_BB2 = 25
 PARTY_OFF_BB2 = 0x18E00
 TRAINER_OFF_BB2 = 0x19400
 MONEY_OFF_BB2 = 0x21100
@@ -52,6 +55,27 @@ BADGE_OFF_BB2 = 0x21104
 BP_OFF_BB2 = 0x21B00
 DEXEXT_SLOTS_BB2 = (0x80000, 0xA0000)
 DIGEST_SALT_BB2 = b"B2DEX-native-v2\x00"
+
+BB2_POCKETS: list[dict[str, Any]] = [
+    {"id": 0, "key": "items",    "nameEs": "Objetos",       "offset": 0x000, "slots": 310, "maxQty": 999},
+    {"id": 1, "key": "key",      "nameEs": "Objetos Clave", "offset": 0x4D8, "slots": 83,  "maxQty": 1},
+    {"id": 2, "key": "tms",      "nameEs": "MTs y MOs",     "offset": 0x624, "slots": 109, "maxQty": 1},
+    {"id": 3, "key": "medicine", "nameEs": "Medicinas",     "offset": 0x7D8, "slots": 48,  "maxQty": 999},
+    {"id": 4, "key": "berries",  "nameEs": "Bayas",         "offset": 0x898, "slots": 64,  "maxQty": 999},
+]
+
+
+def bb2_guess_pocket(item_id: int) -> int:
+    i = int(item_id or 0)
+    if (17 <= i <= 54) or i in (134, 591):
+        return 3  # Medicinas
+    if 149 <= i <= 212:
+        return 4  # Bayas
+    if (328 <= i <= 425) or (618 <= i <= 620):
+        return 2  # MTs y MOs
+    if (428 <= i <= 491) or (501 <= i <= 533) or (621 <= i <= 638):
+        return 1  # Objetos Clave
+    return 0  # Objetos
 
 BB2_BLOCKS: list[tuple[int, int]] = [(0x0, 0x3E0)]
 for _i in range(24):
@@ -801,17 +825,380 @@ def parse_save_file(
     )
 
 
+# ---------- Re-sellado y canje de objetos en Boundless Black 2 ----------
+
+def _pick_bb2_active_base(buf: bytes | bytearray) -> tuple[int, int]:
+    valid_bases: list[tuple[int, int]] = []
+    for b in COPY_BASES_BB2:
+        calc = crc16_ccitt(buf, b + TABLE_OFF_BB2, TABLE_ENTRIES_BB2 * 2)
+        stored = struct.unpack_from("<H", buf, b + TABLE_CRC_OFF_BB2)[0]
+        if calc == stored:
+            cnt = struct.unpack_from("<I", buf, b + TABLE_COUNTER_OFF_BB2)[0]
+            valid_bases.append((cnt, b))
+    if not valid_bases:
+        raise ValueError("No se encontró tabla CRC válida en 0x36200 (layout BB2).")
+    return max(valid_bases, key=lambda x: x[0])
+
+
+def _bb2_main_digest(buf: bytes | bytearray, base: int) -> bytes:
+    h = hashlib.sha256(DIGEST_SALT_BB2)
+    for i, (off, ln) in enumerate(BB2_BLOCKS):
+        h.update(struct.pack("<II", i, ln))
+        h.update(buf[base + off:base + off + ln])
+    h.update(buf[base + TABLE_OFF_BB2:base + TABLE_OFF_BB2 + 0xC4])
+    return h.digest()
+
+
+def verify_bb2_seal(raw_bytes: bytes) -> bool:
+    data = normalize_save_bytes(raw_bytes)
+    if not is_bb2_buffer(data):
+        return False
+    counter, base = _pick_bb2_active_base(data)
+    digest = _bb2_main_digest(data, base)
+    for slot in DEXEXT_SLOTS_BB2:
+        if data[slot:slot + 8] == b"B2DEXEXT" and struct.unpack_from("<I", data, slot + 0x14)[0] == counter:
+            plen = struct.unpack_from("<I", data, slot + 0x0C)[0]
+            bind_ok = data[slot + 0x34:slot + 0x54] == digest
+            hdr = bytearray(data[slot:slot + 0x80])
+            hdr[0x54:0x74] = b"\x00" * 0x20
+            self_digest = hashlib.sha256(bytes(hdr) + data[slot + 0x80:slot + 0x80 + plen]).digest()
+            self_ok = data[slot + 0x54:slot + 0x74] == self_digest
+            return bind_ok and self_ok
+    return False
+
+
+def reseal_bb2_save(raw_bytes: bytes, dirty_blocks: set[int] | None = None) -> bytes:
+    """Recalcula CRC-16 de bloques modificados, espejo 0xC5000 y doble SHA-256 B2DEXEXT."""
+    if len(raw_bytes) < 0x100000:
+        raise ValueError("El archivo BB2 requiere mínimo 1 MB (1.048.576 bytes).")
+    buf = bytearray(raw_bytes[:0x100000])
+    trailer = raw_bytes[0x100000:]
+    counter, base = _pick_bb2_active_base(buf)
+
+    indices = list(range(len(BB2_BLOCKS))) if dirty_blocks is None else sorted(dirty_blocks)
+    for idx in indices:
+        off, ln = BB2_BLOCKS[idx]
+        c = crc16_ccitt(buf, base + off, ln)
+        struct.pack_into("<H", buf, base + off + ln + 2, c)
+        struct.pack_into("<H", buf, base + TABLE_OFF_BB2 + idx * 2, c)
+
+    t_crc = crc16_ccitt(buf, base + TABLE_OFF_BB2, TABLE_ENTRIES_BB2 * 2)
+    struct.pack_into("<H", buf, base + TABLE_CRC_OFF_BB2, t_crc)
+
+    src = bytes(buf[base:base + COPY_SPAN_BB2])
+    for b in COPY_BASES_BB2:
+        buf[b:b + COPY_SPAN_BB2] = src
+
+    digest = _bb2_main_digest(buf, base)
+    slot_found = None
+    for slot in DEXEXT_SLOTS_BB2:
+        if buf[slot:slot + 8] == b"B2DEXEXT" and struct.unpack_from("<I", buf, slot + 0x14)[0] == counter:
+            slot_found = slot
+            break
+    if slot_found is None:
+        raise RuntimeError("No se encontró el slot B2DEXEXT activo; no se pudo re-sellar el save.")
+
+    hdr = bytearray(buf[slot_found:slot_found + 0x80])
+    plen = struct.unpack_from("<I", hdr, 0x0C)[0]
+    hdr[0x34:0x54] = digest
+    hdr[0x54:0x74] = b"\x00" * 0x20
+    self_digest = hashlib.sha256(bytes(hdr) + bytes(buf[slot_found + 0x80:slot_found + 0x80 + plen])).digest()
+    hdr[0x54:0x74] = self_digest
+    buf[slot_found:slot_found + 0x80] = hdr
+
+    out = bytes(buf) + trailer
+    if not verify_bb2_seal(out):
+        raise RuntimeError("Falló la verificación interna del doble sello SHA-256 tras re-sellar.")
+    return out
+
+
+def _get_entry_bb2_item_id(entry: dict[str, Any]) -> int:
+    if not isinstance(entry, dict) or entry.get("used") or entry.get("webOnly"):
+        return 0
+    action = str(entry.get("action") or "bag")
+    if action in ("choose", "open_random", "open_tm", "open_egg"):
+        if not entry.get("opened"):
+            return 0
+        rev = entry.get("revealed")
+        if isinstance(rev, dict) and int(rev.get("bb2ItemId") or 0) > 0:
+            return int(rev["bb2ItemId"])
+        return 0
+    return int(entry.get("bb2ItemId") or 0)
+
+
+def get_pending_bb2_entries(economy: dict[str, Any] | None) -> list[tuple[dict[str, Any], int]]:
+    if not isinstance(economy, dict):
+        return []
+    inv = economy.get("inventory")
+    if not isinstance(inv, list):
+        return []
+    out: list[tuple[dict[str, Any], int]] = []
+    for entry in inv:
+        item_id = _get_entry_bb2_item_id(entry)
+        if item_id > 0:
+            out.append((entry, item_id))
+    return out
+
+
+def redeem_pending_bb2_items(save_path: Path, economy: dict[str, Any]) -> list[dict[str, Any]]:
+    """Inyecta objetos pendientes con bb2ItemId en la mochila BB2, crea .bak y re-sella SHA-256."""
+    pending = get_pending_bb2_entries(economy)
+    if not pending:
+        return []
+
+    raw_bytes = save_path.read_bytes()
+    norm = normalize_save_bytes(raw_bytes)
+    if not is_bb2_buffer(norm):
+        raise ValueError(
+            "El save seleccionado no es un archivo válido de Pokémon Boundless Black 2 (1 MB · B2DEXEXT)."
+        )
+
+    buf = bytearray(raw_bytes[:0x100000])
+    trailer = raw_bytes[0x100000:]
+    _, base = _pick_bb2_active_base(buf)
+
+    bak_path = save_path.with_suffix(save_path.suffix + ".bak")
+    bak_path.write_bytes(raw_bytes)
+
+    now_ms = int(time.time() * 1000)
+    redeemed: list[dict[str, Any]] = []
+    history = list(economy.get("inventoryHistory") or [])
+
+    for entry, bb2_id in pending:
+        p = bb2_guess_pocket(bb2_id)
+        meta = BB2_POCKETS[p]
+        pocket_off = base + BAG_OFF_BB2 + meta["offset"]
+        slots_list: list[list[int]] = []
+        for i in range(meta["slots"]):
+            o = pocket_off + i * 4
+            it_id = struct.unpack_from("<H", buf, o)[0]
+            if it_id:
+                slots_list.append([it_id, struct.unpack_from("<H", buf, o + 2)[0]])
+
+        qty_add = max(1, int(entry.get("qty") or 1))
+        found_idx = next((idx for idx, pair in enumerate(slots_list) if pair[0] == bb2_id), -1)
+        if found_idx != -1:
+            total_qty = max(1, min(meta["maxQty"], slots_list[found_idx][1] + qty_add))
+            slots_list[found_idx][1] = total_qty
+        else:
+            if len(slots_list) >= meta["slots"]:
+                raise RuntimeError(f"El bolsillo {meta['nameEs']} está lleno ({meta['slots']} huecos).")
+            total_qty = max(1, min(meta["maxQty"], qty_add))
+            slots_list.append([bb2_id, total_qty])
+
+        blob = bytearray(4 * meta["slots"])
+        for i, (it_id, q) in enumerate(slots_list[:meta["slots"]]):
+            struct.pack_into("<HH", blob, i * 4, it_id, max(1, min(meta["maxQty"], q)))
+        buf[pocket_off:pocket_off + len(blob)] = blob
+
+        entry["used"] = True
+        entry["usedNote"] = "Canjeado por PokeData Launcher"
+        entry["usedAt"] = now_ms
+
+        item_label = str(entry.get("name") or f"Objeto #{bb2_id}")
+        history.insert(0, {
+            "uid": f"hist_{now_ms:x}_{os.urandom(2).hex()}",
+            "name": item_label,
+            "note": f"Canjeado en {save_path.name} ({meta['nameEs']} · +{qty_add}, total {total_qty})",
+            "at": now_ms,
+        })
+        redeemed.append({
+            "uid": entry.get("uid") or "",
+            "name": item_label,
+            "bb2ItemId": bb2_id,
+            "qty": qty_add,
+            "pocket": meta["nameEs"],
+            "totalQty": total_qty,
+        })
+
+    economy["inventoryHistory"] = history[:80]
+    sealed = reseal_bb2_save(bytes(buf) + trailer, dirty_blocks={BAG_IDX_BB2})
+
+    tmp_path = save_path.with_suffix(save_path.suffix + ".tmp")
+    tmp_path.write_bytes(sealed)
+    os.replace(tmp_path, save_path)
+    return redeemed
+
+
 # ---------- Sincronización REST con Firebase RTDB ----------
+
+def create_default_economy_state() -> dict[str, Any]:
+    return {
+        "coins": 100,
+        "tokens": {"general": 2, "direct": 1, "mystery": 1},
+        "bonusSpins": 0,
+        "scratchTickets": 0,
+        "gachaLetters": {"Z": 0, "C": 0, "B": 0, "A": 0, "S": 0},
+        "gachaPool": {"total": 200, "remaining": 200},
+        "daily": {
+            "lastFreeSpinDay": "",
+            "lastFreeScratchDay": "",
+            "lastFreeGachaDay": "",
+            "playsToday": {"day": "", "roulette": 0, "scratch": 0, "gacha": 0},
+        },
+        "inventory": [],
+        "inventoryHistory": [],
+        "purchaseHistory": [],
+        "rewardedBadges": [],
+        "badgeCleanStartDeaths": 0,
+        "cleanStreakCount": 0,
+        "cleanStreakClaimedCount": 0,
+        "autoMissionsClaimed": {},
+        "tradeStats": {
+            "directCompleted": 0,
+            "mysteryCompleted": 0,
+            "donationsSent": 0,
+            "donationsReceived": 0,
+        },
+        "tradeHistory": [],
+        "dailyChallenge": {
+            "day": "",
+            "modes": {
+                "classic": {"guesses": [], "solved": False},
+                "pixel": {"guesses": [], "solved": False},
+                "pokedex": {"guesses": [], "solved": False},
+                "silhouette": {"guesses": [], "solved": False},
+            },
+            "claimed": False,
+        },
+        "config": {
+            "initialCoins": 100,
+            "coinsPerBadge": 25,
+            "coinsPerLeague": 100,
+            "coinsPerDaily": 10,
+            "coinsPerCard": 0,
+            "tokensPerBadge": 1,
+            "tradesUseTokens": True,
+            "mysteryPoolMode": "any",
+            "rouletteExtraCost": 30,
+            "scratchCost": 20,
+            "scratchFreePerDay": 0,
+            "gachaCost": 20,
+            "gachaFreePerDay": 0,
+            "gachaTotalCapsules": 200,
+            "gachaFusionRatio": 3,
+            "dailyCapPerGame": 0,
+        },
+    }
+
+
+def _merge_economy(raw: Any) -> dict[str, Any]:
+    base = create_default_economy_state()
+    if not isinstance(raw, dict):
+        return base
+    out = dict(base)
+    out.update(raw)
+    out["tokens"] = {**base["tokens"], **(raw.get("tokens") if isinstance(raw.get("tokens"), dict) else {})}
+    out["config"] = {**base["config"], **(raw.get("config") if isinstance(raw.get("config"), dict) else {})}
+    out["gachaLetters"] = {**base["gachaLetters"], **(raw.get("gachaLetters") if isinstance(raw.get("gachaLetters"), dict) else {})}
+    out["gachaPool"] = {**base["gachaPool"], **(raw.get("gachaPool") if isinstance(raw.get("gachaPool"), dict) else {})}
+    out["tradeStats"] = {**base["tradeStats"], **(raw.get("tradeStats") if isinstance(raw.get("tradeStats"), dict) else {})}
+    if not isinstance(out.get("inventory"), list):
+        out["inventory"] = []
+    if not isinstance(out.get("inventoryHistory"), list):
+        out["inventoryHistory"] = []
+    if not isinstance(out.get("rewardedBadges"), list):
+        out["rewardedBadges"] = []
+    if not isinstance(out.get("autoMissionsClaimed"), dict):
+        out["autoMissionsClaimed"] = {}
+    return out
+
+
+def _clean_firebase_url(db_url: str, allow_local_db: bool = False) -> str:
+    clean_url = (db_url or "").strip().rstrip("/")
+    if not clean_url:
+        raise ValueError("Falta la URL de Firebase Realtime Database.")
+    if not clean_url.startswith(("https://", "http://")):
+        clean_url = "https://" + clean_url
+    if "console.firebase.google.com" in clean_url:
+        raise ValueError("Has pegado el enlace de la consola web, no la URL .firebasedatabase.app.")
+    if not allow_local_db and (
+        "firebasedatabase.app" not in clean_url and "firebaseio.com" not in clean_url
+    ):
+        raise ValueError(
+            "La URL de Firebase debe contener .firebasedatabase.app o .firebaseio.com."
+        )
+    return clean_url
+
 
 def _http_json(method: str, url: str, payload: dict[str, Any] | None = None) -> Any:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
-    headers = {"User-Agent": "PokeDataLocke-SyncWatcher/1.0"}
+    headers = {"User-Agent": "PokeDataLocke-SyncWatcher/2.0"}
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=12) as resp:
         raw = resp.read().decode("utf-8")
         return json.loads(raw) if raw and raw != "null" else None
+
+
+def fetch_room_from_firebase(
+    db_url: str,
+    room_code: str,
+    allow_local_db: bool = False,
+) -> dict[str, Any]:
+    clean_url = _clean_firebase_url(db_url, allow_local_db=allow_local_db)
+    room = normalize_room_code(room_code)
+    if not room:
+        raise ValueError("Falta el código de sala.")
+    ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}.json"
+    try:
+        data = _http_json("GET", ep)
+    except urllib.error.HTTPError as err:
+        if err.code in (401, 403):
+            raise RuntimeError("Permiso denegado (401/403) en Firebase. Revisa las reglas.") from err
+        raise
+    return data if isinstance(data, dict) else {"players": {}, "shared": None, "events": {}, "economyShared": None}
+
+
+def fetch_player_from_firebase(
+    db_url: str,
+    room_code: str,
+    player_name: str,
+    allow_local_db: bool = False,
+) -> dict[str, Any] | None:
+    clean_url = _clean_firebase_url(db_url, allow_local_db=allow_local_db)
+    room = normalize_room_code(room_code)
+    if not room:
+        raise ValueError("Falta el código de sala.")
+    slug = make_player_slug(player_name)
+    ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}/players/{urllib.parse.quote(slug)}.json"
+    try:
+        data = _http_json("GET", ep)
+    except urllib.error.HTTPError as err:
+        if err.code in (401, 403):
+            raise RuntimeError("Permiso denegado (401/403) en Firebase. Revisa las reglas.") from err
+        raise
+    return data if isinstance(data, dict) else None
+
+
+def push_player_economy_to_firebase(
+    db_url: str,
+    room_code: str,
+    player_name: str,
+    economy: dict[str, Any],
+    avatar: str = "darkrai",
+    allow_local_db: bool = False,
+) -> dict[str, Any]:
+    clean_url = _clean_firebase_url(db_url, allow_local_db=allow_local_db)
+    room = normalize_room_code(room_code)
+    if not room:
+        raise ValueError("Falta el código de sala.")
+    slug = make_player_slug(player_name)
+    player_ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}/players/{urllib.parse.quote(slug)}.json"
+    existing = fetch_player_from_firebase(clean_url, room, player_name, allow_local_db=allow_local_db) or {}
+    now_ms = int(time.time() * 1000)
+    payload = {
+        **existing,
+        "name": player_name.strip() or existing.get("name") or slug,
+        "slug": slug,
+        "avatar": avatar or existing.get("avatar") or "darkrai",
+        "syncSource": "launcher",
+        "updatedAt": now_ms,
+        "economy": _merge_economy(economy),
+    }
+    _http_json("PUT", player_ep, payload)
+    return payload
 
 
 def sync_to_firebase(
@@ -824,15 +1211,7 @@ def sync_to_firebase(
     file_name: str,
     allow_local_db: bool = False,
 ) -> dict[str, Any]:
-    clean_url = db_url.strip().rstrip("/")
-    if not clean_url.startswith(("https://", "http://")):
-        clean_url = "https://" + clean_url
-    if not allow_local_db and (
-        "firebasedatabase.app" not in clean_url and "firebaseio.com" not in clean_url
-    ):
-        raise ValueError(
-            "La URL de Firebase debe contener .firebasedatabase.app o .firebaseio.com."
-        )
+    clean_url = _clean_firebase_url(db_url, allow_local_db=allow_local_db)
     room = normalize_room_code(room_code)
     if not room:
         raise ValueError("Falta el código de sala (--room).")
@@ -847,27 +1226,66 @@ def sync_to_firebase(
             raise RuntimeError("Permiso denegado (401/403) en Firebase. Revisa las reglas.") from err
 
     existing_tracker = existing.get("tracker") if isinstance(existing, dict) and isinstance(existing.get("tracker"), dict) else {}
+    resolved_game_id = str(existing_tracker.get("gameId") or game_id)
     merged_tracker = {
         **existing_tracker,
-        "gameId": existing_tracker.get("gameId") or game_id,
+        "gameId": resolved_game_id,
         "badges": parsed["badges"],
         "lives": existing_tracker.get("lives", 10),
         "totalLives": existing_tracker.get("totalLives", max(10, int(existing_tracker.get("lives", 10)))),
     }
+
+    # Preservar economía existente y otorgar recompensas automáticas por medallas nuevas
+    eco = _merge_economy(existing.get("economy") if isinstance(existing, dict) else None)
+    try:
+        shared_cfg_ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}/economyShared/config.json"
+        shared_cfg = _http_json("GET", shared_cfg_ep)
+        if isinstance(shared_cfg, dict):
+            eco["config"] = {**eco["config"], **shared_cfg}
+    except Exception:
+        pass
+
+    coins_per_badge = max(0, int(eco["config"].get("coinsPerBadge", 25)))
+    tokens_per_badge = max(0, int(eco["config"].get("tokensPerBadge", 1)))
+    rewarded = list(eco.get("rewardedBadges") or [])
+    new_badges_awarded = 0
+    deaths_now = len(parsed["graveyard"])
+
+    for idx, has_badge in enumerate(parsed["badges"][:8]):
+        if not has_badge:
+            continue
+        bkey = f"{resolved_game_id}_{idx}"
+        if bkey in rewarded:
+            continue
+        rewarded.append(bkey)
+        new_badges_awarded += 1
+        eco["coins"] = int(eco.get("coins", 0)) + coins_per_badge
+        eco["tokens"]["general"] = int(eco["tokens"].get("general", 0)) + tokens_per_badge
+        if deaths_now <= int(eco.get("badgeCleanStartDeaths", 0)):
+            eco["cleanStreakCount"] = int(eco.get("cleanStreakCount", 0)) + 1
+        eco["badgeCleanStartDeaths"] = deaths_now
+    eco["rewardedBadges"] = rewarded
 
     now_ms = int(time.time() * 1000)
     player_payload = {
         "name": player_name.strip() or slug,
         "slug": slug,
         "avatar": avatar or "darkrai",
+        "syncSource": "launcher",
         "updatedAt": now_ms,
         "team": parsed["party"],
         "pc": parsed["pc"],
         "graveyard": parsed["graveyard"],
         "tracker": merged_tracker,
+        "economy": eco,
     }
     _http_json("PUT", player_ep, player_payload)
 
+    reward_note = (
+        f" · +{new_badges_awarded * coins_per_badge} ₽ ({new_badges_awarded} med. nueva)"
+        if new_badges_awarded > 0
+        else ""
+    )
     ev_id = f"ev_{now_ms:x}_{os.urandom(2).hex()}"
     event_payload = {
         "id": ev_id,
@@ -875,13 +1293,18 @@ def sync_to_firebase(
         "actor": player_payload["name"],
         "actorSlug": slug,
         "avatar": player_payload["avatar"],
-        "text": f"Sync automático ({len(parsed['party'])} eq · {parsed['badgeCount']}/8 med. · {len(parsed['graveyard'])} bajas)",
+        "text": f"Sync Launcher ({len(parsed['party'])} eq · {parsed['badgeCount']}/8 med. · {len(parsed['graveyard'])} bajas{reward_note})",
         "detail": file_name,
         "at": now_ms,
     }
     ev_ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}/events/{urllib.parse.quote(ev_id)}.json"
     _http_json("PUT", ev_ep, event_payload)
-    return {"player": player_payload, "event": event_payload}
+    return {
+        "player": player_payload,
+        "event": event_payload,
+        "newBadgesAwarded": new_badges_awarded,
+        "coinsAwarded": new_badges_awarded * coins_per_badge,
+    }
 
 
 def read_stable_file(path: Path) -> tuple[bytes, str]:
