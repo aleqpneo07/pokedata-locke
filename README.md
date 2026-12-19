@@ -71,3 +71,10 @@ Sin configurar ninguna credencial en la nube, **todas las herramientas funcionan
   ```bash
   python bundle_singlefile.py
   ```
+
+---
+
+## Auto-Sincronización con Emulador
+
+- **Método A — Nativo en el navegador (Chrome / Edge / Brave):** en **💾 Cargar Save**, pulsa **🔄 Vincular archivo .sav en vivo**. Vigila cambios por `lastModified`, tamaño y huella SHA-256, actualiza tu partida en tiempo real y sube los cambios automáticamente a tu sala Firebase si estás conectado.
+- **Método B — Script puente local (`tools/sync_watcher.py`):** funciona en Windows, Linux y macOS (sin dependencias obligatorias) e ideal para Firefox/Safari o ejecución en segundo plano. Consulta [`tools/README.md`](tools/README.md) o copia el comando pre-rellenado desde la pestaña **Cargar Save**.

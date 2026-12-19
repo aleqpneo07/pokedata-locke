@@ -56,6 +56,10 @@ import {
   isUiDialogOpen,
 } from "./services/uiFeedback.js";
 import { loadEditionGuide } from "./services/editionsService.js";
+import {
+  isFileSystemAccessSupported,
+  createAutoSyncController,
+} from "./services/autoSyncService.js";
 import { renderDashboardView } from "./modules/dashboardView.js";
 import { renderEditionGuideView } from "./modules/editionGuideView.js";
 import {
@@ -188,9 +192,7 @@ const state = {
   },
   wheelAngle: 0,
   wheelSpinning: false,
-  autoSyncHandle: null,
-  autoSyncTimer: null,
-  autoSyncLastMod: 0,
+  autoSync: null,
   lastParsedSave: null,
   fbClient: null,
   fbRoomData: null,
@@ -403,6 +405,10 @@ function switchTab(tabName) {
   else if (tabName === "arena") renderArenaTeambuilder();
   else if (tabName === "cards") renderCardsTab();
   else if (tabName === "social") renderSocialTab();
+  else if (tabName === "save") {
+    updateWatcherCommandPreview();
+    if (state.autoSync) renderAutoSyncStatusUi(state.autoSync.getStatus());
+  }
 }
 
 /* =========================================================
@@ -2229,6 +2235,181 @@ function handleSaveBuffer(arrayBuffer, fileName = "save.sav", isAutoSync = false
   }
 }
 
+function updateWatcherCommandPreview() {
+  const el = $("watcher-cli-preview");
+  if (!el) return;
+  const dbVal = ($("fb-db-url")?.value || CLOUD_CONFIG.firebaseDatabaseUrl || "").trim() || "TU_URL_FIREBASE";
+  const roomVal = ($("fb-room-code")?.value || CLOUD_CONFIG.defaultRoomCode || "").trim() || "LOCKE-XXXX";
+  const playerVal = ($("fb-player-name")?.value || state.locke.social.players[0]?.name || "Ale").trim() || "Ale";
+  const avatarVal = state.fbSelectedAvatar || "darkrai";
+  const gyBox = Number(state.locke.saveConfig?.graveyardBox) || 0;
+  const gameId = state.locke.tracker?.gameId || "boundless_b2";
+
+  const parts = [
+    "python tools/sync_watcher.py",
+    `--save "TU_SAVE.dsv"`,
+    `--db "${dbVal}"`,
+    `--room "${roomVal}"`,
+    `--player "${playerVal}"`,
+    `--avatar "${avatarVal}"`,
+    `--game-id "${gameId}"`,
+  ];
+  if (gyBox > 0) parts.push(`--gy-box ${gyBox}`);
+  el.textContent = parts.join(" ");
+}
+
+function renderAutoSyncStatusUi(info) {
+  if (!info) return;
+  const pill = $("autosync-state-pill");
+  const tabPill = $("tab-autosync-pill");
+  const statusEl = $("autosync-status");
+  const metaEl = $("autosync-meta");
+  const stopBtn = $("btn-autosync-stop");
+  const nowBtn = $("btn-autosync-now");
+
+  const isActive =
+    info.status === "watching" || info.status === "synced" || info.status === "error";
+
+  if (stopBtn) stopBtn.classList.toggle("hidden", !isActive);
+  if (nowBtn) nowBtn.classList.toggle("hidden", !isActive);
+
+  if (pill) {
+    pill.classList.remove("is-disconnected", "is-watching", "is-synced", "is-unsupported", "is-error");
+    if (info.status === "synced") {
+      pill.textContent = "🟢 Sincronizado";
+      pill.classList.add("is-synced");
+    } else if (info.status === "watching") {
+      pill.textContent = "🟡 Vigilando archivo";
+      pill.classList.add("is-watching");
+    } else if (info.status === "unsupported") {
+      pill.textContent = "⚠️ No compatible";
+      pill.classList.add("is-unsupported");
+    } else if (info.status === "error") {
+      pill.textContent = "🔴 Error lectura";
+      pill.classList.add("is-error");
+    } else {
+      pill.textContent = "⚪ Desconectado";
+      pill.classList.add("is-disconnected");
+    }
+  }
+
+  if (tabPill) {
+    if (info.status === "synced") {
+      tabPill.textContent = "🟢 Sync";
+      tabPill.classList.remove("hidden");
+    } else if (info.status === "watching") {
+      tabPill.textContent = "🟡 Watch";
+      tabPill.classList.remove("hidden");
+    } else if (info.status === "error") {
+      tabPill.textContent = "🔴 Sync";
+      tabPill.classList.remove("hidden");
+    } else {
+      tabPill.classList.add("hidden");
+    }
+  }
+
+  if (statusEl && info.message) {
+    statusEl.textContent = info.message;
+  }
+
+  if (metaEl) {
+    if (info.fileName || info.lastHash) {
+      const chips = [];
+      if (info.fileName) chips.push(`<span class="meta-pill">📄 ${escapeHtml(info.fileName)}</span>`);
+      if (info.lastHash) chips.push(`<span class="meta-pill">🔑 SHA ${escapeHtml(info.lastHash.slice(0, 8))}</span>`);
+      if (info.syncCount > 0) chips.push(`<span class="meta-pill">↻ ${info.syncCount} lectura(s)</span>`);
+      chips.push(
+        state.fbClient
+          ? `<span class="meta-pill guide-active-pill">☁️ Sala ${escapeHtml(state.fbClient.roomCode)}</span>`
+          : `<span class="meta-pill">💾 Solo local</span>`
+      );
+      metaEl.innerHTML = chips.join("");
+      metaEl.classList.remove("hidden");
+    } else {
+      metaEl.innerHTML = "";
+      metaEl.classList.add("hidden");
+    }
+  }
+}
+
+function bindSaveAutoSyncControls() {
+  if (!state.autoSync) {
+    state.autoSync = createAutoSyncController({
+      intervalMs: Number($("autosync-interval")?.value) || 2000,
+      onFileChanged: async ({ buffer, fileName, isInitial }) => {
+        handleSaveBuffer(buffer, fileName, true);
+        if (state.fbClient) {
+          state.fbClient.pushPlayerState(state.locke).catch(() => {});
+          if (!isInitial && state.lastParsedSave) {
+            recordLockeEvent(
+              "save",
+              `Auto-sync actualizado (${state.lastParsedSave.party.length} eq · ${state.lastParsedSave.badgeCount}/8 med.)`,
+              fileName
+            );
+          }
+        }
+        if (state.activeTab === "dashboard") renderDashboardTab();
+        else if (state.activeTab === "team") renderTeamTab();
+        else if (state.activeTab === "tracker") renderTrackerTab();
+        showUiToast(`🔄 Save sincronizado (${fileName})`, "success");
+      },
+      onStateChange: (info) => {
+        renderAutoSyncStatusUi(info);
+      },
+    });
+  }
+
+  renderAutoSyncStatusUi(state.autoSync.getStatus());
+  updateWatcherCommandPreview();
+
+  if (!isFileSystemAccessSupported() && $("autosync-status")) {
+    $("autosync-status").textContent =
+      "⚠️ Tu navegador no soporta File System Access API. Usa Chrome/Edge/Brave o el script puente tools/sync_watcher.py de abajo.";
+  }
+
+  $("btn-autosync-pick")?.addEventListener("click", async () => {
+    if (!isFileSystemAccessSupported()) {
+      showUiToast(
+        "File System Access API no disponible en este navegador. Usa Chrome/Edge/Brave o tools/sync_watcher.py.",
+        "warn",
+        3800
+      );
+      return;
+    }
+    await state.autoSync.pickAndStart();
+  });
+
+  $("btn-autosync-now")?.addEventListener("click", async () => {
+    await state.autoSync.checkNow(true);
+  });
+
+  $("btn-autosync-stop")?.addEventListener("click", () => {
+    state.autoSync.stop();
+    showUiToast("Auto-sync detenido.", "info");
+  });
+
+  $("autosync-interval")?.addEventListener("change", (e) => {
+    state.autoSync.setIntervalMs(Number(e.target.value) || 2000);
+  });
+
+  $("btn-refresh-watcher-cmd")?.addEventListener("click", () => {
+    updateWatcherCommandPreview();
+    showUiToast("Comando actualizado.", "info");
+  });
+
+  $("btn-copy-watcher-cmd")?.addEventListener("click", async () => {
+    updateWatcherCommandPreview();
+    const cmd = $("watcher-cli-preview")?.textContent || "";
+    if (!cmd) return;
+    try {
+      await navigator.clipboard.writeText(cmd);
+      showUiToast("📋 Comando de sync_watcher.py copiado", "success");
+    } catch {
+      showUiToast("No se pudo copiar automáticamente; selecciónalo arriba.", "warn");
+    }
+  });
+}
+
 /* =========================================================
  * MODALS & INITIALIZATION
  * ========================================================= */
@@ -3616,6 +3797,7 @@ function bindEvents() {
   $("save-gy-box").addEventListener("change", (e) => {
     state.locke.saveConfig.graveyardBox = Number(e.target.value) || 0;
     persistAndRefreshMeta();
+    updateWatcherCommandPreview();
   });
 
   const dropzone = $("save-dropzone");
@@ -3639,47 +3821,7 @@ function bindEvents() {
     e.target.value = "";
   });
 
-  $("btn-autosync-pick").addEventListener("click", async () => {
-    if (typeof window.showOpenFilePicker !== "function") {
-      $("autosync-status").textContent =
-        "⚠️ Tu navegador no soporta File System Access API. Usa Chrome/Edge/Brave o arrastra el archivo manualmente.";
-      return;
-    }
-    try {
-      const [handle] = await window.showOpenFilePicker({
-        types: [{ description: "Pokémon Save", accept: { "application/octet-stream": [".sav", ".dsv", ".srm"] } }],
-      });
-      if (!handle) return;
-      state.autoSyncHandle = handle;
-      state.autoSyncLastMod = 0;
-      $("btn-autosync-stop").classList.remove("hidden");
-
-      const poll = async () => {
-        if (!state.autoSyncHandle) return;
-        const file = await state.autoSyncHandle.getFile();
-        if (file.lastModified !== state.autoSyncLastMod) {
-          state.autoSyncLastMod = file.lastModified;
-          handleSaveBuffer(await file.arrayBuffer(), file.name, true);
-        }
-      };
-
-      await poll();
-      if (state.autoSyncTimer) clearInterval(state.autoSyncTimer);
-      state.autoSyncTimer = setInterval(poll, 2000);
-    } catch (err) {
-      if (err.name !== "AbortError") {
-        $("autosync-status").textContent = `⚠️ Error vinculando archivo: ${err.message}`;
-      }
-    }
-  });
-
-  $("btn-autosync-stop").addEventListener("click", () => {
-    if (state.autoSyncTimer) clearInterval(state.autoSyncTimer);
-    state.autoSyncTimer = null;
-    state.autoSyncHandle = null;
-    $("btn-autosync-stop").classList.add("hidden");
-    $("autosync-status").textContent = "Auto-sync detenido.";
-  });
+  bindSaveAutoSyncControls();
 
   $("pkhex-file-input").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
@@ -4106,6 +4248,7 @@ function initFirebaseRoomControls() {
           avatar: avId,
         });
         drawAvatarPicker();
+      updateWatcherCommandPreview();
       },
     });
   };
@@ -9037,6 +9180,8 @@ async function init() {
     window.__POKEDATA_APP__ = {
       state,
       CLOUD_CONFIG,
+      isFileSystemAccessSupported,
+      getAutoSyncStatus: () => (state.autoSync ? state.autoSync.getStatus() : null),
       recordLockeEvent,
       renderFirebaseRoom,
       renderSocialTab,

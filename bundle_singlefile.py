@@ -25,6 +25,7 @@ JS_ORDER = [
     "js/services/uiFeedback.js",
     "js/services/cacheService.js",
     "js/services/editionsService.js",
+    "js/services/autoSyncService.js",
     "js/modules/dashboardView.js",
     "js/modules/editionGuideView.js",
     "js/modules/multiplayerView.js",

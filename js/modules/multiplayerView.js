@@ -24,6 +24,8 @@ function _mpEventMeta(type) {
       return { icon: "🎯", cls: "is-mission", label: "Misión" };
     case "join":
       return { icon: "🟢", cls: "is-join", label: "Sala" };
+    case "save":
+      return { icon: "💾", cls: "is-join", label: "Auto-Sync" };
     default:
       return { icon: "📢", cls: "is-info", label: "Evento" };
   }

@@ -85,7 +85,9 @@
         <button type="button" class="main-tab" data-tab="social" role="tab">
           🎲 Colegas <span class="tab-pill hidden" id="tab-room-pill">🟢 Online</span>
         </button>
-        <button type="button" class="main-tab" data-tab="save" role="tab">💾 Cargar Save</button>
+        <button type="button" class="main-tab" data-tab="save" role="tab">
+          💾 Cargar Save <span class="tab-pill hidden" id="tab-autosync-pill">🟢 Sync</span>
+        </button>
       </div>
     </div>
   </header>
@@ -870,13 +872,24 @@
           </div>
 
           <div class="autosync-box">
+            <div class="autosync-head">
+              <span class="block-label" style="margin:0">⚡ Método A — Auto-Sync Nativo (File System Access API)</span>
+              <span class="meta-pill autosync-pill is-disconnected" id="autosync-state-pill">⚪ Desconectado</span>
+            </div>
             <div class="autosync-actions">
-              <button type="button" class="btn btn-primary" id="btn-autosync-pick">🔄 Vincular archivo de guardado (Auto-sync)</button>
-              <button type="button" class="btn btn-ghost hidden" id="btn-autosync-stop">⏹️ Detener Auto-sync</button>
+              <button type="button" class="btn btn-primary" id="btn-autosync-pick">🔄 Vincular archivo .sav en vivo</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-now">⚡ Leer ahora</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-stop">⏹️ Detener</button>
+              <select id="autosync-interval" class="select-input select-sm" aria-label="Frecuencia de vigilancia">
+                <option value="1500">Cada 1.5 s</option>
+                <option value="2000" selected>Cada 2 s</option>
+                <option value="5000">Cada 5 s</option>
+              </select>
             </div>
             <p class="card-desc" id="autosync-status">
-              En Chrome/Edge/Brave, vincula tu `.sav` para detectar automáticamente cada vez que guardes en el emulador (mantiene tus overrides de Randomizer).
+              En Chrome/Edge/Brave, vincula tu `.sav` o `.dsv` para detectar cada guardado por hash SHA-256 y subir los cambios automáticamente si estás en una sala.
             </p>
+            <div id="autosync-meta" class="autosync-meta hidden"></div>
           </div>
 
           <div id="save-preview-panel" class="save-preview hidden"></div>
@@ -907,6 +920,27 @@
           <div id="pkhex-status" class="card-desc"></div>
         </section>
       </div>
+
+      <!-- MÉTODO B: SCRIPT PUENTE LOCAL PYTHON -->
+      <section id="python-bridge-card" class="card section-card watcher-bridge-card" style="margin-top:16px">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🐍 Método B — Script Puente Local (<code>tools/sync_watcher.py</code>)</h2>
+            <p class="card-desc">
+              Alternativa opcional para Windows, Linux y macOS (ideal para Firefox/Safari o segundo plano): vigila tu <code>.sav</code> / <code>.dsv</code> (GBA Gen 3, NDS Gen 4/5 y Boundless Black 2 1 MB) y envía tu progreso directamente a tu sala Firebase sin tocar tu navegador.
+            </p>
+          </div>
+          <span class="meta-pill">Python 3.9+ · Sin dependencias obligatorias</span>
+        </div>
+        <div class="watcher-cli-box">
+          <code id="watcher-cli-preview" class="watcher-cli-code">python tools/sync_watcher.py --save "TU_SAVE.dsv"</code>
+        </div>
+        <div class="watcher-actions-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-watcher-cmd">📋 Copiar comando</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-watcher-cmd">🔄 Actualizar comando</button>
+          <span class="dd-sub">Añade <code>--once --dry-run</code> para probar la lectura sin subir nada. Consulta <code>tools/README.md</code>.</span>
+        </div>
+      </section>
 
       <!-- HINT CUANDO AÚN NO SE HA CARGADO UN SAVE BB2 -->
       <section id="bb2-editor-hint" class="card section-card bb2-hint-card" style="margin-top:16px">

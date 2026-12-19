@@ -1,0 +1,3 @@
+# Opcional: mejora la vigilancia de archivos con eventos del sistema operativo.
+# sync_watcher.py funciona igualmente sin dependencias externas (solo librería estándar de Python 3.9+).
+watchdog>=4.0.0

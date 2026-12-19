@@ -1,0 +1,1037 @@
+#!/usr/bin/env python3
+"""
+Puente local opcional para PokéData Locke (Método B — Bloque 3).
+
+Vigila un archivo de guardado de emulador (.sav / .dsv / .srm) en segundo plano,
+detecta cambios estables por tamaño + hash SHA-256, lo parsea en local y sube
+tu estado actualizado (equipo, PC, cementerio, medallas y evento de sync)
+directamente a tu sala de Firebase Realtime Database mediante API REST.
+
+Compatible con:
+- Pokémon Boundless Black 2 (NDS 1 MB · cabecera B2DEXEXT · 40 cajas · sello SHA-256)
+- Gen 5 NDS (Blanco / Negro / Blanco 2 / Negro 2 · 512 KB)
+- Gen 4 NDS (Diamante / Perla / Platino / HGSS · 512 KB)
+- Gen 3 GBA (Rubí / Zafiro / Esmeralda / Rojo Fuego / Verde Hoja · 128 KB / 64 KB)
+
+No requiere dependencias obligatorias (solo librería estándar de Python 3.9+).
+Si tienes `watchdog` instalado (`pip install -r tools/requirements.txt`), lo usa
+automáticamente; en caso contrario hace polling ligero con debounce.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import struct
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+
+# ---------- Constantes comunes ----------
+
+COPY_BASES_BB2 = (0x00000, 0xC5000)
+TABLE_OFF_BB2 = 0x36200
+TABLE_ENTRIES_BB2 = 90
+TABLE_COUNTER_OFF_BB2 = TABLE_OFF_BB2 + TABLE_ENTRIES_BB2 * 2
+TABLE_CRC_OFF_BB2 = TABLE_OFF_BB2 + TABLE_ENTRIES_BB2 * 2 + 0x0E
+PARTY_OFF_BB2 = 0x18E00
+TRAINER_OFF_BB2 = 0x19400
+MONEY_OFF_BB2 = 0x21100
+BADGE_OFF_BB2 = 0x21104
+BP_OFF_BB2 = 0x21B00
+DEXEXT_SLOTS_BB2 = (0x80000, 0xA0000)
+DIGEST_SALT_BB2 = b"B2DEX-native-v2\x00"
+
+BB2_BLOCKS: list[tuple[int, int]] = [(0x0, 0x3E0)]
+for _i in range(24):
+    BB2_BLOCKS.append((0x400 + _i * 0x1000, 0xFF0))
+BB2_BLOCKS.extend([
+    (0x18400, 0x9EC), (0x18E00, 0x534), (0x19400, 0xB0), (0x19500, 0xA8), (0x19600, 0x1338),
+    (0x1AA00, 0x7C4), (0x1B200, 0xD54), (0x1C000, 0x94), (0x1C100, 0x658), (0x1C800, 0xA94),
+    (0x1D300, 0x1AC), (0x1D500, 0x3EC), (0x1D900, 0x5C), (0x1DA00, 0x1E0), (0x1DC00, 0xA8),
+    (0x1DD00, 0x460), (0x1E200, 0x1400), (0x1F700, 0x2A4), (0x1FA00, 0xE0), (0x1FB00, 0x34C),
+    (0x1FF00, 0x4E0), (0x20400, 0xF8), (0x20500, 0x2FC), (0x20800, 0x94), (0x20900, 0x35C),
+    (0x20D00, 0x1D4), (0x20F00, 0x1E0), (0x21100, 0xF0), (0x21200, 0x1B4), (0x21400, 0x4DC),
+    (0x21900, 0x34), (0x21A00, 0x3C), (0x21B00, 0x1AC), (0x21D00, 0xB90), (0x22900, 0xAC),
+    (0x22A00, 0x850), (0x23300, 0x284), (0x23600, 0x10), (0x23700, 0xA8), (0x23800, 0x16C),
+    (0x23A00, 0x80), (0x23B00, 0xFC), (0x23C00, 0x16A8), (0x25300, 0x498), (0x25800, 0x60),
+    (0x25900, 0xFC), (0x25A00, 0x3E4), (0x25E00, 0xF0),
+])
+for _i in range(16):
+    BB2_BLOCKS.append((0x25F00 + _i * 0x1000, 0xFF0))
+BB2_BLOCKS.append((0x35F00, 0x290))
+
+PKM_ORDERS = (
+    "ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB", "BACD", "BADC",
+    "BCAD", "BCDA", "BDAC", "BDCA", "CABD", "CADB", "CBAD", "CBDA",
+    "CDAB", "CDBA", "DABC", "DACB", "DBAC", "DBCA", "DCAB", "DCBA",
+)
+
+G3_BLOCK_POS = (
+    0, 1, 2, 3, 0, 1, 3, 2, 0, 2, 1, 3, 0, 3, 1, 2,
+    0, 2, 3, 1, 0, 3, 2, 1, 1, 0, 2, 3, 1, 0, 3, 2,
+    2, 0, 1, 3, 3, 0, 1, 2, 2, 0, 3, 1, 3, 0, 2, 1,
+    1, 2, 0, 3, 1, 3, 0, 2, 2, 1, 0, 3, 3, 1, 0, 2,
+    2, 3, 0, 1, 3, 2, 0, 1, 1, 2, 3, 0, 1, 3, 2, 0,
+    2, 1, 3, 0, 3, 1, 2, 0, 2, 3, 1, 0, 3, 2, 1, 0,
+)
+
+TABLE3_INTERNAL_TO_NATIONAL = (
+    -25, -25, -25, -25, -25, -25, -25, -25, -25, -25, -25, -25, -25,
+    -25, -25, -25, -25, -25, -25, -25, -25, -25, -25, -25, -11, -11,
+    -11, -28, -28, -21, -21, 19, -31, -31, -28, -28, 7, 7, -15,
+    -15, 35, 25, 25, -21, 3, -20, 16, 16, 45, 15, 15, 21,
+    21, -12, -12, -4, -4, -4, -39, -39, -28, -28, -17, -17, 22,
+    22, 22, -13, -13, 15, 15, -11, -11, -52, -26, -26, -42, -42,
+    -52, -49, -49, -25, -25, 0, -6, -6, -48, -77, -77, -77, -51,
+    -51, -12, -77, -77, -77, -7, -7, -7, -17, -24, -24, -43, -45,
+    -12, -78, -78, -78, -34, -73, -73, -43, -43, -43, -43, -112, -112,
+    -112, -24, -24, -24, -24, -24, -24, -24, -24, -24, -22, -22, -22,
+    -27, -27, -24, -24, -53,
+)
+
+# ---------- Carga de metadatos del repo ----------
+
+def load_cloud_config_defaults() -> tuple[str, str]:
+    """Lee placeholders/valores configurados en config/cloud-config.js si existen."""
+    cfg_path = REPO_ROOT / "config" / "cloud-config.js"
+    if not cfg_path.exists():
+        return "", ""
+    txt = cfg_path.read_text(encoding="utf-8", errors="ignore")
+    db_m = re.search(r'firebaseDatabaseUrl\s*:\s*["\']([^"\']*)["\']', txt)
+    rm_m = re.search(r'defaultRoomCode\s*:\s*["\']([^"\']*)["\']', txt)
+    return (db_m.group(1).strip() if db_m else ""), (rm_m.group(1).strip() if rm_m else "")
+
+
+def load_bb2_national_table() -> list[int]:
+    """Carga la tabla exacta BB2_NATIONAL desde js/bb2Editor.js si está disponible."""
+    bb2_js = REPO_ROOT / "js" / "bb2Editor.js"
+    if bb2_js.exists():
+        txt = bb2_js.read_text(encoding="utf-8", errors="ignore")
+        m = re.search(
+            r"export const BB2_NATIONAL = \[\s*\.\.\.Array\.from\(\{ length: 649 \}, \(_, i\) => i \+ 1\),(.*?)\];",
+            txt,
+            re.S,
+        )
+        if m:
+            tail = [int(x) for x in re.findall(r"\d+", m.group(1))]
+            return list(range(1, 650)) + tail
+    return list(range(1, 1026))
+
+
+def load_repo_datasets() -> tuple[dict[int, dict[str, Any]], dict[int, str], dict[int, str]]:
+    """Carga mapeos rápidos por número desde data/pokemon.json, moves.json e items.json."""
+    species_by_num: dict[int, dict[str, Any]] = {}
+    moves_by_num: dict[int, str] = {}
+    items_by_g45: dict[int, str] = {}
+
+    poke_path = REPO_ROOT / "data" / "pokemon.json"
+    if poke_path.exists():
+        try:
+            for sp in json.loads(poke_path.read_text(encoding="utf-8")):
+                num = int(sp.get("num") or 0)
+                if num > 0 and (num not in species_by_num or not sp.get("forme")):
+                    species_by_num[num] = sp
+        except Exception:
+            pass
+
+    moves_path = REPO_ROOT / "data" / "moves.json"
+    if moves_path.exists():
+        try:
+            for mv in json.loads(moves_path.read_text(encoding="utf-8")):
+                num = int(mv.get("num") or 0)
+                if num > 0 and mv.get("id"):
+                    moves_by_num[num] = str(mv["id"])
+        except Exception:
+            pass
+
+    items_path = REPO_ROOT / "data" / "items.json"
+    if items_path.exists():
+        try:
+            for it in json.loads(items_path.read_text(encoding="utf-8")):
+                num = int(it.get("g45") or it.get("g45Num") or it.get("num") or 0)
+                if num > 0 and it.get("id"):
+                    items_by_g45[num] = str(it["id"])
+        except Exception:
+            pass
+
+    return species_by_num, moves_by_num, items_by_g45
+
+
+# ---------- Utilidades binarias ----------
+
+def crc16_ccitt(data: bytes, start: int = 0, length: int | None = None) -> int:
+    end = len(data) if length is None else start + length
+    crc = 0xFFFF
+    for i in range(start, end):
+        crc ^= data[i] << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if (crc & 0x8000) else (crc << 1) & 0xFFFF
+    return crc
+
+
+def normalize_save_bytes(raw: bytes) -> bytes:
+    """Recorta el tráiler DeSmuME de archivos .dsv si corresponde."""
+    for size in (0x100000, 0x80000, 0x20000, 0x10000):
+        if len(raw) == size:
+            return raw
+        if size < len(raw) <= size + 0x1000:
+            # Tráiler típico de DeSmuME (footer "DeSmuME Save File")
+            if b"DeSmuME" in raw[size:] or len(raw) - size == 122:
+                return raw[:size]
+    if len(raw) > 0x100000:
+        return raw[:0x100000]
+    if len(raw) > 0x80000 and b"DeSmuME" in raw[0x80000:]:
+        return raw[:0x80000]
+    return raw
+
+
+def make_player_slug(name: str) -> str:
+    n = unicodedata.normalize("NFD", name or "")
+    n = "".join(ch for ch in n if unicodedata.category(ch) != "Mn").lower()
+    n = re.sub(r"[^a-z0-9]", "", n)[:20]
+    return n or "jugador"
+
+
+def normalize_room_code(code: str) -> str:
+    return re.sub(r"[^A-Z0-9_-]", "", (code or "").strip().upper())[:24]
+
+
+def decode_gen3_str(buf: bytes, offset: int, max_len: int) -> str:
+    chars = {0x00: " ", 0xAB: "!", 0xAC: "?", 0xAD: ".", 0xAE: "-", 0xB8: ",", 0xBA: "/", 0xF0: ":"}
+    out = []
+    for i in range(max_len):
+        c = buf[offset + i]
+        if c == 0xFF:
+            break
+        if 0xA1 <= c <= 0xAA:
+            out.append(str(c - 0xA1))
+        elif 0xBB <= c <= 0xD4:
+            out.append(chr(65 + c - 0xBB))
+        elif 0xD5 <= c <= 0xEE:
+            out.append(chr(97 + c - 0xD5))
+        elif c in chars:
+            out.append(chars[c])
+    return "".join(out).strip()
+
+
+def decode_gen4_str(buf: bytes, offset: int, max_chars: int) -> str:
+    out = []
+    for i in range(max_chars):
+        c = struct.unpack_from("<H", buf, offset + i * 2)[0]
+        if c in (0, 0xFFFF):
+            break
+        if 0x0121 <= c <= 0x012A:
+            out.append(str(c - 0x0121))
+        elif 0x012B <= c <= 0x0144:
+            out.append(chr(65 + c - 0x012B))
+        elif 0x0145 <= c <= 0x015E:
+            out.append(chr(97 + c - 0x0145))
+        elif c == 0x01DE:
+            out.append(" ")
+        elif c == 0x01AB:
+            out.append("!")
+        elif c == 0x01AC:
+            out.append("?")
+        elif c == 0x01AD:
+            out.append(".")
+        elif c == 0x01AE:
+            out.append("-")
+    return "".join(out).strip()
+
+
+def decode_gen5_str(buf: bytes, offset: int, max_chars: int) -> str:
+    out = []
+    for i in range(max_chars):
+        c = struct.unpack_from("<H", buf, offset + i * 2)[0]
+        if c in (0, 0xFFFF):
+            break
+        if 0x20 <= c < 0xFFFE:
+            out.append(chr(c))
+    return "".join(out).strip()
+
+
+def _crypt_gen45(buf: bytearray, seed: int, start: int, end: int) -> None:
+    s = seed & 0xFFFFFFFF
+    for i in range(start, end, 2):
+        s = (s * 0x41C64E6D + 0x6073) & 0xFFFFFFFF
+        v = struct.unpack_from("<H", buf, i)[0] ^ (s >> 16)
+        struct.pack_into("<H", buf, i, v)
+
+
+def decrypt_gen45_pkm(raw: bytes, offset: int, is_party: bool) -> bytes | None:
+    size = 220 if is_party else 136
+    if offset + size > len(raw):
+        return None
+    chunk = bytearray(raw[offset:offset + size])
+    pid = struct.unpack_from("<I", chunk, 0)[0]
+    chk = struct.unpack_from("<H", chunk, 6)[0]
+    if pid == 0 and chk == 0:
+        return None
+
+    _crypt_gen45(chunk, chk, 8, 136)
+    if is_party:
+        _crypt_gen45(chunk, pid, 136, size)
+
+    # Unshuffle ABCD
+    sv = ((pid >> 13) & 31) % 24
+    order = PKM_ORDERS[sv]
+    out = bytearray(chunk)
+    for i, letter in enumerate("ABCD"):
+        pos = order.index(letter)
+        src = 8 + pos * 32
+        dst = 8 + i * 32
+        out[dst:dst + 32] = chunk[src:src + 32]
+
+    # Validar checksum rápido
+    calc = sum(struct.unpack_from("<H", out, i)[0] for i in range(8, 136, 2)) & 0xFFFF
+    if calc != chk:
+        return None
+    return bytes(out)
+
+
+def build_mon_obj(
+    dex_num: int,
+    pid: int,
+    level: int,
+    nickname: str,
+    nature: int,
+    moves: list[str],
+    item_id: str,
+    species_by_num: dict[int, dict[str, Any]],
+    ivs: dict[str, int] | None = None,
+    evs: dict[str, int] | None = None,
+    hp_cur: int | None = None,
+    hp_max: int | None = None,
+    real_stats: dict[str, int] | None = None,
+    box_number: int | None = None,
+) -> dict[str, Any] | None:
+    if dex_num <= 0:
+        return None
+    sp = species_by_num.get(dex_num)
+    if not sp:
+        return None
+    sp_name = str(sp.get("name") or sp.get("id") or f"#{dex_num}")
+    clean_nick = nickname.strip()
+    if clean_nick.upper() == sp_name.upper():
+        clean_nick = ""
+    lvl = max(1, min(100, int(level or 5)))
+    abilities = sp.get("abilities") or []
+    ab_name = str(abilities[0].get("name") or "") if abilities else ""
+    obj: dict[str, Any] = {
+        "uid": f"ws_{dex_num}_{pid & 0xFFFF:04x}",
+        "pid": str(pid),
+        "speciesId": str(sp["id"]),
+        "nickname": clean_nick,
+        "level": lvl,
+        "route": "",
+        "hpCur": hp_cur if hp_cur is not None else 10,
+        "hpMax": hp_max if hp_max is not None else 10,
+        "nature": int(nature) % 25,
+        "ability": ab_name,
+        "item": item_id or "none",
+        "moves": moves[:4],
+        "ivs": ivs,
+        "evs": evs,
+        "realStats": real_stats,
+        "customTypes": None,
+        "customAbility": "",
+        "metLocation": "",
+        "isShiny": False,
+        "deathCause": "",
+        "deathDate": "",
+        "deathRoute": "",
+    }
+    if box_number is not None:
+        obj["boxNumber"] = box_number
+    return obj
+
+
+def parse_gen45_mon(
+    buf: bytes,
+    offset: int,
+    is_party: bool,
+    gen: int,
+    species_by_num: dict[int, dict[str, Any]],
+    moves_by_num: dict[int, str],
+    items_by_g45: dict[int, str],
+    bb2_national: list[int] | None = None,
+) -> dict[str, Any] | None:
+    dec = decrypt_gen45_pkm(buf, offset, is_party)
+    if not dec:
+        return None
+    pid = struct.unpack_from("<I", dec, 0x00)[0]
+    raw_species = struct.unpack_from("<H", dec, 0x08)[0]
+    if raw_species == 0:
+        return None
+
+    if bb2_national is not None:
+        try:
+            dex_num = bb2_national.index(raw_species) + 1
+        except ValueError:
+            dex_num = raw_species
+    else:
+        dex_num = raw_species
+
+    iv32 = struct.unpack_from("<I", dec, 0x38)[0]
+    is_nick = bool((iv32 >> 31) & 1)
+    raw_nick = decode_gen5_str(dec, 0x48, 11) if gen == 5 else decode_gen4_str(dec, 0x48, 11)
+    held_num = struct.unpack_from("<H", dec, 0x0A)[0]
+    item_id = items_by_g45.get(held_num, "none") if held_num else "none"
+
+    move_nums = [struct.unpack_from("<H", dec, 0x28 + i * 2)[0] for i in range(4)]
+    moves = [moves_by_num[n] for n in move_nums if n > 0 and n in moves_by_num]
+
+    evs = {
+        "hp": dec[0x18], "atk": dec[0x19], "def": dec[0x1A],
+        "spe": dec[0x1B], "spa": dec[0x1C], "spd": dec[0x1D],
+    }
+    ivs = {
+        "hp": iv32 & 31, "atk": (iv32 >> 5) & 31, "def": (iv32 >> 10) & 31,
+        "spe": (iv32 >> 15) & 31, "spa": (iv32 >> 20) & 31, "spd": (iv32 >> 25) & 31,
+    }
+    nature = (dec[0x41] % 25) if gen == 5 else (pid % 25)
+
+    level = 5
+    hp_cur = None
+    hp_max = None
+    real_stats = None
+    if is_party and len(dec) >= 0x9C:
+        level = dec[0x8C] or 5
+        hp_cur = struct.unpack_from("<H", dec, 0x8E)[0]
+        hp_max = struct.unpack_from("<H", dec, 0x90)[0]
+        real_stats = {
+            "hp": hp_max,
+            "atk": struct.unpack_from("<H", dec, 0x92)[0],
+            "def": struct.unpack_from("<H", dec, 0x94)[0],
+            "spe": struct.unpack_from("<H", dec, 0x96)[0],
+            "spa": struct.unpack_from("<H", dec, 0x98)[0],
+            "spd": struct.unpack_from("<H", dec, 0x9A)[0],
+        }
+
+    return build_mon_obj(
+        dex_num=dex_num,
+        pid=pid,
+        level=level,
+        nickname=raw_nick if is_nick else "",
+        nature=nature,
+        moves=moves,
+        item_id=item_id,
+        species_by_num=species_by_num,
+        ivs=ivs,
+        evs=evs,
+        hp_cur=hp_cur,
+        hp_max=hp_max,
+        real_stats=real_stats,
+    )
+
+
+# ---------- Parsers por generación ----------
+
+def is_bb2_buffer(data: bytes) -> bool:
+    if len(data) < 0x100000:
+        return False
+    has_magic = data[0x80000:0x80008] == b"B2DEXEXT" or data[0xA0000:0xA0008] == b"B2DEXEXT"
+    if not has_magic:
+        return False
+    for b in COPY_BASES_BB2:
+        calc = crc16_ccitt(data, b + TABLE_OFF_BB2, TABLE_ENTRIES_BB2 * 2)
+        stored = struct.unpack_from("<H", data, b + TABLE_CRC_OFF_BB2)[0]
+        if calc == stored:
+            return True
+    return False
+
+
+def parse_bb2_save(
+    data: bytes,
+    gy_box: int,
+    species_by_num: dict[int, dict[str, Any]],
+    moves_by_num: dict[int, str],
+    items_by_g45: dict[int, str],
+    bb2_national: list[int],
+) -> dict[str, Any]:
+    valid_bases = []
+    for b in COPY_BASES_BB2:
+        calc = crc16_ccitt(data, b + TABLE_OFF_BB2, TABLE_ENTRIES_BB2 * 2)
+        stored = struct.unpack_from("<H", data, b + TABLE_CRC_OFF_BB2)[0]
+        if calc == stored:
+            cnt = struct.unpack_from("<I", data, b + TABLE_COUNTER_OFF_BB2)[0]
+            valid_bases.append((cnt, b))
+    if not valid_bases:
+        raise ValueError("No se encontró tabla CRC válida en 0x36200 (layout BB2).")
+    counter, base = max(valid_bases, key=lambda x: x[0])
+
+    # Verificar sello SHA-256 anti-tamper B2DEXEXT
+    h = hashlib.sha256(DIGEST_SALT_BB2)
+    for i, (off, ln) in enumerate(BB2_BLOCKS):
+        h.update(struct.pack("<II", i, ln))
+        h.update(data[base + off:base + off + ln])
+    h.update(data[base + TABLE_OFF_BB2:base + TABLE_OFF_BB2 + 0xC4])
+    digest = h.digest()
+    seal_ok = False
+    for slot in DEXEXT_SLOTS_BB2:
+        if data[slot:slot + 8] == b"B2DEXEXT" and struct.unpack_from("<I", data, slot + 0x14)[0] == counter:
+            plen = struct.unpack_from("<I", data, slot + 0x0C)[0]
+            bind_ok = data[slot + 0x34:slot + 0x54] == digest
+            hdr = bytearray(data[slot:slot + 0x80])
+            hdr[0x54:0x74] = b"\x00" * 0x20
+            self_digest = hashlib.sha256(bytes(hdr) + data[slot + 0x80:slot + 0x80 + plen]).digest()
+            self_ok = data[slot + 0x54:slot + 0x74] == self_digest
+            seal_ok = bind_ok and self_ok
+            break
+
+    trainer_name = decode_gen5_str(data, base + TRAINER_OFF_BB2 + 4, 8) or "Entrenador"
+    badge_mask = data[base + BADGE_OFF_BB2]
+    badges = [bool(badge_mask & (1 << i)) for i in range(8)]
+    money = struct.unpack_from("<I", data, base + MONEY_OFF_BB2)[0]
+    bp = struct.unpack_from("<H", data, base + BP_OFF_BB2)[0]
+
+    party_count = min(6, data[base + PARTY_OFF_BB2 + 4])
+    party = []
+    for i in range(party_count):
+        mon = parse_gen45_mon(
+            data, base + PARTY_OFF_BB2 + 8 + i * 220, True, 5,
+            species_by_num, moves_by_num, items_by_g45, bb2_national,
+        )
+        if mon:
+            party.append(mon)
+
+    pc = []
+    graveyard = []
+    for box in range(40):
+        box_off = (0x400 + box * 0x1000) if box < 24 else (0x25F00 + (box - 24) * 0x1000)
+        for slot in range(30):
+            mon = parse_gen45_mon(
+                data, base + box_off + slot * 136, False, 5,
+                species_by_num, moves_by_num, items_by_g45, bb2_national,
+            )
+            if mon:
+                mon["boxNumber"] = box + 1
+                if gy_box == box + 1:
+                    graveyard.append(mon)
+                else:
+                    pc.append(mon)
+
+    return {
+        "gen": 5,
+        "gameName": "Pokémon Boundless Black 2 (NDS · 40 Cajas)",
+        "trainerName": trainer_name,
+        "badges": badges,
+        "badgeCount": sum(badges),
+        "money": money,
+        "bp": bp,
+        "sealOk": seal_ok,
+        "party": party,
+        "pc": pc,
+        "graveyard": graveyard,
+    }
+
+
+def parse_gen5_save(
+    data: bytes,
+    gy_box: int,
+    species_by_num: dict[int, dict[str, Any]],
+    moves_by_num: dict[int, str],
+    items_by_g45: dict[int, str],
+) -> dict[str, Any] | None:
+    if len(data) < 0x80000:
+        return None
+    variants = (
+        ("B2W2", "Blanco 2 / Negro 2 (NDS)", 0x26000, 0x25F00, 0x94, 0x25FA2, 0xB0, 0x194B2, 0x21100, 0xF0, 0x211F2),
+        ("BW", "Blanco / Negro (NDS)", 0x24000, 0x23F00, 0x8C, 0x23F9A, 0x68, 0x1946A, 0x21200, 0xEC, 0x212EE),
+    )
+    picked = None
+    best = 0
+    for v in variants:
+        for base in (0x00000, v[2]):
+            score = 0
+            if crc16_ccitt(data, base + 0x18E00, 0x0534) == struct.unpack_from("<H", data, base + 0x19336)[0]:
+                score += 1
+            if crc16_ccitt(data, base + v[3], v[4]) == struct.unpack_from("<H", data, base + v[5])[0]:
+                score += 2
+            if crc16_ccitt(data, base + 0x19400, v[6]) == struct.unpack_from("<H", data, base + v[7])[0]:
+                score += 2
+            if crc16_ccitt(data, base + v[8], v[9]) == struct.unpack_from("<H", data, base + v[10])[0]:
+                score += 2
+            if score > best:
+                best = score
+                picked = (v, base)
+    if not picked or best < 1:
+        return None
+    v, base = picked
+    slot = data[base:base + v[2]]
+    trainer_name = decode_gen5_str(slot, 0x19404, 8) or "Entrenador"
+    badge_mask = slot[v[8] + 0x04]
+    badges = [bool(badge_mask & (1 << i)) for i in range(8)]
+    party_count = min(6, slot[0x18E04])
+    party = [
+        m for i in range(party_count)
+        if (m := parse_gen45_mon(slot, 0x18E08 + i * 220, True, 5, species_by_num, moves_by_num, items_by_g45))
+    ]
+    pc, graveyard = [], []
+    for box in range(24):
+        for slot_i in range(30):
+            mon = parse_gen45_mon(
+                slot, 0x00400 + box * 0x1000 + slot_i * 136, False, 5,
+                species_by_num, moves_by_num, items_by_g45,
+            )
+            if mon:
+                mon["boxNumber"] = box + 1
+                (graveyard if gy_box == box + 1 else pc).append(mon)
+    return {
+        "gen": 5, "gameName": v[1], "trainerName": trainer_name,
+        "badges": badges, "badgeCount": sum(badges),
+        "party": party, "pc": pc, "graveyard": graveyard,
+    }
+
+
+def parse_gen4_save(
+    data: bytes,
+    gy_box: int,
+    species_by_num: dict[int, dict[str, Any]],
+    moves_by_num: dict[int, str],
+    items_by_g45: dict[int, str],
+) -> dict[str, Any] | None:
+    if len(data) < 0x80000:
+        return None
+    variants = (
+        ("DP", "Diamante / Perla (NDS)", 0xC100, 0x14, 0xC100, 0x121E0, 0x64, 0x98, 4, 30 * 136),
+        ("Pt", "Pokémon Platino (NDS)", 0xCF2C, 0x14, 0xCF2C, 0x121E4, 0x68, 0xA0, 4, 30 * 136),
+        ("HGSS", "HeartGold / SoulSilver (NDS)", 0xF628, 0x10, 0xF700, 0x12310, 0x64, 0x98, 0, 0x1000),
+    )
+    matched = None
+    for v in variants:
+        for slot_base in (0x00000, 0x40000):
+            data_len = v[2] - v[3]
+            stored = struct.unpack_from("<H", data, slot_base + v[2] - 2)[0]
+            if stored == crc16_ccitt(data, slot_base, data_len):
+                save_cnt = struct.unpack_from("<I", data, slot_base + v[2] - v[3] + 4)[0]
+                if not matched or save_cnt > matched[0]:
+                    matched = (save_cnt, v, slot_base)
+    if not matched:
+        return None
+    _, v, slot_base = matched
+    gen_buf = data[slot_base:slot_base + v[2]]
+    stor_buf = data[slot_base + v[4]:slot_base + v[4] + v[5]]
+    trainer_name = decode_gen4_str(gen_buf, v[6], 8) or "Entrenador"
+    badge_mask = gen_buf[v[6] + 0x1A]
+    badges = [bool(badge_mask & (1 << i)) for i in range(8)]
+    party_count = min(6, gen_buf[v[7] - 4])
+    party = [
+        m for i in range(party_count)
+        if (m := parse_gen45_mon(gen_buf, v[7] + i * 236, True, 4, species_by_num, moves_by_num, items_by_g45))
+    ]
+    pc, graveyard = [], []
+    for box in range(18):
+        for slot_i in range(30):
+            ofs = v[8] + box * v[9] + slot_i * 136
+            mon = parse_gen45_mon(stor_buf, ofs, False, 4, species_by_num, moves_by_num, items_by_g45)
+            if mon:
+                mon["boxNumber"] = box + 1
+                (graveyard if gy_box == box + 1 else pc).append(mon)
+    return {
+        "gen": 4, "gameName": v[1], "trainerName": trainer_name,
+        "badges": badges, "badgeCount": sum(badges),
+        "party": party, "pc": pc, "graveyard": graveyard,
+    }
+
+
+def _gen3_chk(buf: bytes, ofs: int, length: int) -> int:
+    s = 0
+    for i in range(0, length, 4):
+        s = (s + struct.unpack_from("<I", buf, ofs + i)[0]) & 0xFFFFFFFF
+    return ((s >> 16) + (s & 0xFFFF)) & 0xFFFF
+
+
+def parse_gen3_mon(
+    buf: bytes,
+    offset: int,
+    is_party: bool,
+    species_by_num: dict[int, dict[str, Any]],
+    moves_by_num: dict[int, str],
+) -> dict[str, Any] | None:
+    size = 100 if is_party else 80
+    if offset + size > len(buf):
+        return None
+    pid = struct.unpack_from("<I", buf, offset)[0]
+    otid = struct.unpack_from("<I", buf, offset + 4)[0]
+    if pid == 0 and otid == 0:
+        return None
+    key = pid ^ otid
+    chk = struct.unpack_from("<H", buf, offset + 28)[0]
+    sub = bytearray(48)
+    for i in range(0, 48, 4):
+        struct.pack_into("<I", sub, i, struct.unpack_from("<I", buf, offset + 32 + i)[0] ^ key)
+    if (sum(struct.unpack_from("<H", sub, i)[0] for i in range(0, 48, 2)) & 0xFFFF) != chk:
+        return None
+    base_idx = (pid % 24) * 4
+    g_off = G3_BLOCK_POS[base_idx + 0] * 12
+    a_off = G3_BLOCK_POS[base_idx + 1] * 12
+    m_off = G3_BLOCK_POS[base_idx + 3] * 12
+    raw_sp = struct.unpack_from("<H", sub, g_off)[0]
+    if raw_sp <= 251:
+        dex_num = raw_sp
+    elif 277 <= raw_sp <= 411:
+        dex_num = raw_sp + TABLE3_INTERNAL_TO_NATIONAL[raw_sp - 277]
+    else:
+        dex_num = 0
+    move_nums = [struct.unpack_from("<H", sub, a_off + i * 2)[0] for i in range(4)]
+    moves = [moves_by_num[n] for n in move_nums if n > 0 and n in moves_by_num]
+    iv32 = struct.unpack_from("<I", sub, m_off + 4)[0]
+    ivs = {
+        "hp": iv32 & 31, "atk": (iv32 >> 5) & 31, "def": (iv32 >> 10) & 31,
+        "spe": (iv32 >> 15) & 31, "spa": (iv32 >> 20) & 31, "spd": (iv32 >> 25) & 31,
+    }
+    nick = decode_gen3_str(buf, offset + 8, 10)
+    level = buf[offset + 84] if is_party else 5
+    hp_cur = struct.unpack_from("<H", buf, offset + 86)[0] if is_party else None
+    hp_max = struct.unpack_from("<H", buf, offset + 88)[0] if is_party else None
+    return build_mon_obj(
+        dex_num=dex_num, pid=pid, level=level, nickname=nick, nature=pid % 25,
+        moves=moves, item_id="none", species_by_num=species_by_num,
+        ivs=ivs, hp_cur=hp_cur, hp_max=hp_max,
+    )
+
+
+def parse_gen3_save(
+    data: bytes,
+    gy_box: int,
+    species_by_num: dict[int, dict[str, Any]],
+    moves_by_num: dict[int, str],
+) -> dict[str, Any] | None:
+    if len(data) not in (0x20000, 0x10000):
+        return None
+    slots = [0x00000, 0x0E000] if len(data) == 0x20000 else [0x00000]
+    active = None
+    for sb in slots:
+        sections: dict[int, int] = {}
+        save_idx = 0
+        ok = True
+        for i in range(14):
+            ofs = sb + i * 4096
+            sec_id = struct.unpack_from("<H", data, ofs + 0x0FF4)[0]
+            chk = struct.unpack_from("<H", data, ofs + 0x0FF6)[0]
+            idx = struct.unpack_from("<I", data, ofs + 0x0FF8)[0]
+            if sec_id > 13 or chk != _gen3_chk(data, ofs, 3968):
+                ok = False
+                break
+            sections[sec_id] = ofs
+            if idx > save_idx:
+                save_idx = idx
+        if ok and len(sections) == 14:
+            if not active or save_idx > active[0]:
+                active = (save_idx, sections)
+    if not active:
+        return None
+    _, secs = active
+    sec0, sec1 = secs[0], secs[1]
+    game_code = struct.unpack_from("<I", data, sec0 + 0xAC)[0]
+    variant = "RS" if game_code == 0 else ("FRLG" if game_code == 1 else "E")
+    game_name = {
+        "RS": "Pokémon Rubí / Zafiro (GBA)",
+        "FRLG": "Pokémon Rojo Fuego / Verde Hoja (GBA)",
+        "E": "Pokémon Esmeralda (GBA)",
+    }[variant]
+    trainer_name = decode_gen3_str(data, sec0, 7) or "Entrenador"
+    sb1 = b"".join(data[secs[s]:secs[s] + 3968] for s in range(1, 5))
+    if variant == "FRLG":
+        badge_byte = sb1[0x0FE4]
+    elif variant == "E":
+        badge_byte = ((sb1[0x137C] >> 7) & 1) | ((sb1[0x137D] & 0x7F) << 1)
+    else:
+        badge_byte = ((sb1[0x1320] >> 7) & 1) | ((sb1[0x1321] & 0x7F) << 1)
+    badges = [bool(badge_byte & (1 << i)) for i in range(8)]
+    p_cnt_ofs = sec1 + (0x0034 if variant == "FRLG" else 0x0234)
+    p_lst_ofs = sec1 + (0x0038 if variant == "FRLG" else 0x0238)
+    party = [
+        m for i in range(min(6, data[p_cnt_ofs]))
+        if (m := parse_gen3_mon(data, p_lst_ofs + i * 100, True, species_by_num, moves_by_num))
+    ]
+    storage = b"".join(data[secs[s]:secs[s] + 3968] for s in range(5, 14))
+    pc, graveyard = [], []
+    for box in range(14):
+        for slot_i in range(30):
+            ofs = 4 + (box * 30 + slot_i) * 80
+            mon = parse_gen3_mon(storage, ofs, False, species_by_num, moves_by_num)
+            if mon:
+                mon["boxNumber"] = box + 1
+                (graveyard if gy_box == box + 1 else pc).append(mon)
+    return {
+        "gen": 3, "gameName": game_name, "trainerName": trainer_name,
+        "badges": badges, "badgeCount": sum(badges),
+        "party": party, "pc": pc, "graveyard": graveyard,
+    }
+
+
+def parse_save_file(
+    raw_bytes: bytes,
+    gy_box: int,
+    species_by_num: dict[int, dict[str, Any]],
+    moves_by_num: dict[int, str],
+    items_by_g45: dict[int, str],
+    bb2_national: list[int],
+) -> dict[str, Any]:
+    data = normalize_save_bytes(raw_bytes)
+    if is_bb2_buffer(data):
+        return parse_bb2_save(data, gy_box, species_by_num, moves_by_num, items_by_g45, bb2_national)
+    if len(data) in (0x20000, 0x10000):
+        res = parse_gen3_save(data, gy_box, species_by_num, moves_by_num)
+        if res:
+            return res
+    if len(data) >= 0x80000:
+        res = parse_gen5_save(data, gy_box, species_by_num, moves_by_num, items_by_g45)
+        if res:
+            return res
+        res = parse_gen4_save(data, gy_box, species_by_num, moves_by_num, items_by_g45)
+        if res:
+            return res
+    raise ValueError(
+        f"Formato de save no reconocido ({len(data)} bytes). Soporta GBA (64/128 KB), NDS (512 KB) y Boundless Black 2 (1 MB)."
+    )
+
+
+# ---------- Sincronización REST con Firebase RTDB ----------
+
+def _http_json(method: str, url: str, payload: dict[str, Any] | None = None) -> Any:
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+    headers = {"User-Agent": "PokeDataLocke-SyncWatcher/1.0"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        raw = resp.read().decode("utf-8")
+        return json.loads(raw) if raw and raw != "null" else None
+
+
+def sync_to_firebase(
+    db_url: str,
+    room_code: str,
+    player_name: str,
+    avatar: str,
+    game_id: str,
+    parsed: dict[str, Any],
+    file_name: str,
+    allow_local_db: bool = False,
+) -> dict[str, Any]:
+    clean_url = db_url.strip().rstrip("/")
+    if not clean_url.startswith(("https://", "http://")):
+        clean_url = "https://" + clean_url
+    if not allow_local_db and (
+        "firebasedatabase.app" not in clean_url and "firebaseio.com" not in clean_url
+    ):
+        raise ValueError(
+            "La URL de Firebase debe contener .firebasedatabase.app o .firebaseio.com."
+        )
+    room = normalize_room_code(room_code)
+    if not room:
+        raise ValueError("Falta el código de sala (--room).")
+    slug = make_player_slug(player_name)
+
+    player_ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}/players/{urllib.parse.quote(slug)}.json"
+    existing = None
+    try:
+        existing = _http_json("GET", player_ep)
+    except urllib.error.HTTPError as err:
+        if err.code in (401, 403):
+            raise RuntimeError("Permiso denegado (401/403) en Firebase. Revisa las reglas.") from err
+
+    existing_tracker = existing.get("tracker") if isinstance(existing, dict) and isinstance(existing.get("tracker"), dict) else {}
+    merged_tracker = {
+        **existing_tracker,
+        "gameId": existing_tracker.get("gameId") or game_id,
+        "badges": parsed["badges"],
+        "lives": existing_tracker.get("lives", 10),
+        "totalLives": existing_tracker.get("totalLives", max(10, int(existing_tracker.get("lives", 10)))),
+    }
+
+    now_ms = int(time.time() * 1000)
+    player_payload = {
+        "name": player_name.strip() or slug,
+        "slug": slug,
+        "avatar": avatar or "darkrai",
+        "updatedAt": now_ms,
+        "team": parsed["party"],
+        "pc": parsed["pc"],
+        "graveyard": parsed["graveyard"],
+        "tracker": merged_tracker,
+    }
+    _http_json("PUT", player_ep, player_payload)
+
+    ev_id = f"ev_{now_ms:x}_{os.urandom(2).hex()}"
+    event_payload = {
+        "id": ev_id,
+        "type": "save",
+        "actor": player_payload["name"],
+        "actorSlug": slug,
+        "avatar": player_payload["avatar"],
+        "text": f"Sync automático ({len(parsed['party'])} eq · {parsed['badgeCount']}/8 med. · {len(parsed['graveyard'])} bajas)",
+        "detail": file_name,
+        "at": now_ms,
+    }
+    ev_ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}/events/{urllib.parse.quote(ev_id)}.json"
+    _http_json("PUT", ev_ep, event_payload)
+    return {"player": player_payload, "event": event_payload}
+
+
+def read_stable_file(path: Path) -> tuple[bytes, str]:
+    """Espera a que el emulador termine de escribir (tamaño + SHA-256 estables)."""
+    first = path.read_bytes()
+    h1 = hashlib.sha256(first).hexdigest()
+    time.sleep(0.25)
+    second = path.read_bytes()
+    h2 = hashlib.sha256(second).hexdigest()
+    if h1 == h2 and len(first) == len(second):
+        return second, h2
+    return second, h2
+
+
+def main() -> int:
+    cfg_db, cfg_room = load_cloud_config_defaults()
+    parser = argparse.ArgumentParser(
+        description="Puente local PokéData Locke: vigila un .sav/.dsv y lo sube a Firebase RTDB."
+    )
+    parser.add_argument("--save", required=True, help="Ruta al archivo .sav / .dsv / .srm del emulador")
+    parser.add_argument("--db", default=os.getenv("POKEDATA_FB_URL", cfg_db), help="URL de Firebase Realtime Database")
+    parser.add_argument("--room", default=os.getenv("POKEDATA_ROOM", cfg_room), help="Código de sala (ej. LOCKE-4821)")
+    parser.add_argument("--player", default="Entrenador", help="Tu nombre visible en la sala")
+    parser.add_argument("--avatar", default="darkrai", help="ID de sprite de avatar (ej. infernape, pikachu)")
+    parser.add_argument("--game-id", default="boundless_b2", help="ID de edición si el jugador aún no existe en la sala")
+    parser.add_argument("--gy-box", type=int, default=0, help="Número de caja marcada como Cementerio (1..40, 0 = ninguna)")
+    parser.add_argument("--interval", type=float, default=2.0, help="Segundos entre comprobaciones (mínimo 0.8)")
+    parser.add_argument("--once", action="store_true", help="Lee/sincroniza una sola vez y termina")
+    parser.add_argument("--dry-run", action="store_true", help="Solo parsea y muestra resumen JSON sin subir a Firebase")
+    parser.add_argument("--allow-local-db", action="store_true", help="Permite endpoints HTTP locales (solo para pruebas)")
+    args = parser.parse_args()
+
+    save_path = Path(args.save).expanduser().resolve()
+    if not save_path.exists():
+        print(f"[ERROR] No existe el archivo: {save_path}", file=sys.stderr)
+        return 1
+
+    if not args.dry_run and (not args.db or not args.room):
+        print("[ERROR] Debes indicar --db y --room (o usar --dry-run para probar lectura local).", file=sys.stderr)
+        return 2
+
+    species_by_num, moves_by_num, items_by_g45 = load_repo_datasets()
+    bb2_national = load_bb2_national_table()
+    poll_s = max(0.8, float(args.interval))
+    last_hash = ""
+    last_summary_sig = ""
+
+    def process_file(force: bool = False) -> None:
+        nonlocal last_hash, last_summary_sig
+        raw, sha = read_stable_file(save_path)
+        if not force and sha == last_hash:
+            return
+        last_hash = sha
+        parsed = parse_save_file(raw, args.gy_box, species_by_num, moves_by_num, items_by_g45, bb2_national)
+        stamp = time.strftime("%H:%M:%S")
+        summary = {
+            "gameName": parsed["gameName"],
+            "trainerName": parsed["trainerName"],
+            "badges": parsed["badgeCount"],
+            "partyCount": len(parsed["party"]),
+            "pcCount": len(parsed["pc"]),
+            "graveyardCount": len(parsed["graveyard"]),
+            "sha256Short": sha[:10],
+            "party": [
+                {"speciesId": m["speciesId"], "nickname": m["nickname"], "level": m["level"], "item": m["item"]}
+                for m in parsed["party"]
+            ],
+        }
+        if "sealOk" in parsed:
+            summary["sealOk"] = parsed["sealOk"]
+
+        if args.dry_run:
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+            return
+
+        sig = json.dumps([summary["badges"], summary["party"], summary["pcCount"], summary["graveyardCount"]], ensure_ascii=False)
+        if not force and sig == last_summary_sig:
+            print(f"[{stamp}] Archivo reescrito sin cambios de equipo/medallas (SHA {sha[:8]}).")
+            return
+        last_summary_sig = sig
+
+        sync_to_firebase(
+            db_url=args.db,
+            room_code=args.room,
+            player_name=args.player,
+            avatar=args.avatar,
+            game_id=args.game_id,
+            parsed=parsed,
+            file_name=save_path.name,
+            allow_local_db=args.allow_local_db,
+        )
+        print(
+            f"[{stamp}] Sync OK → {parsed['gameName']} · {parsed['trainerName']} · "
+            f"{len(parsed['party'])} eq / {len(parsed['pc'])} PC / {len(parsed['graveyard'])} bajas · "
+            f"{parsed['badgeCount']}/8 med. (SHA {sha[:8]})"
+        )
+
+    if args.once:
+        try:
+            process_file(force=True)
+            return 0
+        except Exception as err:
+            print(f"[ERROR] {err}", file=sys.stderr)
+            return 1
+
+    print(f"Vigilando: {save_path} (cada {poll_s:.1f}s) · Sala: {normalize_room_code(args.room) or 'DRY-RUN'}")
+    print("Pulsa Ctrl+C para detener.")
+
+    # Uso opcional de watchdog si está instalado
+    try:
+        from watchdog.events import FileSystemEventHandler  # type: ignore
+        from watchdog.observers import Observer  # type: ignore
+
+        class _Handler(FileSystemEventHandler):
+            def on_modified(self, event: Any) -> None:
+                if Path(event.src_path).resolve() == save_path:
+                    try:
+                        process_file(force=False)
+                    except Exception as err:
+                        print(f"[WARN] {err}", file=sys.stderr)
+
+        process_file(force=True)
+        observer = Observer()
+        observer.schedule(_Handler(), str(save_path.parent), recursive=False)
+        observer.start()
+        try:
+            while True:
+                time.sleep(1.0)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            observer.stop()
+            observer.join()
+        return 0
+    except ImportError:
+        pass
+
+    # Fallback nativo sin dependencias externas
+    try:
+        process_file(force=True)
+        while True:
+            time.sleep(poll_s)
+            try:
+                process_file(force=False)
+            except Exception as err:
+                print(f"[WARN] {err}", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("\nWatcher detenido.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

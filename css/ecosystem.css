@@ -1072,3 +1072,90 @@
   .fb-mini-team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .missions-form { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+ * AUTO-SYNC CON EMULADOR & PUENTE PYTHON — FASE 4
+ * ========================================================= */
+
+.autosync-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.autosync-pill {
+  font-weight: 700;
+  border-color: var(--border-strong);
+}
+
+.autosync-pill.is-disconnected {
+  color: var(--text-muted);
+}
+
+.autosync-pill.is-watching {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde047;
+}
+
+.autosync-pill.is-synced {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(34, 197, 94, 0.14);
+  color: #86efac;
+}
+
+.autosync-pill.is-unsupported {
+  border-color: rgba(249, 115, 22, 0.55);
+  background: rgba(249, 115, 22, 0.14);
+  color: #fdba74;
+}
+
+.autosync-pill.is-error {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}
+
+[data-theme="light"] .autosync-pill.is-watching { color: #92400e; background: #fffbeb; }
+[data-theme="light"] .autosync-pill.is-synced { color: #15803d; background: #f0fdf4; }
+[data-theme="light"] .autosync-pill.is-unsupported { color: #9a3412; background: #fff7ed; }
+[data-theme="light"] .autosync-pill.is-error { color: #b91c1c; background: #fef2f2; }
+
+.autosync-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.autosync-meta .meta-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.watcher-cli-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  overflow-x: auto;
+}
+
+.watcher-cli-code {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.watcher-actions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
