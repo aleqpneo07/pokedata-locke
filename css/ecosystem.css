@@ -1159,3 +1159,780 @@
   gap: 8px;
   margin-top: 10px;
 }
+
+/* =========================================================
+ * ECONOMÍA DE SALA, TIENDA, MINIJUEGOS, MISIONES,
+ * RETO DIARIO E INTERCAMBIOS WEB — FASE 5
+ * ========================================================= */
+
+.eco-notify-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+  display: inline-block;
+  margin-left: 4px;
+}
+
+.eco-wallet-card {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.eco-wallet-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.eco-wallet-pills,
+.eco-wallet-right,
+.eco-toolbar-btns,
+.eco-mg-actions,
+.eco-scratch-buy-row,
+.trade-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.eco-coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fde047;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+[data-theme="light"] .eco-coin-pill {
+  color: #854d0e;
+  border-color: rgba(161, 98, 7, 0.45);
+  background: #fef9c3;
+}
+
+.eco-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.eco-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.eco-subtab:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.eco-subtab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.eco-pill-hot {
+  background: #16a34a !important;
+  color: #ffffff !important;
+}
+
+.eco-pill-warn {
+  background: #ea580c !important;
+  color: #ffffff !important;
+}
+
+/* Tienda */
+.shop-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.shop-pockets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.shop-toolbar #eco-shop-search {
+  min-width: 220px;
+}
+
+.shop-grid,
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shop-card,
+.inv-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inv-card.is-used {
+  opacity: 0.62;
+}
+
+.shop-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.shop-card-icon {
+  font-size: 1.25rem;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.shop-card-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.shop-card-title-wrap strong {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.shop-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.eco-tag {
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.eco-tag.is-bb2 { border-color: rgba(59, 130, 246, 0.5); color: #93c5fd; }
+.eco-tag.is-direct { border-color: rgba(168, 85, 247, 0.5); color: #d8b4fe; }
+.eco-tag.is-instant { border-color: rgba(250, 204, 21, 0.5); color: #fde047; }
+.eco-tag.is-web { border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+
+[data-theme="light"] .eco-tag.is-bb2 { color: #1d4ed8; }
+[data-theme="light"] .eco-tag.is-direct { color: #7e22ce; }
+[data-theme="light"] .eco-tag.is-instant { color: #854d0e; }
+[data-theme="light"] .eco-tag.is-web { color: #15803d; }
+
+.shop-eye-btn {
+  padding: 3px 6px;
+  flex-shrink: 0;
+}
+
+.shop-card-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.38;
+}
+
+.shop-card-foot,
+.inv-actions {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-price {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #fde047;
+}
+
+[data-theme="light"] .shop-price {
+  color: #854d0e;
+}
+
+.eco-history-panel,
+.eco-config-panel,
+.eco-action-modal-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.eco-config-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.eco-config-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eco-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+
+.eco-log-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+/* Inventario huevo & picker */
+.eco-egg-stage {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.eco-egg-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  font-size: 2.4rem;
+}
+
+.eco-egg-sprite {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+
+@keyframes ecoWobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
+}
+
+.eco-egg-icon.is-wobble {
+  animation: ecoWobble 0.45s ease infinite;
+}
+
+.eco-choice-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+/* Minijuegos */
+.eco-minigames-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.eco-spin-dot.is-free { border-color: rgba(34, 197, 94, 0.55); color: #86efac; }
+.eco-spin-dot.is-bonus { border-color: rgba(250, 204, 21, 0.6); color: #fde047; }
+.eco-spin-dot.is-paid { border-color: rgba(59, 130, 246, 0.55); color: #93c5fd; }
+[data-theme="light"] .eco-spin-dot.is-free { color: #15803d; }
+[data-theme="light"] .eco-spin-dot.is-bonus { color: #854d0e; }
+[data-theme="light"] .eco-spin-dot.is-paid { color: #1d4ed8; }
+
+.roulette-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  height: 102px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.roulette-marker {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #f59e0b;
+  transform: translateX(-50%);
+  z-index: 3;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
+}
+
+.roulette-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  will-change: transform;
+}
+
+.roulette-track.is-spinning {
+  transition: transform 3.2s cubic-bezier(0.12, 0.8, 0.18, 1);
+}
+
+.roulette-card {
+  width: 148px;
+  height: 76px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  border-top: 4px solid #3b82f6;
+  background: var(--bg-elevated);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  font-size: 0.78rem;
+}
+
+.roulette-rarity {
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.eco-result-banner {
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  font-size: 0.86rem;
+}
+
+.eco-result-banner.is-win {
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.eco-prob-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.eco-prob-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+  font-size: 0.78rem;
+}
+
+.scratch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.scratch-card {
+  height: 104px;
+  border-radius: var(--radius-sm);
+  border: 2px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  text-transform: capitalize;
+}
+
+.scratch-card.is-revealed {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+}
+
+.scratch-card img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.scratch-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 1.6rem;
+  color: var(--text-muted);
+}
+
+.scratch-cover small {
+  font-size: 0.72rem;
+}
+
+.gacha-stage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.gacha-ball {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 3px solid #f1f5f9;
+  background: linear-gradient(180deg, #ef4444 0 50%, #f8fafc 50% 100%);
+  color: #0f172a;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 1.3rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.gacha-ball.is-master {
+  background: linear-gradient(180deg, #7c3aed 0 50%, #f8fafc 50% 100%);
+  border-color: #fbbf24;
+  color: #5b21b6;
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.6);
+}
+
+.gacha-letters-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.gacha-letter-card {
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.gacha-letter-badge {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.gacha-letter-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* Reto Diario & Misiones Autoverificadas */
+.daily-modes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pixel-stage,
+.silhouette-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  min-height: 150px;
+  justify-content: center;
+}
+
+.pixel-sprite-wrap.is-bw img {
+  filter: grayscale(1) contrast(1.4) !important;
+}
+
+.pixel-target-img {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.silhouette-img {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+  filter: brightness(0) invert(0.05);
+  transition: transform 0.2s ease, filter 0.25s ease;
+}
+
+[data-theme="dark"] .silhouette-img {
+  filter: brightness(0) invert(0.92);
+}
+
+.silhouette-img.is-revealed {
+  filter: none !important;
+  transform: scale(1) !important;
+}
+
+.pokedex-clue-box {
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  font-size: 0.96rem;
+  font-style: italic;
+  text-align: center;
+}
+
+.daily-hints-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.eco-daily-search {
+  max-width: 420px;
+  margin-top: 10px;
+}
+
+.pokedle-wrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.pokedle-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.pokedle-cell {
+  padding: 8px 6px;
+  border-radius: 7px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.pokedle-cell.is-poke {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pokedle-cell.is-poke img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.pokedle-cell.is-match { background: rgba(22, 163, 74, 0.28); border-color: #22c55e; color: #dcfce7; }
+.pokedle-cell.is-partial { background: rgba(234, 179, 8, 0.28); border-color: #eab308; color: #fef9c3; }
+.pokedle-cell.is-miss { background: rgba(220, 38, 38, 0.22); border-color: rgba(239, 68, 68, 0.55); color: #fee2e2; }
+
+[data-theme="light"] .pokedle-cell.is-match { background: #dcfce7; color: #14532d; }
+[data-theme="light"] .pokedle-cell.is-partial { background: #fef9c3; color: #713f12; }
+[data-theme="light"] .pokedle-cell.is-miss { background: #fee2e2; color: #7f1d1d; }
+
+.is-win-tag {
+  border-color: #22c55e !important;
+  background: rgba(34, 197, 94, 0.16) !important;
+}
+
+.auto-missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auto-mission-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.auto-mission-row.is-claimable {
+  border-color: #22c55e;
+  background: color-mix(in srgb, rgba(34, 197, 94, 0.1) 100%, var(--bg-subtle));
+}
+
+.auto-mission-row.is-claimed {
+  opacity: 0.72;
+}
+
+.auto-mission-body {
+  flex: 1;
+  min-width: 220px;
+}
+
+.auto-mission-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Intercambios Web */
+.trade-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trade-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.trade-active-box,
+.trade-offline-box {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 12px;
+}
+
+.trade-active-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.trade-neg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.trade-side-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trade-peer-offer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.trade-warning-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  font-size: 0.82rem;
+}
+
+[data-theme="light"] .trade-warning-box {
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+@media (max-width: 1100px) {
+  .shop-grid, .inv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eco-config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gacha-letters-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .shop-grid, .inv-grid, .eco-config-grid, .eco-prob-grid, .trade-neg-grid { grid-template-columns: 1fr; }
+  .gacha-letters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

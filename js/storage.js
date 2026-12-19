@@ -5,6 +5,7 @@ import {
   DEFAULT_LOCKE_MISSIONS,
 } from "./constants.js";
 import { calcHpStat } from "./statsCalc.js";
+import { createDefaultEconomyState, normalizeEconomyState } from "./services/economyService.js";
 
 export const LOCKE_STORAGE_KEY = "pokedata_locke_v1";
 
@@ -67,6 +68,7 @@ export function createDefaultLockeState() {
       history: [],
       disabledIds: [],
     },
+    economy: createDefaultEconomyState(),
   };
 }
 
@@ -131,6 +133,7 @@ export function loadLockeState() {
         history: Array.isArray(parsed.cards?.history) ? parsed.cards.history : [],
         disabledIds: Array.isArray(parsed.cards?.disabledIds) ? parsed.cards.disabledIds : [],
       },
+      economy: normalizeEconomyState(parsed.economy),
     };
   } catch (err) {
     console.warn("No se pudo leer localStorage, usando estado inicial:", err);
@@ -269,5 +272,6 @@ export function importStateFromJsonText(jsonText) {
       history: Array.isArray(parsed.cards?.history) ? parsed.cards.history : [],
       disabledIds: Array.isArray(parsed.cards?.disabledIds) ? parsed.cards.disabledIds : [],
     },
+    economy: normalizeEconomyState(parsed.economy),
   };
 }

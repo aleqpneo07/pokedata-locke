@@ -92,7 +92,7 @@ export function createFirebaseRoomClient({
     throw new Error("Introduce un código de sala (ej. LOCKE-4821).");
   }
 
-  let roomData = { players: {}, shared: null, events: {} };
+  let roomData = { players: {}, shared: null, events: {}, economyShared: null, trades: {} };
   let eventSource = null;
   let pollTimer = null;
   let closed = false;
@@ -110,7 +110,10 @@ export function createFirebaseRoomClient({
 
   function applyPatch(path, data) {
     if (path === "/" || !path) {
-      roomData = data && typeof data === "object" ? { players: {}, shared: null, events: {}, ...data } : { players: {}, shared: null, events: {} };
+      roomData =
+        data && typeof data === "object"
+          ? { players: {}, shared: null, events: {}, economyShared: null, trades: {}, ...data }
+          : { players: {}, shared: null, events: {}, economyShared: null, trades: {} };
       emitUpdate();
       return;
     }
@@ -136,7 +139,10 @@ export function createFirebaseRoomClient({
       throw new Error(`Error HTTP ${res.status} al leer la sala de Firebase.`);
     }
     const json = await res.json();
-    roomData = json && typeof json === "object" ? { players: {}, shared: null, events: {}, ...json } : { players: {}, shared: null, events: {} };
+    roomData =
+      json && typeof json === "object"
+        ? { players: {}, shared: null, events: {}, economyShared: null, trades: {}, ...json }
+        : { players: {}, shared: null, events: {}, economyShared: null, trades: {} };
     emitUpdate();
   }
 
@@ -324,6 +330,36 @@ export function createFirebaseRoomClient({
     return payload;
   }
 
+  async function pushEconomyShared(ecoShared) {
+    const url = `${cleanUrl}/rooms/${encodeURIComponent(cleanRoom)}/economyShared.json`;
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(ecoShared),
+    });
+    if (res.ok) {
+      applyPatch("/economyShared", ecoShared);
+    }
+  }
+
+  async function putTrade(tradeId, tradeObj) {
+    const url = `${cleanUrl}/rooms/${encodeURIComponent(cleanRoom)}/trades/${encodeURIComponent(tradeId)}.json`;
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(tradeObj),
+    });
+    if (res.ok) {
+      applyPatch(`/trades/${tradeId}`, tradeObj);
+    }
+  }
+
+  async function deleteTrade(tradeId) {
+    const url = `${cleanUrl}/rooms/${encodeURIComponent(cleanRoom)}/trades/${encodeURIComponent(tradeId)}.json`;
+    await fetch(url, { method: "DELETE" });
+    applyPatch(`/trades/${tradeId}`, null);
+  }
+
   return {
     dbUrl: cleanUrl,
     roomCode: cleanRoom,
@@ -335,6 +371,9 @@ export function createFirebaseRoomClient({
     pushPlayerState,
     pushSharedSocial,
     pushRoomEvent,
+    pushEconomyShared,
+    putTrade,
+    deleteTrade,
     schedulePush,
     fetchFullRoom,
     putBattleSubnode,

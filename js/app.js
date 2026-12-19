@@ -107,6 +107,32 @@ import {
   renderMissionsBoard,
 } from "./modules/multiplayerView.js";
 import {
+  SHOP_CATALOG,
+  ROULETTE_PRIZES,
+  GACHAPON_LETTERS,
+} from "./data/economyCatalog.js";
+import {
+  createDefaultEconomyConfig,
+  ensureDailyReset,
+  getUtcDayKey,
+  getUtcResetCountdown,
+  getEconomyNotificationCount,
+  getDailyChallengeTargets,
+  fetchDailyPokedexClue,
+  getPreviewPoolItems,
+  createInventoryEntryFromShopItem,
+  rollRoulettePrize,
+  rollScratchTicket,
+  rollGachaCapsule,
+  getShopItemById,
+  consumeTradeToken,
+  getMaxGenForGameId,
+  rollMysteryTradeMon,
+  pickRandomEggSpecies,
+  evaluateAutoMissions,
+} from "./services/economyService.js";
+import { renderEconomyHub } from "./modules/economyView.js";
+import {
   SHOWDOWN_FORMATS,
   SIDE_COND_ES,
   toShowdownSpriteId,
@@ -201,6 +227,30 @@ const state = {
   fbEventsFilter: "all",
   missionsFilter: "all",
   lastSharedSyncedAt: 0,
+  ecoSubtab: "shop",
+  ecoShopPocket: "all",
+  ecoShopQuery: "",
+  ecoShowHistory: false,
+  ecoShowConfig: false,
+  ecoShowUsedInv: false,
+  ecoShowCompletedMissions: false,
+  ecoDailyMode: "classic",
+  ecoPixelColor: true,
+  ecoDailyPokedexClue: "",
+  ecoDailyClueForId: "",
+  ecoTradeMode: "direct",
+  ecoLocalTradeReceiveSp: null,
+  ecoRouletteSpinning: false,
+  ecoRouletteReel: null,
+  ecoRouletteOffsetPx: 0,
+  ecoLastRouletteResult: "",
+  ecoScratchActive: null,
+  ecoLastGacha: null,
+  ecoLastMysteryResult: null,
+  ecoEggCrackState: null,
+  ecoActiveInvPicker: null,
+  ecoLastSharedAt: 0,
+  ecoUtcTimer: null,
   arena: {
     session: null,
     role: "local", // "local" | "host" | "guest"
@@ -307,6 +357,12 @@ function persistAndRefreshMeta(syncShared = false) {
   saveLockeState(state.locke);
   $("tab-team-count").textContent = `${state.locke.team.length}/6`;
   $("tab-cap-pill").textContent = `Cap ${state.locke.tracker.levelCap}`;
+  const coinsPill = $("tab-coins-pill");
+  if (coinsPill) coinsPill.textContent = `₽ ${Number(state.locke.economy?.coins) || 0}`;
+  const ecoDot = $("tab-eco-dot");
+  if (ecoDot) {
+    ecoDot.classList.toggle("hidden", getEconomyNotificationCount(state.locke, state.byId) === 0);
+  }
   const atbCount = $("arena-tb-count");
   if (atbCount) atbCount.textContent = `(${state.locke.team.length}/6)`;
   if (state.fbClient) {
@@ -404,6 +460,7 @@ function switchTab(tabName) {
   else if (tabName === "combat") renderCombatTab();
   else if (tabName === "arena") renderArenaTeambuilder();
   else if (tabName === "cards") renderCardsTab();
+  else if (tabName === "economy") renderEconomyTab();
   else if (tabName === "social") renderSocialTab();
   else if (tabName === "save") {
     updateWatcherCommandPreview();
@@ -1620,6 +1677,7 @@ async function renderGuideTab() {
       if (state.locke.tracker.badges[idx] && tpl.badges[idx]) {
         const b = tpl.badges[idx];
         recordLockeEvent("badge", `Medalla ${b.name} (${b.leader}) conseguida`, tpl.name);
+        grantBadgeEconomyReward(`${tpl.id}_${idx}`, b.name);
       }
       const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
       if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
@@ -2408,6 +2466,894 @@ function bindSaveAutoSyncControls() {
       showUiToast("No se pudo copiar automáticamente; selecciónalo arriba.", "warn");
     }
   });
+}
+
+/* =========================================================
+ * TAB 5B: ECONOMÍA DE SALA, TIENDA, MINIJUEGOS,
+ * MISIONES AUTOVERIFICADAS, RETO DIARIO E INTERCAMBIOS
+ * ========================================================= */
+
+function pushEcoInvHistory(text) {
+  const eco = state.locke.economy;
+  if (!eco) return;
+  eco.inventoryHistory.unshift({ text: String(text || ""), at: Date.now() });
+  if (eco.inventoryHistory.length > 80) eco.inventoryHistory = eco.inventoryHistory.slice(0, 80);
+}
+
+function pushEcoTradeHistory(text, tradeId = "") {
+  const eco = state.locke.economy;
+  if (!eco) return;
+  eco.tradeHistory.unshift({ id: tradeId || makeLockeUid("trh"), text: String(text || ""), at: Date.now() });
+  if (eco.tradeHistory.length > 80) eco.tradeHistory = eco.tradeHistory.slice(0, 80);
+}
+
+function removeLivingMonByUid(uid) {
+  for (const key of ["team", "pc"]) {
+    const arr = state.locke[key];
+    const idx = arr.findIndex((m) => m.uid === uid);
+    if (idx !== -1) {
+      return arr.splice(idx, 1)[0];
+    }
+  }
+  return null;
+}
+
+function addLivingMon(mon) {
+  if (!mon) return;
+  if (state.locke.team.length < 6) state.locke.team.push(mon);
+  else state.locke.pc.push(mon);
+}
+
+function grantBadgeEconomyReward(badgeKey, badgeName) {
+  const eco = state.locke.economy;
+  if (!eco) return;
+  if (eco.rewardedBadges.includes(badgeKey)) return;
+  eco.rewardedBadges.push(badgeKey);
+  const c = Number(eco.config.coinsPerBadge) || 0;
+  const t = Number(eco.config.tokensPerBadge) || 0;
+  if (c > 0) eco.coins += c;
+  if (t > 0) eco.tokens.general += t;
+
+  if (state.locke.graveyard.length <= eco.badgeCleanStartDeaths) {
+    eco.cleanStreakCount += 1;
+  }
+  eco.badgeCleanStartDeaths = state.locke.graveyard.length;
+  showUiToast(`🏅 ${badgeName}: +${c} ₽ · +${t} token(s)`, "success", 3400);
+}
+
+function syncEconomySharedToRoom() {
+  if (!state.fbClient?.pushEconomyShared) return;
+  const eco = state.locke.economy;
+  const payload = {
+    updatedAt: Date.now(),
+    updatedBy: state.fbClient.playerName,
+    config: eco.config,
+    gachaPool: eco.gachaPool,
+    purchaseHistory: eco.purchaseHistory.slice(0, 100),
+  };
+  state.ecoLastSharedAt = payload.updatedAt;
+  state.fbClient.pushEconomyShared(payload).catch(() => {});
+}
+
+function handleFirebaseEconomyAndTrades(roomData, mySlug) {
+  if (!roomData || !state.fbClient) return;
+  const eco = state.locke.economy;
+  const sh = roomData.economyShared;
+  if (
+    sh &&
+    typeof sh === "object" &&
+    Number(sh.updatedAt) > state.ecoLastSharedAt &&
+    sh.updatedBy !== state.fbClient.playerName
+  ) {
+    state.ecoLastSharedAt = Number(sh.updatedAt);
+    if (sh.config && typeof sh.config === "object") {
+      eco.config = { ...eco.config, ...sh.config };
+    }
+    if (sh.gachaPool && typeof sh.gachaPool === "object") {
+      eco.gachaPool = { ...eco.gachaPool, ...sh.gachaPool };
+    }
+    if (Array.isArray(sh.purchaseHistory)) {
+      eco.purchaseHistory = sh.purchaseHistory.slice(0, 100);
+    }
+    saveLockeState(state.locke);
+  }
+
+  // Auto-aplicar donaciones recibidas o intercambios directos confirmados mutuamente
+  const trades = roomData.trades && typeof roomData.trades === "object" ? Object.values(roomData.trades) : [];
+  for (const t of trades) {
+    if (!t || !t.id) continue;
+    const alreadyDone = eco.tradeHistory.some((h) => h.id === t.id);
+    if (alreadyDone) continue;
+
+    if (t.kind === "donation" && t.toSlug === mySlug && t.mon) {
+      const gifted = { ...t.mon, uid: makeLockeUid("mon"), route: `Donado por ${t.fromName}` };
+      addLivingMon(gifted);
+      eco.tradeStats.donationsReceived += 1;
+      const sp = state.byId.get(gifted.speciesId);
+      pushEcoTradeHistory(`Recibiste donación de ${t.fromName}: ${sp?.name || gifted.speciesId} Nv.${gifted.level || 5}`, t.id);
+      persistAndRefreshMeta();
+      showUiToast(`🎁 ${t.fromName} te ha donado ${sp?.name || gifted.speciesId}!`, "success", 4000);
+      state.fbClient.deleteTrade?.(t.id).catch(() => {});
+    } else if (t.kind === "direct" && t.status === "open" && t.fromConfirmed && t.toConfirmed) {
+      const isFromMe = t.fromSlug === mySlug;
+      if (!isFromMe && t.toSlug !== mySlug) continue;
+      const giveMon = isFromMe ? t.fromMon : t.toMon;
+      const recvMon = isFromMe ? t.toMon : t.fromMon;
+      if (giveMon) removeLivingMonByUid(giveMon.uid);
+      if (recvMon) {
+        addLivingMon({ ...recvMon, uid: makeLockeUid("mon"), route: `Intercambio con ${isFromMe ? t.toName : t.fromName}` });
+      }
+      consumeTradeToken(eco, "direct", false);
+      eco.tradeStats.directCompleted += 1;
+      const gaveNm = giveMon ? (state.byId.get(giveMon.speciesId)?.name || giveMon.speciesId) : "(nada)";
+      const recvNm = recvMon ? (state.byId.get(recvMon.speciesId)?.name || recvMon.speciesId) : "(nada)";
+      pushEcoTradeHistory(`Intercambio directo con ${isFromMe ? t.toName : t.fromName}: ${gaveNm} ↔ ${recvNm}`, t.id);
+      persistAndRefreshMeta();
+      showUiToast(`🤝 ¡Intercambio directo completado! (${gaveNm} ↔ ${recvNm})`, "success", 4000);
+      if (isFromMe) {
+        state.fbClient.putTrade?.(t.id, { ...t, status: "done" }).catch(() => {});
+      }
+    }
+  }
+
+  if (state.activeTab === "economy") renderEconomyTab();
+}
+
+function attachEcoSpeciesAutocomplete(inputEl, ddEl, excludeIds, onPick) {
+  let activeHits = [];
+  inputEl.addEventListener("input", () => {
+    const q = inputEl.value.trim();
+    if (!q) {
+      ddEl.classList.add("hidden");
+      activeHits = [];
+      return;
+    }
+    const hits = searchPokemon(state.pokemon, q, 10).filter((p) => !excludeIds.has(p.id));
+    activeHits = hits;
+    renderDropdown(ddEl, hits, -1, (picked) => {
+      ddEl.classList.add("hidden");
+      onPick(picked);
+    });
+  });
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && activeHits.length > 0) {
+      e.preventDefault();
+      ddEl.classList.add("hidden");
+      onPick(activeHits[0]);
+    } else if (e.key === "Escape") {
+      ddEl.classList.add("hidden");
+    }
+  });
+}
+
+function awardShopItemToInventory(shopItem, sourceLabel = "Tienda") {
+  const eco = state.locke.economy;
+  if (shopItem.instant === "bonus_spin") {
+    eco.bonusSpins += 1;
+    pushEcoInvHistory(`+1 Tirada bonus de Ruleta (${sourceLabel}).`);
+    return;
+  }
+  if (shopItem.instant === "token_general") {
+    eco.tokens.general += 1;
+    pushEcoInvHistory(`+1 Token general de intercambio (${sourceLabel}).`);
+    return;
+  }
+  if (shopItem.instant === "token_direct") {
+    eco.tokens.direct += 1;
+    pushEcoInvHistory(`+1 Token de intercambio directo (${sourceLabel}).`);
+    return;
+  }
+  if (shopItem.instant === "token_mystery") {
+    eco.tokens.mystery += 1;
+    pushEcoInvHistory(`+1 Token de Intercambio Misterioso (${sourceLabel}).`);
+    return;
+  }
+  eco.inventory.push(createInventoryEntryFromShopItem(shopItem));
+}
+
+function renderEconomyTab() {
+  const root = $("economy-root");
+  if (!root) return;
+  const eco = state.locke.economy;
+  const day = ensureDailyReset(eco);
+  const salt = state.fbClient?.roomCode || state.locke.tracker.gameId || "local";
+  const dailyTargets = getDailyChallengeTargets(day, salt, state.pokemon);
+  const curTarget = dailyTargets[state.ecoDailyMode];
+
+  if (
+    state.ecoSubtab === "missions" &&
+    state.ecoDailyMode === "pokedex" &&
+    curTarget &&
+    state.ecoDailyClueForId !== curTarget.id
+  ) {
+    state.ecoDailyClueForId = curTarget.id;
+    state.ecoDailyPokedexClue = "Cargando pista de la Pokédex…";
+    fetchDailyPokedexClue(curTarget).then((txt) => {
+      if (state.ecoDailyClueForId === curTarget.id) {
+        state.ecoDailyPokedexClue = txt;
+        if (state.activeTab === "economy" && state.ecoSubtab === "missions") {
+          renderEconomyTab();
+        }
+      }
+    });
+  }
+
+  const myActor =
+    state.fbClient?.playerName ||
+    $("fb-player-name")?.value.trim() ||
+    state.locke.social.players[0]?.name ||
+    "Jugador";
+
+  renderEconomyHub(root, {
+    locke: state.locke,
+    byId: state.byId,
+    moves: state.moves,
+    attachSprite: attachSpriteWithFallback,
+    isOnline: Boolean(state.fbClient),
+    mySlug: state.fbClient?.playerSlug || "",
+    roomPlayers: state.fbRoomData?.players || {},
+    roomTrades: state.fbRoomData?.trades || {},
+    hasBb2Save: Boolean(state.bb2?.save),
+    subtab: state.ecoSubtab,
+    shopPocket: state.ecoShopPocket,
+    shopQuery: state.ecoShopQuery,
+    showHistory: state.ecoShowHistory,
+    showConfig: state.ecoShowConfig,
+    showUsedInv: state.ecoShowUsedInv,
+    showCompletedMissions: state.ecoShowCompletedMissions,
+    dailyMode: state.ecoDailyMode,
+    dailyTargets,
+    dailyPokedexClue: state.ecoDailyPokedexClue,
+    pixelColor: state.ecoPixelColor,
+    tradeMode: state.ecoTradeMode,
+    rouletteSpinning: state.ecoRouletteSpinning,
+    rouletteReel: state.ecoRouletteReel,
+    rouletteOffsetPx: state.ecoRouletteOffsetPx,
+    lastRouletteResult: state.ecoLastRouletteResult,
+    scratchActive: state.ecoScratchActive,
+    lastGacha: state.ecoLastGacha,
+    lastMysteryResult: state.ecoLastMysteryResult,
+    eggCrackState: state.ecoEggCrackState,
+    activeInvPicker: state.ecoActiveInvPicker,
+    attachSpeciesPicker: attachEcoSpeciesAutocomplete,
+
+    onSubtab: (st) => {
+      state.ecoSubtab = st;
+      state.ecoActiveInvPicker = null;
+      renderEconomyTab();
+    },
+    onShopPocket: (pk) => {
+      state.ecoShopPocket = pk;
+      renderEconomyTab();
+    },
+    onShopQuery: (q) => {
+      state.ecoShopQuery = q;
+      const pos = $("eco-shop-search")?.selectionStart ?? q.length;
+      renderEconomyTab();
+      const inp = $("eco-shop-search");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    },
+    onToggleHistory: () => {
+      state.ecoShowHistory = !state.ecoShowHistory;
+      renderEconomyTab();
+    },
+    onToggleConfig: () => {
+      state.ecoShowConfig = !state.ecoShowConfig;
+      renderEconomyTab();
+    },
+    onResetConfig: () => {
+      eco.config = createDefaultEconomyConfig();
+      persistAndRefreshMeta();
+      syncEconomySharedToRoom();
+      renderEconomyTab();
+      showUiToast("Configuración económica restablecida.", "info");
+    },
+    onConfigChange: (key, val) => {
+      eco.config[key] = val;
+      if (key === "gachaTotalCapsules") {
+        eco.gachaPool.total = Math.max(10, Number(val) || 200);
+        eco.gachaPool.remaining = Math.min(eco.gachaPool.remaining, eco.gachaPool.total);
+      }
+      persistAndRefreshMeta();
+      syncEconomySharedToRoom();
+      renderEconomyTab();
+    },
+    onPreviewItem: async (shopId) => {
+      const it = getShopItemById(shopId);
+      if (!it || !it.previewPool) return;
+      const items = getPreviewPoolItems(it.previewPool, state.moves);
+      await openUiConfirm({
+        title: `👁 Posibles objetos: ${it.name}`,
+        message: items.map((x) => x.name).join(" · "),
+        confirmText: "Cerrar",
+        cancelText: "Volver",
+      });
+    },
+    onBuyItem: (shopId) => {
+      const it = getShopItemById(shopId);
+      if (!it) return;
+      if (eco.coins < it.price) {
+        showUiToast("No tienes suficientes ₽.", "warn");
+        return;
+      }
+      eco.coins -= it.price;
+      eco.purchaseHistory.unshift({ player: myActor, itemName: it.name, price: it.price, at: Date.now() });
+      if (eco.purchaseHistory.length > 100) eco.purchaseHistory = eco.purchaseHistory.slice(0, 100);
+      awardShopItemToInventory(it, "Tienda");
+      persistAndRefreshMeta();
+      syncEconomySharedToRoom();
+      renderEconomyTab();
+      showUiToast(`Comprado: ${it.name} (−₽ ${it.price})`, "success");
+    },
+
+    // Inventario
+    onToggleShowUsed: (checked) => {
+      state.ecoShowUsedInv = checked;
+      renderEconomyTab();
+    },
+    onCancelInvModal: () => {
+      state.ecoEggCrackState = null;
+      state.ecoActiveInvPicker = null;
+      renderEconomyTab();
+    },
+    onInventoryAction: async (act, uid) => {
+      const entry = eco.inventory.find((x) => x.uid === uid);
+      if (!entry || entry.used) return;
+      if (act === "egg") {
+        state.ecoEggCrackState = { invUid: uid, taps: 0, species: pickRandomEggSpecies(state.byId) };
+        renderEconomyTab();
+      } else if (act === "open") {
+        const pool = getPreviewPoolItems(entry.previewPool, state.moves);
+        if (pool.length === 0) return;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        entry.opened = true;
+        entry.revealed = picked;
+        if (entry.previewPool === "mints21" && Number.isInteger(picked.natureId)) {
+          entry.action = "mint";
+          entry.natureId = picked.natureId;
+        }
+        pushEcoInvHistory(`Abriste ${entry.name}: salió ${picked.name}.`);
+        persistAndRefreshMeta();
+        renderEconomyTab();
+        showUiToast(`🎉 ¡Salió ${picked.name}!`, "success");
+      } else if (act === "choose") {
+        state.ecoActiveInvPicker = { kind: "choose_pool", invUid: uid };
+        renderEconomyTab();
+      } else if (act === "revive") {
+        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: true };
+        renderEconomyTab();
+      } else if (act === "apply_mon") {
+        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: false };
+        renderEconomyTab();
+      } else if (act === "inject_bb2") {
+        const itemId = entry.revealed?.bb2ItemId || entry.bb2ItemId;
+        if (!state.bb2?.save || !itemId) {
+          showUiToast("Carga primero tu save de Boundless Black 2 en 'Cargar Save'.", "warn");
+          return;
+        }
+        try {
+          const pocket = bb2GuessVanillaPocket(itemId);
+          state.bb2.save.addItemToPocket(pocket, itemId, entry.qty || 1);
+          entry.used = true;
+          entry.usedNote = "Inyectado en BB2";
+          pushEcoInvHistory(`Canjeado en Save BB2: ${entry.name} (×${entry.qty || 1}).`);
+          bb2PushChange?.(`Tienda → +${entry.qty || 1} ${entry.name}`);
+          persistAndRefreshMeta();
+          renderEconomyTab();
+          showUiToast(`💾 ${entry.name} añadido a la mochila BB2 (recuerda descargar el save re-sellado).`, "success", 3800);
+        } catch (err) {
+          showUiToast(`Error inyectando en BB2: ${err.message}`, "error");
+        }
+      } else if (act === "mark_used") {
+        let note = "Canjeado en web";
+        if (entry.action === "extra_capture") {
+          const res = await openUiPrompt({
+            title: "Usar Captura extra",
+            message: "Opcionalmente indica qué Pokémon o ruta usaste para tu captura extra.",
+            placeholder: "Ej. Ruta 4 — Sandile",
+            confirmText: "Marcar como usada",
+          });
+          if (res === null) return;
+          note = res.trim() || "Captura extra usada";
+        }
+        entry.used = true;
+        entry.usedNote = note;
+        pushEcoInvHistory(`Usaste ${entry.name}: ${note}.`);
+        persistAndRefreshMeta();
+        renderEconomyTab();
+        showUiToast(`${entry.name} marcado como usado.`, "info");
+      }
+    },
+    onEggTap: () => {
+      if (!state.ecoEggCrackState) return;
+      state.ecoEggCrackState.taps = Math.min(3, state.ecoEggCrackState.taps + 1);
+      renderEconomyTab();
+    },
+    onEggClaim: () => {
+      const st = state.ecoEggCrackState;
+      if (!st || !st.species) return;
+      const entry = eco.inventory.find((x) => x.uid === st.invUid);
+      const mon = createEmptyMon(st.species, 15, { route: "Huevo aleatorio" });
+      addLivingMon(mon);
+      if (entry) {
+        entry.opened = true;
+        entry.revealed = { id: st.species.id, name: st.species.name };
+        entry.used = true;
+        entry.usedNote = `Eclosionó ${st.species.name}`;
+      }
+      pushEcoInvHistory(`Huevo aleatorio eclosionó en ${st.species.name}.`);
+      state.ecoEggCrackState = null;
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🐣 ¡${st.species.name} añadido a tu equipo/PC!`, "success");
+    },
+    onPickPoolChoice: (valId, valLabel) => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk) return;
+      const entry = eco.inventory.find((x) => x.uid === pk.invUid);
+      if (entry) {
+        const pool = getPreviewPoolItems(entry.previewPool, state.moves);
+        const found = pool.find((x) => x.id === valId);
+        entry.opened = true;
+        entry.revealed = found || { id: valId, name: valLabel };
+        if (entry.previewPool === "mints21" && Number.isInteger(found?.natureId)) {
+          entry.action = "mint";
+          entry.natureId = found.natureId;
+        }
+        pushEcoInvHistory(`Elegiste ${valLabel} en ${entry.name}.`);
+      }
+      state.ecoActiveInvPicker = null;
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`Elegiste ${valLabel}.`, "success");
+    },
+    onPickInvMon: (monUid) => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk) return;
+      const entry = eco.inventory.find((x) => x.uid === pk.invUid);
+      if (!entry) return;
+      if (pk.fromGraveyard) {
+        const idx = state.locke.graveyard.findIndex((m) => m.uid === monUid);
+        if (idx === -1) return;
+        const mon = state.locke.graveyard.splice(idx, 1)[0];
+        mon.deathCause = "";
+        mon.deathDate = "";
+        mon.deathRoute = "";
+        addLivingMon(mon);
+        const sp = state.byId.get(mon.speciesId);
+        entry.used = true;
+        entry.usedNote = `Revivió a ${sp?.name || mon.speciesId}`;
+        pushEcoInvHistory(`Reviviste a ${mon.nickname || sp?.name || mon.speciesId}.`);
+        showUiToast(`✨ ¡${mon.nickname || sp?.name || mon.speciesId} volvió del Cementerio!`, "success");
+      } else {
+        const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
+        if (!mon) return;
+        const sp = state.byId.get(mon.speciesId);
+        if (entry.action === "mint" && Number.isInteger(entry.natureId)) {
+          mon.nature = entry.natureId;
+          entry.usedNote = `Naturaleza → ${NATURES[entry.natureId]?.es || ""}`;
+        } else if ((entry.action === "ability_capsule" || entry.action === "ability_capsule_blind") && sp?.abilities) {
+          const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
+          const next = normals.find((a) => a !== mon.ability) || normals[0] || mon.ability;
+          mon.ability = next;
+          entry.usedNote = `Habilidad → ${next}`;
+        } else if ((entry.action === "ability_patch" || entry.action === "ability_patch_blind") && sp?.abilities) {
+          const hid = sp.abilities.find((a) => a.isHidden);
+          if (hid) {
+            mon.ability = hid.name;
+            entry.usedNote = `Oculta → ${hid.name}`;
+          } else {
+            showUiToast("Esta especie no tiene habilidad oculta.", "warn");
+            state.ecoActiveInvPicker = null;
+            renderEconomyTab();
+            return;
+          }
+        }
+        entry.used = true;
+        pushEcoInvHistory(`Aplicaste ${entry.name} a ${mon.nickname || sp?.name || mon.speciesId} (${entry.usedNote}).`);
+        showUiToast(`✨ ${entry.usedNote}`, "success");
+      }
+      state.ecoActiveInvPicker = null;
+      persistAndRefreshMeta();
+      renderEconomyTab();
+    },
+
+    // Minijuegos
+    onSpinRoulette: () => {
+      if (state.ecoRouletteSpinning) return;
+      const curDay = ensureDailyReset(eco);
+      if (eco.bonusSpins > 0) {
+        eco.bonusSpins -= 1;
+      } else if (eco.daily.lastFreeSpinDay !== curDay) {
+        eco.daily.lastFreeSpinDay = curDay;
+      } else if (eco.coins >= eco.config.rouletteExtraCost) {
+        eco.coins -= eco.config.rouletteExtraCost;
+      } else {
+        showUiToast("No tienes tiradas ni suficientes ₽.", "warn");
+        return;
+      }
+      const winner = rollRoulettePrize();
+      const reel = [];
+      for (let i = 0; i < 34; i++) {
+        reel.push(ROULETTE_PRIZES[Math.floor(Math.random() * ROULETTE_PRIZES.length)]);
+      }
+      const winIndex = 24;
+      reel[winIndex] = winner;
+      state.ecoRouletteReel = reel;
+      state.ecoRouletteOffsetPx = 0;
+      state.ecoRouletteSpinning = true;
+      state.ecoLastRouletteResult = "";
+      renderEconomyTab();
+
+      requestAnimationFrame(() => {
+        const track = $("eco-roulette-track");
+        const stageW = track?.parentElement?.clientWidth || 700;
+        const cardStride = 156;
+        const targetOffset = -(winIndex * cardStride + 74 - stageW / 2 + 12);
+        state.ecoRouletteOffsetPx = targetOffset;
+        if (track) track.style.transform = `translateX(${targetOffset}px)`;
+      });
+
+      setTimeout(() => {
+        state.ecoRouletteSpinning = false;
+        state.ecoLastRouletteResult = winner.name;
+        const shopItem = getShopItemById(winner.shopId);
+        if (shopItem) awardShopItemToInventory(shopItem, "Ruleta Diaria");
+        persistAndRefreshMeta();
+        renderEconomyTab();
+        showUiToast(`🎰 ¡Ganaste ${winner.name}!`, "success", 3400);
+      }, 3300);
+    },
+    onBuyScratch: (qty) => {
+      const cost = qty * (Number(eco.config.scratchCost) || 20);
+      if (eco.coins < cost) {
+        showUiToast(`Necesitas ₽ ${cost} para comprar ${qty} ticket(s).`, "warn");
+        return;
+      }
+      eco.coins -= cost;
+      eco.scratchTickets += qty;
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`Compraste ${qty} ticket(s) de Rasca y Gana.`, "success");
+    },
+    onUseScratch: () => {
+      if (eco.scratchTickets <= 0) return;
+      eco.scratchTickets -= 1;
+      const rolled = rollScratchTicket();
+      state.ecoScratchActive = {
+        ...rolled,
+        revealed: [false, false, false],
+        allDone: false,
+        resultText: "",
+      };
+      persistAndRefreshMeta();
+      renderEconomyTab();
+    },
+    onScratchReveal: (idx) => {
+      const sc = state.ecoScratchActive;
+      if (!sc || sc.revealed[idx]) return;
+      sc.revealed[idx] = true;
+      if (sc.revealed.every(Boolean) && !sc.allDone) {
+        sc.allDone = true;
+        if (sc.won && sc.prize) {
+          if (sc.prize.kind === "coins") {
+            eco.coins += sc.prize.amount;
+            sc.resultText = `🎉 ¡3× ${sc.prize.label}! Ganaste ₽ ${sc.prize.amount}`;
+          } else {
+            for (let i = 0; i < sc.prize.amount; i++) {
+              const it = getShopItemById("random_comp");
+              if (it) awardShopItemToInventory(it, "Rasca y Gana");
+            }
+            sc.resultText = `🎉 ¡3× ${sc.prize.label}! Ganaste ${sc.prize.amount} objeto(s) sorpresa`;
+          }
+          showUiToast(sc.resultText, "success");
+        } else {
+          sc.resultText = "Sin premio esta vez. ¡Suerte en el próximo ticket!";
+        }
+        persistAndRefreshMeta();
+      }
+      renderEconomyTab();
+    },
+    onScratchRevealAll: () => {
+      const sc = state.ecoScratchActive;
+      if (!sc) return;
+      sc.revealed = [true, true, true];
+      if (!sc.allDone) {
+        sc.allDone = true;
+        if (sc.won && sc.prize) {
+          if (sc.prize.kind === "coins") {
+            eco.coins += sc.prize.amount;
+            sc.resultText = `🎉 ¡3× ${sc.prize.label}! Ganaste ₽ ${sc.prize.amount}`;
+          } else {
+            for (let i = 0; i < sc.prize.amount; i++) {
+              const it = getShopItemById("random_comp");
+              if (it) awardShopItemToInventory(it, "Rasca y Gana");
+            }
+            sc.resultText = `🎉 ¡3× ${sc.prize.label}! Ganaste ${sc.prize.amount} objeto(s) sorpresa`;
+          }
+          showUiToast(sc.resultText, "success");
+        } else {
+          sc.resultText = "Sin premio esta vez. ¡Suerte en el próximo ticket!";
+        }
+        persistAndRefreshMeta();
+      }
+      renderEconomyTab();
+    },
+    onSpinGacha: () => {
+      const cost = Number(eco.config.gachaCost) || 20;
+      if (eco.gachaPool.remaining <= 0) {
+        showUiToast("El Gachapón está vacío. Pulsa 'Reponer cápsulas'.", "warn");
+        return;
+      }
+      if (eco.coins < cost) {
+        showUiToast(`Necesitas ₽ ${cost} para girar el Gachapón.`, "warn");
+        return;
+      }
+      eco.coins -= cost;
+      eco.gachaPool.remaining = Math.max(0, eco.gachaPool.remaining - 1);
+      const drop = rollGachaCapsule();
+      eco.gachaLetters[drop.letter] = (Number(eco.gachaLetters[drop.letter]) || 0) + 1;
+      state.ecoLastGacha = drop;
+      persistAndRefreshMeta();
+      syncEconomySharedToRoom();
+      renderEconomyTab();
+      showUiToast(drop.isMasterBall ? "💜 ¡Master Ball S!" : `🔮 Cápsula letra ${drop.letter}`, "success");
+    },
+    onRefillGacha: () => {
+      eco.gachaPool.remaining = eco.gachaPool.total;
+      persistAndRefreshMeta();
+      syncEconomySharedToRoom();
+      renderEconomyTab();
+      showUiToast("Gachapón repuesto al completo.", "info");
+    },
+    onGachaExchange: (letter) => {
+      const meta = GACHAPON_LETTERS.find((x) => x.letter === letter);
+      if (!meta || (eco.gachaLetters[letter] || 0) <= 0) return;
+      eco.gachaLetters[letter] -= 1;
+      eco.coins += meta.coins;
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`Cambiada letra ${letter} → +₽ ${meta.coins}`, "success");
+    },
+    onGachaFuse: (letter) => {
+      const idx = GACHAPON_LETTERS.findIndex((x) => x.letter === letter);
+      const ratio = Math.max(2, Number(eco.config.gachaFusionRatio) || 3);
+      if (idx === -1 || idx >= GACHAPON_LETTERS.length - 1) return;
+      if ((eco.gachaLetters[letter] || 0) < ratio) return;
+      const next = GACHAPON_LETTERS[idx + 1].letter;
+      eco.gachaLetters[letter] -= ratio;
+      eco.gachaLetters[next] = (Number(eco.gachaLetters[next]) || 0) + 1;
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`Fusionadas ${ratio}× ${letter} → 1× ${next}`, "success");
+    },
+
+    // Misiones & Reto Diario
+    onToggleCompletedMissions: (checked) => {
+      state.ecoShowCompletedMissions = checked;
+      renderEconomyTab();
+    },
+    onClaimMission: (missionId) => {
+      const row = evaluateAutoMissions(state.locke, state.byId).find((r) => r.mission.id === missionId);
+      if (!row || !row.claimable) return;
+      const rw = row.mission.reward;
+      if (rw.kind === "coins") eco.coins += rw.amount;
+      else if (rw.kind === "spins") eco.bonusSpins += rw.amount;
+      else if (rw.kind === "shop") {
+        const it = getShopItemById(rw.shopId);
+        if (it) {
+          for (let i = 0; i < (rw.amount || 1); i++) awardShopItemToInventory(it, `Misión: ${row.mission.title}`);
+        }
+      }
+      if (missionId === "am_clean_streak") {
+        eco.cleanStreakClaimedCount += 1;
+      } else {
+        eco.autoMissionsClaimed[missionId] = true;
+      }
+      recordLockeEvent("mission", `Canjeó misión: ${row.mission.title}`, rw.label);
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🎁 ¡Recompensa recibida: ${rw.label}!`, "success", 3400);
+    },
+    onDailyMode: (md) => {
+      state.ecoDailyMode = md;
+      renderEconomyTab();
+    },
+    onPixelColorToggle: (checked) => {
+      state.ecoPixelColor = checked;
+      renderEconomyTab();
+    },
+    onDailyGuess: (sp) => {
+      if (!sp) return;
+      const modeState = eco.dailyChallenge.modes[state.ecoDailyMode];
+      if (!modeState || modeState.solved || modeState.guesses.includes(sp.id)) return;
+      modeState.guesses.push(sp.id);
+      if (curTarget && sp.id === curTarget.id) {
+        modeState.solved = true;
+        showUiToast(`🎉 ¡Acertaste ${sp.name}!`, "success");
+      }
+      persistAndRefreshMeta();
+      renderEconomyTab();
+    },
+    onClaimDaily: () => {
+      const dc = eco.dailyChallenge;
+      const allSolved = ["classic", "pixel", "pokedex", "silhouette"].every((k) => dc.modes[k]?.solved);
+      if (!allSolved || dc.claimed) return;
+      dc.claimed = true;
+      const reward = Number(eco.config.coinsPerDaily) || 10;
+      eco.coins += reward;
+      recordLockeEvent("mission", "Completó el Reto Diario (4/4)", `+₽ ${reward}`);
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🎁 ¡Reto Diario 4/4 completado! +₽ ${reward}`, "success", 3500);
+    },
+
+    // Intercambios
+    onTradeMode: (tm) => {
+      state.ecoTradeMode = tm;
+      renderEconomyTab();
+    },
+    onProposeDirectOnline: async (peerSlug) => {
+      if (!state.fbClient) return;
+      const peer = state.fbRoomData?.players?.[peerSlug];
+      if (!peer) return;
+      const tid = makeLockeUid("tr");
+      const tradeObj = {
+        id: tid,
+        kind: "direct",
+        status: "open",
+        fromSlug: state.fbClient.playerSlug,
+        fromName: state.fbClient.playerName,
+        toSlug: peerSlug,
+        toName: peer.name || peerSlug,
+        fromMon: null,
+        toMon: null,
+        fromConfirmed: false,
+        toConfirmed: false,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      };
+      await state.fbClient.putTrade?.(tid, tradeObj);
+      renderEconomyTab();
+      showUiToast(`Propuesta enviada a ${peer.name || peerSlug}.`, "success");
+    },
+    onUpdateTradeOffer: async (tradeId, monUid) => {
+      if (!state.fbClient) return;
+      const t = state.fbRoomData?.trades?.[tradeId];
+      if (!t) return;
+      const isFromMe = t.fromSlug === state.fbClient.playerSlug;
+      const mon = monUid ? [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid) || null : null;
+      const updated = {
+        ...t,
+        fromMon: isFromMe ? mon : t.fromMon,
+        toMon: isFromMe ? t.toMon : mon,
+        fromConfirmed: false,
+        toConfirmed: false,
+      };
+      await state.fbClient.putTrade?.(tradeId, updated);
+      renderEconomyTab();
+    },
+    onConfirmTrade: async (tradeId) => {
+      if (!state.fbClient) return;
+      const t = state.fbRoomData?.trades?.[tradeId];
+      if (!t) return;
+      const isFromMe = t.fromSlug === state.fbClient.playerSlug;
+      const updated = {
+        ...t,
+        fromConfirmed: isFromMe ? true : t.fromConfirmed,
+        toConfirmed: isFromMe ? t.toConfirmed : true,
+      };
+      await state.fbClient.putTrade?.(tradeId, updated);
+      renderEconomyTab();
+    },
+    onCancelTrade: async (tradeId) => {
+      if (!state.fbClient) return;
+      await state.fbClient.deleteTrade?.(tradeId);
+      renderEconomyTab();
+      showUiToast("Intercambio cancelado.", "info");
+    },
+    onPickLocalTradeReceive: (sp) => {
+      state.ecoLocalTradeReceiveSp = sp;
+    },
+    onCompleteLocalDirectTrade: (giveUid, recvText, recvLv) => {
+      const giveMon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === giveUid);
+      const recvSp = state.ecoLocalTradeReceiveSp || searchPokemon(state.pokemon, recvText, 1)[0];
+      if (!giveMon || !recvSp) {
+        showUiToast("Elige tu Pokémon y el Pokémon que recibes.", "warn");
+        return;
+      }
+      if (!consumeTradeToken(eco, "direct", false)) {
+        showUiToast("No tienes tokens de intercambio directo ni generales.", "warn");
+        return;
+      }
+      removeLivingMonByUid(giveMon.uid);
+      const newMon = createEmptyMon(recvSp, recvLv, { route: "Intercambio Directo" });
+      addLivingMon(newMon);
+      eco.tradeStats.directCompleted += 1;
+      const gaveSp = state.byId.get(giveMon.speciesId);
+      pushEcoTradeHistory(`Intercambio directo local: ${gaveSp?.name || giveMon.speciesId} ↔ ${recvSp.name} Nv.${recvLv}`);
+      state.ecoLocalTradeReceiveSp = null;
+      recordLockeEvent("info", `Intercambio directo: ${gaveSp?.name || giveMon.speciesId} ↔ ${recvSp.name}`);
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🤝 Intercambio completado: recibiste ${recvSp.name} Nv.${recvLv}`, "success");
+    },
+    onMysteryTrade: (monUid) => {
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
+      if (!mon) return;
+      if (!consumeTradeToken(eco, "mystery", false)) {
+        showUiToast("No tienes tokens de Intercambio Misterioso ni generales.", "warn");
+        return;
+      }
+      const gaveSp = state.byId.get(mon.speciesId);
+      const maxGen = getMaxGenForGameId(state.locke.tracker.gameId);
+      const received = rollMysteryTradeMon(mon, state.pokemon, state.byId, state.moves, eco.config.mysteryPoolMode, maxGen);
+      removeLivingMonByUid(mon.uid);
+      addLivingMon(received);
+      const gotSp = state.byId.get(received.speciesId);
+      eco.tradeStats.mysteryCompleted += 1;
+      state.ecoLastMysteryResult = {
+        gaveName: mon.nickname || gaveSp?.name || mon.speciesId,
+        gotName: gotSp?.name || received.speciesId,
+        got: received,
+      };
+      pushEcoTradeHistory(`Intercambio Misterioso: ${state.ecoLastMysteryResult.gaveName} → ${state.ecoLastMysteryResult.gotName} Nv.${received.level}`);
+      recordLockeEvent("info", `Intercambio Misterioso: ${state.ecoLastMysteryResult.gaveName} → ${state.ecoLastMysteryResult.gotName} Nv.${received.level}`);
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🎲 ¡Recibiste ${state.ecoLastMysteryResult.gotName} Nv.${received.level}!`, "success", 3500);
+    },
+    onDonateMon: async (monUid, targetSlug, isCardFree) => {
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
+      if (!mon) return;
+      if (!consumeTradeToken(eco, "direct", isCardFree)) {
+        showUiToast("No tienes tokens para donar (marca la casilla si cumple carta Generoso/Altruista).", "warn");
+        return;
+      }
+      const sp = state.byId.get(mon.speciesId);
+      removeLivingMonByUid(mon.uid);
+      eco.tradeStats.donationsSent += 1;
+      const targetName =
+        state.fbRoomData?.players?.[targetSlug]?.name || (targetSlug === "local_peer" ? "Colega" : targetSlug);
+      if (state.fbClient && targetSlug && targetSlug !== "local_peer") {
+        const tid = makeLockeUid("don");
+        await state.fbClient.putTrade?.(tid, {
+          id: tid,
+          kind: "donation",
+          status: "open",
+          fromSlug: state.fbClient.playerSlug,
+          fromName: state.fbClient.playerName,
+          toSlug: targetSlug,
+          toName: targetName,
+          mon,
+          freeCard: isCardFree,
+          createdAt: Date.now(),
+        });
+      }
+      pushEcoTradeHistory(`Donaste ${sp?.name || mon.speciesId} Nv.${mon.level} a ${targetName}${isCardFree ? " (carta gratis)" : ""}`);
+      recordLockeEvent("info", `Donó ${sp?.name || mon.speciesId} a ${targetName}${isCardFree ? " (carta)" : ""}`);
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🎁 Donado ${sp?.name || mon.speciesId} a ${targetName}.`, "success");
+    },
+  });
+}
+
+function initEconomyTimers() {
+  $("btn-team-goto-trades")?.addEventListener("click", () => {
+    state.ecoSubtab = "trades";
+    switchTab("economy");
+  });
+  if (state.ecoUtcTimer) clearInterval(state.ecoUtcTimer);
+  state.ecoUtcTimer = setInterval(() => {
+    if (state.activeTab === "economy") {
+      const cd = $("eco-utc-countdown");
+      if (cd) cd.textContent = getUtcResetCountdown();
+    }
+  }, 1000);
 }
 
 /* =========================================================
@@ -3405,6 +4351,7 @@ function bindEvents() {
     if (state.locke.tracker.badges[idx] && tpl.badges[idx]) {
       const b = tpl.badges[idx];
       recordLockeEvent("badge", `Medalla ${b.name} (${b.leader}) conseguida`, tpl.name);
+      grantBadgeEconomyReward(`${tpl.id}_${idx}`, b.name);
     }
     const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
     if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
@@ -4329,6 +5276,7 @@ function initFirebaseRoomControls() {
             if (state.activeTab === "social") renderSocialTab();
           }
           renderFirebaseRoom();
+          handleFirebaseEconomyAndTrades(roomData, mySlug);
           handleFirebaseBattleSync(roomData, mySlug);
           renderCardsRoomBanner();
         },
@@ -7417,6 +8365,12 @@ function drawRandomLockeCard() {
     cs.history.unshift(entry);
     if (cs.history.length > 20) cs.history = cs.history.slice(0, 20);
 
+    const cardCoins = Number(state.locke.economy?.config?.coinsPerCard) || 0;
+    if (cardCoins > 0) {
+      state.locke.economy.coins += cardCoins;
+      showUiToast(`+${cardCoins} ₽ por lanzar carta`, "success");
+    }
+
     persistAndRefreshMeta();
     renderCardsTab(true);
 
@@ -9150,6 +10104,7 @@ async function init() {
     initFirebaseRoomControls();
     initArenaShowdown();
     initCardsTab();
+    initEconomyTimers();
     state.bb2.romMeta = await bb2LoadCachedRomMeta();
     initBb2Editor();
     persistAndRefreshMeta();
@@ -9170,7 +10125,7 @@ async function init() {
     if (!state.byId.has(initialHash) && !new URLSearchParams(location.search).get("room")) {
       try {
         const savedTab = localStorage.getItem("pokedata_active_tab");
-        if (savedTab && ["dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "social", "save"].includes(savedTab)) {
+        if (savedTab && ["dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "economy", "social", "save"].includes(savedTab)) {
           switchTab(savedTab);
         }
       } catch {}
@@ -9182,6 +10137,7 @@ async function init() {
       CLOUD_CONFIG,
       isFileSystemAccessSupported,
       getAutoSyncStatus: () => (state.autoSync ? state.autoSync.getStatus() : null),
+      renderEconomyTab,
       recordLockeEvent,
       renderFirebaseRoom,
       renderSocialTab,

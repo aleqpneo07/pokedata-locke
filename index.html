@@ -82,6 +82,9 @@
           🏟️ Arena Showdown <span class="tab-pill hidden" id="tab-arena-pill">⚔️ Reto</span>
         </button>
         <button type="button" class="main-tab" data-tab="cards" role="tab">🃏 Cartas</button>
+        <button type="button" class="main-tab" data-tab="economy" role="tab">
+          🏪 Economía &amp; Retos <span class="tab-pill" id="tab-coins-pill">₽ 100</span><span class="eco-notify-dot hidden" id="tab-eco-dot" title="Misiones o Reto Diario disponibles"></span>
+        </button>
         <button type="button" class="main-tab" data-tab="social" role="tab">
           🎲 Colegas <span class="tab-pill hidden" id="tab-room-pill">🟢 Online</span>
         </button>
@@ -345,6 +348,7 @@
             <p class="card-desc">Envía al PC o Cementerio en 1 clic, edita movimientos/overrides o genera tu <code>.txt</code> para Pokémon Showdown</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-team-goto-trades">🔄 Intercambios</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-team-export-txt" title="Generar y descargar archivo .txt en formato Showdown / PKHeX">📄 Generar .txt (Showdown)</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-team-copy-txt" title="Copiar texto del equipo para Showdown u otras webs">📋 Copiar .txt</button>
             <button type="button" class="btn btn-danger btn-sm" id="btn-clear-team-pc" title="Vaciar Equipo, PC y Cementerio">🗑️ Vaciar Equipo y PC</button>
@@ -663,6 +667,11 @@
           <div id="dmg-result-box" class="combat-result-box"></div>
         </section>
       </div>
+    </div>
+
+    <!-- TAB 5B: ECONOMÍA DE SALA, TIENDA, MINIJUEGOS, MISIONES, RETO DIARIO E INTERCAMBIOS -->
+    <div id="tab-economy" class="tab-panel hidden">
+      <div id="economy-root"></div>
     </div>
 
     <!-- TAB 5: MÓDULO SOCIAL PARA JUGAR CON COLEGAS -->

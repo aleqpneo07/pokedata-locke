@@ -1,0 +1,1198 @@
+/**
+ * Vista completa de Economía de Sala, Tienda (8 bolsillos), Inventario,
+ * Minijuegos (Ruleta CS:GO, Rasca y Gana, Gachapón), Misiones Autoverificadas,
+ * Reto Diario (Clásico / Pixel / Pokédex / Silueta) e Intercambios Web.
+ */
+
+import {
+  SHOP_POCKETS,
+  SHOP_CATALOG,
+  ROULETTE_RARITIES,
+  ROULETTE_PRIZES,
+  SCRATCH_PRIZES,
+  GACHAPON_LETTERS,
+} from "../data/economyCatalog.js";
+import {
+  getUtcDayKey,
+  getUtcResetCountdown,
+  evaluateAutoMissions,
+  compareClassicGuess,
+  getAvailableTradeTokens,
+  getPreviewPoolItems,
+} from "../services/economyService.js";
+import { NATURES, TYPE_META } from "../constants.js";
+
+function _ecoUiEsc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function _ecoUiFormatTime(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  try {
+    return new Date(n).toLocaleString("es-ES", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function _ecoUiPocketIcon(pocketId) {
+  return SHOP_POCKETS.find((p) => p.id === pocketId)?.icon || "📦";
+}
+
+function _ecoUiAttachTypeChip(t) {
+  if (!t || t === "Ninguno") return `<span class="dd-sub">Ninguno</span>`;
+  const m = TYPE_META[t];
+  if (!m) return _ecoUiEsc(t);
+  return `<span class="type-badge type-sm" style="background:${m.color};color:${m.text}">${_ecoUiEsc(m.es)}</span>`;
+}
+
+function _ecoUiAttachSprites(root, byId, attachSprite) {
+  root.querySelectorAll("img[data-eco-sp]").forEach((img) => {
+    const sp = byId.get(img.dataset.ecoSp);
+    if (sp && attachSprite) {
+      attachSprite(img, sp, img.dataset.ecoShiny === "1", false);
+    }
+  });
+}
+
+function _ecoUiRenderWalletAndTabs(ctx, missionsRows, incomingTradesCount) {
+  const eco = ctx.locke.economy;
+  const unusedInv = eco.inventory.filter((x) => !x.used).length;
+  const claimableMissions = missionsRows.filter((r) => r.claimable).length;
+  const day = getUtcDayKey();
+  const dcSolved =
+    eco.dailyChallenge.day === day
+      ? ["classic", "pixel", "pokedex", "silhouette"].filter((k) => eco.dailyChallenge.modes[k]?.solved).length
+      : 0;
+  const dailyReady = eco.dailyChallenge.day === day && dcSolved === 4 && !eco.dailyChallenge.claimed;
+  const missionsBadge = claimableMissions + (dailyReady ? 1 : 0);
+
+  const subtabs = [
+    { id: "shop", label: "🏪 Tienda", badge: "" },
+    { id: "inventory", label: "🎒 Inventario", badge: unusedInv > 0 ? String(unusedInv) : "" },
+    { id: "minigames", label: "🎰 Minijuegos", badge: eco.bonusSpins > 0 ? `${eco.bonusSpins}★` : "" },
+    { id: "missions", label: "🎯 Misiones & Reto", badge: missionsBadge > 0 ? String(missionsBadge) : "", hot: missionsBadge > 0 },
+    { id: "trades", label: "🔄 Intercambios", badge: incomingTradesCount > 0 ? String(incomingTradesCount) : "", warn: incomingTradesCount > 0 },
+  ];
+
+  return `
+    <section class="card eco-wallet-card">
+      <div class="eco-wallet-bar">
+        <div class="eco-wallet-pills">
+          <span class="eco-coin-pill">₽ <strong>${Number(eco.coins) || 0}</strong></span>
+          <span class="meta-pill" title="Tokens de intercambio (General · Directo/Donar · Misterioso)">
+            🎟️ ${eco.tokens.general} Gen · ${eco.tokens.direct} Dir · ${eco.tokens.mystery} Mist
+          </span>
+          <span class="meta-pill">🎰 ${eco.bonusSpins} bonus</span>
+          <span class="meta-pill">🎫 ${eco.scratchTickets} rascas</span>
+        </div>
+        <div class="eco-wallet-right">
+          <span class="meta-pill ${ctx.isOnline ? "guide-active-pill" : ""}">
+            ${ctx.isOnline ? "🟢 Sala online" : "💾 Modo local"}
+          </span>
+          <span class="meta-pill" title="Las tiradas gratis y el Reto Diario se reinician a las 00:00 UTC">
+            🕒 Reset UTC: <span id="eco-utc-countdown">${getUtcResetCountdown()}</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="eco-subtabs" role="tablist">
+        ${subtabs
+          .map(
+            (st) => `
+              <button
+                type="button"
+                class="eco-subtab ${ctx.subtab === st.id ? "active" : ""}"
+                data-eco-subtab="${st.id}"
+                role="tab"
+              >
+                ${st.label}
+                ${st.badge ? `<span class="tab-pill ${st.hot ? "eco-pill-hot" : st.warn ? "eco-pill-warn" : ""}">${st.badge}</span>` : ""}
+              </button>
+            `
+          )
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+function _ecoUiRenderShop(ctx) {
+  const esc = _ecoUiEsc;
+  const eco = ctx.locke.economy;
+  const cfg = eco.config;
+  const q = (ctx.shopQuery || "").trim().toLowerCase();
+  const filtered = SHOP_CATALOG.filter((it) => {
+    const matchPocket = ctx.shopPocket === "all" || it.pocket === ctx.shopPocket;
+    const matchQ = !q || it.name.toLowerCase().includes(q) || (it.desc || "").toLowerCase().includes(q);
+    return matchPocket && matchQ;
+  });
+
+  const pocketsHtml = SHOP_POCKETS.map(
+    (p) => `
+      <button type="button" class="mini-btn ${ctx.shopPocket === p.id ? "active" : ""}" data-eco-pocket="${p.id}">
+        ${p.icon} ${esc(p.label)}
+      </button>
+    `
+  ).join("");
+
+  const cardsHtml =
+    filtered.length === 0
+      ? `<p class="card-desc">No hay objetos que coincidan con el filtro.</p>`
+      : filtered
+          .map((it) => {
+            const canAfford = eco.coins >= it.price;
+            const tags = [];
+            if (it.bb2ItemId) tags.push(`<span class="eco-tag is-bb2">Canjeable BB2</span>`);
+            if (it.directEffect) tags.push(`<span class="eco-tag is-direct">Efecto directo</span>`);
+            if (it.action === "instant") tags.push(`<span class="eco-tag is-instant">Instantáneo</span>`);
+            if (it.webOnly) tags.push(`<span class="eco-tag is-web">Solo Web</span>`);
+            const showEye = Boolean(it.previewPool) && it.id !== "random_egg";
+
+            return `
+              <article class="shop-card">
+                <div class="shop-card-head">
+                  <span class="shop-card-icon">${_ecoUiPocketIcon(it.pocket)}</span>
+                  <div class="shop-card-title-wrap">
+                    <strong>${esc(it.name)}</strong>
+                    <div class="shop-tags">${tags.join("")}</div>
+                  </div>
+                  ${
+                    showEye
+                      ? `<button type="button" class="mini-btn shop-eye-btn" data-eco-preview="${esc(it.id)}" title="Ver objetos posibles">👁</button>`
+                      : ""
+                  }
+                </div>
+                <p class="shop-card-desc">${esc(it.desc || "")}</p>
+                <div class="shop-card-foot">
+                  <span class="shop-price">${it.price === 0 ? "Gratis" : `₽ ${it.price}`}</span>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-eco-buy="${esc(it.id)}"
+                    ${canAfford ? "" : "disabled"}
+                  >
+                    ${canAfford ? "Comprar" : "Sin ₽"}
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+
+  const historyHtml = ctx.showHistory
+    ? `
+      <div class="eco-history-panel">
+        <span class="block-label">🕘 Historial de compras de la sala (${eco.purchaseHistory.length}/100)</span>
+        ${
+          eco.purchaseHistory.length === 0
+            ? `<p class="card-desc">Todavía no se han registrado compras.</p>`
+            : `<div class="eco-log-list">${eco.purchaseHistory
+                .slice(0, 40)
+                .map(
+                  (h) => `
+                    <div class="eco-log-row">
+                      <span><strong>${esc(h.player)}</strong> compró <strong>${esc(h.itemName)}</strong></span>
+                      <span class="dd-sub">₽ ${Number(h.price) || 0} · ${_ecoUiFormatTime(h.at)}</span>
+                    </div>
+                  `
+                )
+                .join("")}</div>`
+        }
+      </div>
+    `
+    : "";
+
+  const configHtml = ctx.showConfig
+    ? `
+      <div class="eco-config-panel">
+        <div class="eco-config-head">
+          <span class="block-label" style="margin:0">⚙️ Configuración económica de la sala</span>
+          <button type="button" class="mini-btn" id="btn-eco-reset-cfg">🔄 Restablecer valores por defecto</button>
+        </div>
+        <div class="eco-config-grid">
+          <label class="ib-field"><span>Monedas iniciales</span><input type="number" class="text-input" data-eco-cfg="initialCoins" min="0" max="5000" value="${cfg.initialCoins}" /></label>
+          <label class="ib-field"><span>₽ por medalla nueva</span><input type="number" class="text-input" data-eco-cfg="coinsPerBadge" min="0" max="500" value="${cfg.coinsPerBadge}" /></label>
+          <label class="ib-field"><span>₽ al ganar la Liga</span><input type="number" class="text-input" data-eco-cfg="coinsPerLeague" min="0" max="5000" value="${cfg.coinsPerLeague}" /></label>
+          <label class="ib-field"><span>₽ Reto Diario (4/4)</span><input type="number" class="text-input" data-eco-cfg="coinsPerDaily" min="0" max="500" value="${cfg.coinsPerDaily}" /></label>
+          <label class="ib-field"><span>₽ por tirar carta</span><input type="number" class="text-input" data-eco-cfg="coinsPerCard" min="0" max="200" value="${cfg.coinsPerCard}" /></label>
+          <label class="ib-field"><span>Tokens por medalla</span><input type="number" class="text-input" data-eco-cfg="tokensPerBadge" min="0" max="10" value="${cfg.tokensPerBadge}" /></label>
+          <label class="ib-field"><span>Coste tirada extra Ruleta</span><input type="number" class="text-input" data-eco-cfg="rouletteExtraCost" min="0" max="500" value="${cfg.rouletteExtraCost}" /></label>
+          <label class="ib-field"><span>Coste Rasca y Gana</span><input type="number" class="text-input" data-eco-cfg="scratchCost" min="0" max="500" value="${cfg.scratchCost}" /></label>
+          <label class="ib-field"><span>Coste Gachapón</span><input type="number" class="text-input" data-eco-cfg="gachaCost" min="0" max="500" value="${cfg.gachaCost}" /></label>
+          <label class="ib-field"><span>Letras para fusionar (N→1)</span><input type="number" class="text-input" data-eco-cfg="gachaFusionRatio" min="2" max="10" value="${cfg.gachaFusionRatio}" /></label>
+          <label class="ib-field"><span>Pool Intercambio Misterioso</span>
+            <select class="select-input" data-eco-cfg="mysteryPoolMode">
+              <option value="any" ${cfg.mysteryPoolMode === "any" ? "selected" : ""}>Cualquiera (aleatorio)</option>
+              <option value="similar_bst" ${cfg.mysteryPoolMode === "similar_bst" ? "selected" : ""}>Stats parecidas (BST)</option>
+              <option value="base_only" ${cfg.mysteryPoolMode === "base_only" ? "selected" : ""}>Solo formas base</option>
+            </select>
+          </label>
+          <label class="clause-toggle" style="align-self:end">
+            <input type="checkbox" data-eco-cfg-chk="tradesUseTokens" ${cfg.tradesUseTokens ? "checked" : ""} />
+            Los intercambios gastan tokens
+          </label>
+        </div>
+      </div>
+    `
+    : "";
+
+  return `
+    <section class="card section-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">🏪 Tienda de la Sala (${filtered.length} objetos)</h2>
+          <p class="card-desc">Los objetos comprados se guardan en tu Inventario. Los de efecto directo y canjeables BB2 se aplican al instante.</p>
+        </div>
+        <div class="eco-toolbar-btns">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-toggle-history">🕘 Historial (${eco.purchaseHistory.length})</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-toggle-cfg">⚙️ Configurar</button>
+        </div>
+      </div>
+
+      ${configHtml}
+      ${historyHtml}
+
+      <div class="shop-toolbar">
+        <div class="shop-pockets-row">${pocketsHtml}</div>
+        <input type="text" id="eco-shop-search" class="text-input" placeholder="Buscar objeto o megapiedra…" value="${esc(ctx.shopQuery || "")}" />
+      </div>
+
+      <div class="shop-grid">${cardsHtml}</div>
+    </section>
+  `;
+}
+
+function _ecoUiRenderInventory(ctx) {
+  const esc = _ecoUiEsc;
+  const eco = ctx.locke.economy;
+  const list = ctx.showUsedInv ? eco.inventory : eco.inventory.filter((x) => !x.used);
+
+  const eggPanel = ctx.eggCrackState
+    ? (() => {
+        const st = ctx.eggCrackState;
+        const hatched = st.taps >= 3 && st.species;
+        return `
+          <div class="eco-action-modal-box">
+            <div class="eco-egg-stage">
+              <div class="eco-egg-icon ${st.taps > 0 && !hatched ? "is-wobble" : ""}">
+                ${hatched ? `<img data-eco-sp="${esc(st.species.id)}" alt="" class="eco-egg-sprite" />` : st.taps >= 2 ? "🐣" : "🥚"}
+              </div>
+              <div>
+                <strong>${hatched ? `¡Ha nacido ${esc(st.species.name)}!` : `Huevo aleatorio (${st.taps}/3 toques)`}</strong>
+                <div class="dd-sub">${hatched ? `Nv. 15 · Legendario / Singular sorpresa` : "Pulsa varias veces para romper el cascarón"}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              ${
+                hatched
+                  ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-egg-claim">🎒 Añadir ${esc(st.species.name)} al PC/Equipo</button>`
+                  : `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-egg-tap">🥚 Dar toque (${st.taps}/3)</button>`
+              }
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action">Cerrar</button>
+            </div>
+          </div>
+        `;
+      })()
+    : "";
+
+  const pickerPanel = ctx.activeInvPicker
+    ? (() => {
+        const pk = ctx.activeInvPicker;
+        const item = eco.inventory.find((x) => x.uid === pk.invUid);
+        if (!item) return "";
+        if (pk.kind === "choose_pool") {
+          const opts = getPreviewPoolItems(item.previewPool, ctx.moves);
+          return `
+            <div class="eco-action-modal-box">
+              <strong>🎁 Elige tu premio para: ${esc(item.name)}</strong>
+              <div class="eco-choice-grid">
+                ${opts
+                  .map(
+                    (o) => `
+                      <button type="button" class="mini-btn" data-eco-choose-val="${esc(o.id)}" data-eco-choose-label="${esc(o.name)}">
+                        ${esc(o.name)}${o.desc ? ` <span class="dd-sub">(${esc(o.desc)})</span>` : ""}
+                      </button>
+                    `
+                  )
+                  .join("")}
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action" style="margin-top:8px">Cancelar</button>
+            </div>
+          `;
+        }
+        if (pk.kind === "pick_mon") {
+          const source = pk.fromGraveyard ? ctx.locke.graveyard : [...ctx.locke.team, ...ctx.locke.pc];
+          return `
+            <div class="eco-action-modal-box">
+              <strong>${pk.fromGraveyard ? "🪦 Elige el Pokémon a revivir" : `✨ Elige el Pokémon para ${esc(item.name)}`}</strong>
+              ${
+                source.length === 0
+                  ? `<p class="card-desc">${pk.fromGraveyard ? "No hay Pokémon caídos en el Cementerio." : "No tienes Pokémon en Equipo ni PC."}</p>`
+                  : `<div class="eco-choice-grid">
+                      ${source
+                        .map((m) => {
+                          const sp = ctx.byId.get(m.speciesId);
+                          const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
+                          let previewHint = "";
+                          if (item.action === "mint" && Number.isInteger(item.natureId)) {
+                            previewHint = ` → ${NATURES[item.natureId]?.es || ""}`;
+                          } else if (item.action === "ability_capsule" && sp?.abilities) {
+                            const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
+                            const nextAb = normals.find((a) => a !== m.ability) || normals[0];
+                            if (nextAb) previewHint = ` → ${nextAb}`;
+                          } else if (item.action === "ability_patch" && sp?.abilities) {
+                            const hid = sp.abilities.find((a) => a.isHidden);
+                            if (hid) previewHint = ` → ${hid.name}`;
+                          }
+                          return `<button type="button" class="mini-btn" data-eco-pick-mon="${esc(m.uid)}">${esc(nm)} Nv.${m.level || 5}${esc(previewHint)}</button>`;
+                        })
+                        .join("")}
+                    </div>`
+              }
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action" style="margin-top:8px">Cancelar</button>
+            </div>
+          `;
+        }
+        return "";
+      })()
+    : "";
+
+  const cardsHtml =
+    list.length === 0
+      ? `<p class="card-desc">No tienes objetos${ctx.showUsedInv ? "" : " sin usar"} en el inventario. Compra en la Tienda o juega a los Minijuegos.</p>`
+      : list
+          .slice()
+          .reverse()
+          .map((item) => {
+            const buttons = [];
+            if (!item.used) {
+              if (item.action === "open_egg") {
+                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="egg" data-inv-uid="${esc(item.uid)}">🥚 Abrir huevo</button>`);
+              } else if ((item.action === "open_random" || item.action === "open_tm") && !item.opened) {
+                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="open" data-inv-uid="${esc(item.uid)}">🎁 Abrir</button>`);
+              } else if (item.action === "choose" && !item.opened) {
+                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="choose" data-inv-uid="${esc(item.uid)}">🎯 Elegir objeto</button>`);
+              } else if (item.action === "revive") {
+                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="revive" data-inv-uid="${esc(item.uid)}">✨ Revivir Pokémon</button>`);
+              } else if (["mint", "ability_capsule", "ability_capsule_blind", "ability_patch", "ability_patch_blind"].includes(item.action)) {
+                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="apply_mon" data-inv-uid="${esc(item.uid)}">✨ Aplicar a Pokémon</button>`);
+              } else if (item.action === "extra_capture") {
+                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar como usada</button>`);
+              } else {
+                if (item.bb2ItemId && ctx.hasBb2Save) {
+                  buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
+                }
+                buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar canjeado</button>`);
+              }
+              if (item.opened && !item.used && item.revealed?.bb2ItemId && ctx.hasBb2Save) {
+                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
+              }
+              if (item.opened && !item.used) {
+                buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar usado</button>`);
+              }
+            }
+
+            return `
+              <article class="inv-card ${item.used ? "is-used" : ""}">
+                <div class="shop-card-head">
+                  <span class="shop-card-icon">${_ecoUiPocketIcon(item.pocket)}</span>
+                  <div class="shop-card-title-wrap">
+                    <strong>${esc(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ""}</strong>
+                    <div class="dd-sub">${item.used ? `Usado · ${esc(item.usedNote || "")}` : item.revealed ? `Revelado: ${esc(item.revealed.name || item.revealed)}` : _ecoUiFormatTime(item.acquiredAt)}</div>
+                  </div>
+                </div>
+                <div class="inv-actions">${buttons.join("")}</div>
+              </article>
+            `;
+          })
+          .join("");
+
+  return `
+    <section class="card section-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">🎒 Inventario y Canje</h2>
+          <p class="card-desc">Abre huevos y cajas sorpresa, elige tus objetos competitivos o aplica mentas/cápsulas/revivir directamente.</p>
+        </div>
+        <label class="check-inline">
+          <input type="checkbox" id="chk-eco-show-used" ${ctx.showUsedInv ? "checked" : ""} />
+          Mostrar usados/canjeados
+        </label>
+      </div>
+      ${eggPanel}
+      ${pickerPanel}
+      <div class="inv-grid">${cardsHtml}</div>
+      ${
+        eco.inventoryHistory.length > 0
+          ? `<hr class="divider" />
+             <span class="block-label">🕘 Historial personal (${eco.inventoryHistory.length})</span>
+             <div class="eco-log-list">${eco.inventoryHistory
+               .slice(0, 20)
+               .map((h) => `<div class="eco-log-row"><span>${esc(h.text)}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
+               .join("")}</div>`
+          : ""
+      }
+    </section>
+  `;
+}
+
+function _ecoUiRenderMinigames(ctx) {
+  const esc = _ecoUiEsc;
+  const eco = ctx.locke.economy;
+  const cfg = eco.config;
+  const day = getUtcDayKey();
+
+  const hasFreeSpin = eco.daily.lastFreeSpinDay !== day;
+  const spinStatus =
+    eco.bonusSpins > 0
+      ? { cls: "is-bonus", text: `🟡 Tirada bonus (${eco.bonusSpins}) — se consume antes que la gratis` }
+      : hasFreeSpin
+      ? { cls: "is-free", text: "🟢 Tirada gratis diaria disponible" }
+      : eco.coins >= cfg.rouletteExtraCost
+      ? { cls: "is-paid", text: `🟡 Tirada extra: ₽ ${cfg.rouletteExtraCost}` }
+      : { cls: "is-empty", text: `⚪ Sin tiradas hoy (extra cuesta ₽ ${cfg.rouletteExtraCost})` };
+
+  const reelItems = ctx.rouletteReel || ROULETTE_PRIZES;
+  const reelHtml = reelItems
+    .map((p) => {
+      const rMeta = ROULETTE_RARITIES[p.rarity] || ROULETTE_RARITIES.common;
+      return `
+        <div class="roulette-card" style="border-top-color:${rMeta.color}">
+          <span class="roulette-rarity" style="color:${rMeta.color}">${rMeta.label}</span>
+          <strong>${esc(p.name)}</strong>
+        </div>
+      `;
+    })
+    .join("");
+
+  const scratch = ctx.scratchActive;
+  const scratchHtml = scratch
+    ? `
+      <div class="scratch-grid">
+        ${scratch.slots
+          .map((spId, idx) => {
+            const rev = scratch.revealed[idx];
+            return `
+              <button type="button" class="scratch-card ${rev ? "is-revealed" : ""}" data-eco-scratch-idx="${idx}">
+                ${
+                  rev
+                    ? `<img data-eco-sp="${esc(spId)}" alt="" /><span>${esc(spId)}</span>`
+                    : `<span class="scratch-cover">❓<small>Rascar</small></span>`
+                }
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-scratch-all">✨ Revelar todo</button>
+        ${scratch.allDone ? `<div class="eco-result-banner ${scratch.won ? "is-win" : ""}">${esc(scratch.resultText)}</div>` : ""}
+      </div>
+    `
+    : `<p class="card-desc" style="text-align:center">Compra tickets y pulsa <strong>Rascar ticket</strong> para descubrir 3 Pokémon iguales.</p>`;
+
+  const g = ctx.lastGacha;
+  const lettersHtml = GACHAPON_LETTERS.map((gl) => {
+    const count = Number(eco.gachaLetters[gl.letter]) || 0;
+    const idx = GACHAPON_LETTERS.findIndex((x) => x.letter === gl.letter);
+    const nextTier = idx < GACHAPON_LETTERS.length - 1 ? GACHAPON_LETTERS[idx + 1] : null;
+    const canFuse = nextTier && count >= cfg.gachaFusionRatio;
+    return `
+      <div class="gacha-letter-card" style="border-color:${gl.color}">
+        <span class="gacha-letter-badge" style="color:${gl.color}">${gl.letter}</span>
+        <strong>${count}×</strong>
+        <small class="dd-sub">+₽ ${gl.coins}</small>
+        <div class="gacha-letter-btns">
+          <button type="button" class="mini-btn" data-gacha-exchange="${gl.letter}" ${count > 0 ? "" : "disabled"}>Cambiar</button>
+          ${
+            nextTier
+              ? `<button type="button" class="mini-btn" data-gacha-fuse="${gl.letter}" ${canFuse ? "" : "disabled"}>${cfg.gachaFusionRatio}→1 ${nextTier.letter}</button>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="eco-minigames-stack">
+      <!-- 1. Ruleta CS:GO -->
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🎰 Ruleta Diaria (Estilo CS:GO)</h2>
+            <p class="card-desc">1 tirada gratis diaria por sala + tiradas bonus doradas. Reseteo a las 00:00 UTC.</p>
+          </div>
+          <span class="meta-pill eco-spin-dot ${spinStatus.cls}">${spinStatus.text}</span>
+        </div>
+        <div class="roulette-stage">
+          <div class="roulette-marker" aria-hidden="true"></div>
+          <div class="roulette-track ${ctx.rouletteSpinning ? "is-spinning" : ""}" id="eco-roulette-track" style="transform:translateX(${ctx.rouletteOffsetPx || 0}px)">
+            ${reelHtml}
+          </div>
+        </div>
+        <div class="eco-mg-actions">
+          <button type="button" class="btn btn-primary" id="btn-eco-spin-roulette" ${ctx.rouletteSpinning ? "disabled" : ""}>
+            ${ctx.rouletteSpinning ? "Girando…" : "🎰 Girar Ruleta"}
+          </button>
+          ${ctx.lastRouletteResult ? `<span class="eco-result-banner is-win">🎉 Premio: <strong>${esc(ctx.lastRouletteResult)}</strong></span>` : ""}
+        </div>
+        <details class="fb-guide" style="margin-top:10px">
+          <summary>📊 Tabla de probabilidades (4 rarezas · 10 premios)</summary>
+          <div class="eco-prob-grid">
+            ${ROULETTE_PRIZES.map((p) => {
+              const r = ROULETTE_RARITIES[p.rarity];
+              return `<div class="eco-prob-row"><span style="color:${r.color};font-weight:700">${r.label}</span><span>${esc(p.name)}</span><code>${p.weight}%</code></div>`;
+            }).join("")}
+          </div>
+        </details>
+      </section>
+
+      <div class="two-col-grid">
+        <!-- 2. Rasca y Gana -->
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🎫 Rasca y Gana</h2>
+              <p class="card-desc">Consigue 3 Pokémon iguales · Tickets guardados entre días</p>
+            </div>
+            <span class="meta-pill">Tienes: ${eco.scratchTickets}</span>
+          </div>
+          <div class="eco-scratch-buy-row">
+            <input type="number" id="eco-scratch-qty" class="text-input" value="1" min="1" max="99" style="width:74px" />
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-buy-scratch">Comprar (₽ ${cfg.scratchCost}/u)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-eco-use-scratch" ${eco.scratchTickets > 0 ? "" : "disabled"}>🎫 Rascar ticket</button>
+          </div>
+          ${scratchHtml}
+          <details class="fb-guide" style="margin-top:10px">
+            <summary>📊 Símbolos y premios (3.9% sin premio)</summary>
+            <div class="eco-prob-grid">
+              ${SCRATCH_PRIZES.map(
+                (s) =>
+                  `<div class="eco-prob-row"><strong>${esc(s.label)}</strong><span>${s.kind === "coins" ? `₽ ${s.amount}` : `${s.amount} ítem(s) sorpresa`}</span><code>${s.pct}%</code></div>`
+              ).join("")}
+            </div>
+          </details>
+        </section>
+
+        <!-- 3. Gachapón -->
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🔮 Gachapón (200 Cápsulas)</h2>
+              <p class="card-desc">Colecciona letras Z/C/B/A/S, cámbialas por ₽ o fusiónalas hacia arriba</p>
+            </div>
+            <span class="meta-pill">Cápsulas: ${eco.gachaPool.remaining}/${eco.gachaPool.total}</span>
+          </div>
+          <div class="gacha-stage">
+            <div class="gacha-ball ${g?.isMasterBall ? "is-master" : ""}">${g ? g.letter : "?"}</div>
+            <div>
+              <strong>${g ? `¡Cápsula rango ${g.letter} (${g.label})!` : "Listo para girar"}</strong>
+              <div class="dd-sub">${g?.isMasterBall ? "¡Salió una Master Ball morada!" : `Coste por tirada: ₽ ${cfg.gachaCost}`}</div>
+            </div>
+          </div>
+          <div class="eco-mg-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-eco-spin-gacha" ${eco.gachaPool.remaining > 0 ? "" : "disabled"}>
+              🔮 Tirar Gachapón (₽ ${cfg.gachaCost})
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-refill-gacha">🔄 Reponer cápsulas</button>
+          </div>
+          <div class="gacha-letters-grid">${lettersHtml}</div>
+        </section>
+      </div>
+    </div>
+  `;
+}
+
+function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
+  const esc = _ecoUiEsc;
+  const eco = ctx.locke.economy;
+  const dc = eco.dailyChallenge;
+  const day = getUtcDayKey();
+  const mode = ctx.dailyMode || "classic";
+  const targetSp = ctx.dailyTargets?.[mode];
+  const modeState = dc.modes[mode] || { guesses: [], solved: false };
+  const solvedTotal = ["classic", "pixel", "pokedex", "silhouette"].filter((k) => dc.modes[k]?.solved).length;
+  const canClaimDaily = solvedTotal === 4 && !dc.claimed;
+
+  const modeDefs = [
+    { id: "classic", label: "🧩 Clásico" },
+    { id: "pixel", label: "👾 Pixel" },
+    { id: "pokedex", label: "📖 Pokédex" },
+    { id: "silhouette", label: "👤 Silueta" },
+  ];
+
+  const wrongCount = modeState.solved ? Math.max(0, modeState.guesses.length - 1) : modeState.guesses.length;
+  let clueHtml = "";
+  if (mode === "pixel" && targetSp) {
+    const pxLevel = modeState.solved ? 1 : Math.max(1, 20 - wrongCount * 3);
+    const scaleDown = Math.max(0.14, Math.min(1, 1 / pxLevel));
+    clueHtml = `
+      <div class="pixel-stage">
+        <div class="pixel-sprite-wrap ${ctx.pixelColor ? "" : "is-bw"}">
+          <img
+            data-eco-sp="${esc(targetSp.id)}"
+            alt="Reto Pixel"
+            class="pixel-target-img"
+            style="filter:${modeState.solved ? "none" : `blur(${Math.max(0, 12 - wrongCount * 2)}px) contrast(1.4)`};transform:scale(${modeState.solved ? 1 : (1 / Math.max(0.7, scaleDown * 4)).toFixed(2)});"
+          />
+        </div>
+        <label class="check-inline">
+          <input type="checkbox" id="chk-eco-pixel-color" ${ctx.pixelColor ? "checked" : ""} />
+          Mostrar colores (desmarca para modo difícil B/N)
+        </label>
+      </div>
+    `;
+  } else if (mode === "pokedex" && targetSp) {
+    clueHtml = `
+      <div class="pokedex-clue-box">
+        <p>${esc(ctx.dailyPokedexClue || "Cargando entrada de la Pokédex…")}</p>
+      </div>
+    `;
+  } else if (mode === "silhouette" && targetSp) {
+    const zoom = modeState.solved ? 1 : Math.max(1, 3.2 - wrongCount * 0.45);
+    clueHtml = `
+      <div class="silhouette-stage">
+        <img
+          data-eco-sp="${esc(targetSp.id)}"
+          alt="Reto Silueta"
+          class="silhouette-img ${modeState.solved ? "is-revealed" : ""}"
+          style="transform:scale(${zoom.toFixed(2)})"
+        />
+      </div>
+    `;
+  }
+
+  // Pistas progresivas en modos Pixel/Pokédex/Silueta
+  const hintsHtml =
+    mode !== "classic" && targetSp
+      ? `<div class="daily-hints-row">
+          ${wrongCount >= 1 || modeState.solved ? `<span class="meta-pill">Gen ${targetSp.gen}</span>` : `<span class="meta-pill dash-muted">Pista 1 tras 1 fallo</span>`}
+          ${wrongCount >= 2 || modeState.solved ? `<span class="meta-pill">${esc(targetSp.types.join(" / "))}</span>` : `<span class="meta-pill dash-muted">Pista 2 tras 2 fallos</span>`}
+          ${wrongCount >= 3 || modeState.solved ? `<span class="meta-pill">BST ${targetSp.bst} · ${targetSp.heightm} m</span>` : `<span class="meta-pill dash-muted">Pista 3 tras 3 fallos</span>`}
+        </div>`
+      : "";
+
+  let guessesHtml = "";
+  if (mode === "classic") {
+    if (modeState.guesses.length > 0 && targetSp) {
+      guessesHtml = `
+        <div class="pokedle-wrap">
+          <table class="pokedle-table">
+            <thead>
+              <tr><th>Pokémon</th><th>Gen</th><th>Tipo 1</th><th>Tipo 2</th><th>Etapa</th><th>BST</th><th>Altura</th><th>Peso</th></tr>
+            </thead>
+            <tbody>
+              ${modeState.guesses
+                .slice()
+                .reverse()
+                .map((gid) => {
+                  const gs = ctx.byId.get(gid);
+                  if (!gs) return "";
+                  const cmp = compareClassicGuess(gs, targetSp, ctx.byId);
+                  const arrow = (d) => (d === "up" ? " ▲" : d === "down" ? " ▼" : "");
+                  return `
+                    <tr>
+                      <td class="pokedle-cell is-poke"><img data-eco-sp="${esc(gs.id)}" alt="" /><span>${esc(gs.name)}</span></td>
+                      <td class="pokedle-cell is-${cmp.gen.state}">${cmp.gen.val}${arrow(cmp.gen.dir)}</td>
+                      <td class="pokedle-cell is-${cmp.type1.state}">${_ecoUiAttachTypeChip(cmp.type1.val)}</td>
+                      <td class="pokedle-cell is-${cmp.type2.state}">${_ecoUiAttachTypeChip(cmp.type2.val)}</td>
+                      <td class="pokedle-cell is-${cmp.stage.state}">${cmp.stage.val}${arrow(cmp.stage.dir)}</td>
+                      <td class="pokedle-cell is-${cmp.bst.state}">${cmp.bst.val}${arrow(cmp.bst.dir)}</td>
+                      <td class="pokedle-cell is-${cmp.heightm.state}">${cmp.heightm.val}m${arrow(cmp.heightm.dir)}</td>
+                      <td class="pokedle-cell is-${cmp.weightkg.state}">${cmp.weightkg.val}kg${arrow(cmp.weightkg.dir)}</td>
+                    </tr>
+                  `;
+                })
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+  } else if (modeState.guesses.length > 0) {
+    guessesHtml = `
+      <div class="wheel-tags" style="margin-top:8px">
+        ${modeState.guesses
+          .slice()
+          .reverse()
+          .map((gid) => {
+            const gs = ctx.byId.get(gid);
+            const ok = targetSp && gid === targetSp.id;
+            return `<span class="wheel-tag ${ok ? "is-win-tag" : ""}">${ok ? "✅" : "✕"} ${esc(gs ? gs.name : gid)}</span>`;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  const visibleMissions = ctx.showCompletedMissions
+    ? missionsRows
+    : missionsRows.filter((r) => !r.claimed || r.claimable);
+
+  const missionsHtml =
+    visibleMissions.length === 0
+      ? `<p class="card-desc">¡Todas las misiones están completadas y canjeadas!</p>`
+      : visibleMissions
+          .map((r) => {
+            const m = r.mission;
+            const pct = Math.min(100, Math.round((Math.min(r.current, r.target) / Math.max(1, r.target)) * 100));
+            return `
+              <div class="auto-mission-row ${r.claimable ? "is-claimable" : r.claimed ? "is-claimed" : ""}">
+                <div class="auto-mission-body">
+                  <div class="auto-mission-head">
+                    <strong>${esc(m.title)}</strong>
+                    ${m.repeatable ? `<span class="meta-pill">Repetible</span>` : ""}
+                    <span class="mission-pts-pill">🎁 ${esc(m.reward.label)}</span>
+                  </div>
+                  <div class="dd-sub">${esc(m.desc)}</div>
+                  <div class="dash-bar-track" style="margin-top:6px;max-width:340px">
+                    <div class="dash-bar-fill ${r.met ? "is-ok" : "is-accent"}" style="width:${pct}%"></div>
+                  </div>
+                  <small class="dd-sub">${m.repeatable ? `Disponibles: ${r.current} · Canjeadas: ${r.claimedCount}` : `${Math.min(r.current, r.target)} / ${r.target}`}</small>
+                </div>
+                <div>
+                  ${
+                    r.claimable
+                      ? `<button type="button" class="btn btn-primary btn-sm" data-eco-claim-mission="${esc(m.id)}">🎁 Canjear</button>`
+                      : r.claimed
+                      ? `<span class="meta-pill guide-active-pill">✓ Canjeada</span>`
+                      : `<span class="meta-pill">En curso</span>`
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+  return `
+    <div class="eco-minigames-stack">
+      <!-- Reto Diario -->
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🧩 Reto Diario (${solvedTotal}/4 completadas · UTC ${esc(day)})</h2>
+            <p class="card-desc">Adivina los 4 Pokémon del día con intentos ilimitados para reclamar ₽ ${eco.config.coinsPerDaily}</p>
+          </div>
+          ${
+            canClaimDaily
+              ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-claim-daily">🎁 Reclamar ₽ ${eco.config.coinsPerDaily}</button>`
+              : dc.claimed
+              ? `<span class="meta-pill guide-active-pill">✓ Premio reclamado hoy</span>`
+              : `<span class="meta-pill">Premio: ₽ ${eco.config.coinsPerDaily}</span>`
+          }
+        </div>
+
+        <div class="daily-modes-bar">
+          ${modeDefs
+            .map(
+              (md) =>
+                `<button type="button" class="mini-btn ${mode === md.id ? "active" : ""}" data-eco-daily-mode="${md.id}">${md.label} ${dc.modes[md.id]?.solved ? "✅" : ""}</button>`
+            )
+            .join("")}
+        </div>
+
+        ${clueHtml}
+        ${hintsHtml}
+
+        ${
+          modeState.solved && targetSp
+            ? `<div class="eco-result-banner is-win" style="margin-top:10px">🎉 ¡Acertaste! Era <strong>${esc(targetSp.name)}</strong> (${modeState.guesses.length} intento(s)).</div>`
+            : `<div class="qa-search-wrap eco-daily-search">
+                <input type="text" id="eco-daily-input" class="text-input" placeholder="Escribe un Pokémon para probar…" autocomplete="off" />
+                <div id="eco-daily-dd" class="search-dropdown hidden"></div>
+              </div>`
+        }
+
+        ${guessesHtml}
+      </section>
+
+      <!-- 12 Misiones Autoverificadas -->
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🎯 Misiones Autoverificadas (12 retos PokéLocke)</h2>
+            <p class="card-desc">Se verifican automáticamente con tu Equipo, PC, Medallas, Shinies, Motes e Intercambios.</p>
+          </div>
+          <label class="check-inline">
+            <input type="checkbox" id="chk-eco-show-completed" ${ctx.showCompletedMissions ? "checked" : ""} />
+            Mostrar completadas
+          </label>
+        </div>
+        <div class="auto-missions-list">${missionsHtml}</div>
+      </section>
+    </div>
+  `;
+}
+
+function _ecoUiRenderTrades(ctx) {
+  const esc = _ecoUiEsc;
+  const eco = ctx.locke.economy;
+  const living = [...ctx.locke.team, ...ctx.locke.pc];
+  const tradeMode = ctx.tradeMode || "direct";
+  const poolLabel =
+    eco.config.mysteryPoolMode === "similar_bst"
+      ? "Stats parecidas (BST)"
+      : eco.config.mysteryPoolMode === "base_only"
+      ? "Solo formas base"
+      : "Cualquiera (aleatorio)";
+
+  const monOpts = living
+    .map((m) => {
+      const sp = ctx.byId.get(m.speciesId);
+      const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
+      return `<option value="${esc(m.uid)}">${esc(nm)} · Nv.${m.level || 5}</option>`;
+    })
+    .join("");
+
+  const dirTok = getAvailableTradeTokens(eco, "direct");
+  const mysTok = getAvailableTradeTokens(eco, "mystery");
+  const freeMode = !eco.config.tradesUseTokens;
+
+  // Incoming & active Firebase trades
+  const mySlug = ctx.mySlug || "";
+  const allOnlineTrades = Object.values(ctx.roomTrades || {});
+  const pendingDirect = allOnlineTrades.filter(
+    (t) => t && t.kind === "direct" && t.status === "open" && (t.fromSlug === mySlug || t.toSlug === mySlug)
+  );
+  const peers = Object.values(ctx.roomPlayers || {}).filter((p) => p && p.slug !== mySlug);
+
+  const onlineBanners = pendingDirect
+    .map((t) => {
+      const isFromMe = t.fromSlug === mySlug;
+      const myOffer = isFromMe ? t.fromMon : t.toMon;
+      const otherOffer = isFromMe ? t.toMon : t.fromMon;
+      const myConf = isFromMe ? t.fromConfirmed : t.toConfirmed;
+      const otherConf = isFromMe ? t.toConfirmed : t.fromConfirmed;
+      const otherName = isFromMe ? t.toName : t.fromName;
+      const warnOneSided = (Boolean(myOffer) !== Boolean(otherOffer)) && (myOffer || otherOffer);
+      return `
+        <div class="trade-active-box">
+          <div class="trade-active-head">
+            <strong>🤝 Intercambio activo con ${esc(otherName)}</strong>
+            <button type="button" class="mini-btn" data-trade-cancel="${esc(t.id)}">✕ Cancelar</button>
+          </div>
+          <div class="trade-neg-grid">
+            <div class="trade-side-card">
+              <span class="block-label">Tu oferta ${myConf ? "✅" : "⏳"}</span>
+              <select class="select-input" data-trade-pick-offer="${esc(t.id)}">
+                <option value="">(Sin Pokémon / Donar)</option>
+                ${living
+                  .map((m) => {
+                    const sp = ctx.byId.get(m.speciesId);
+                    const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
+                    return `<option value="${esc(m.uid)}" ${myOffer?.uid === m.uid ? "selected" : ""}>${esc(nm)} Nv.${m.level || 5}</option>`;
+                  })
+                  .join("")}
+              </select>
+            </div>
+            <div class="trade-side-card">
+              <span class="block-label">Oferta de ${esc(otherName)} ${otherConf ? "✅" : "⏳"}</span>
+              <div class="trade-peer-offer">
+                ${
+                  otherOffer
+                    ? `<img data-eco-sp="${esc(otherOffer.speciesId)}" alt="" class="dash-gy-sprite" /><strong>${esc(otherOffer.nickname || ctx.byId.get(otherOffer.speciesId)?.name || otherOffer.speciesId)} Nv.${otherOffer.level || 5}</strong>`
+                    : `<span class="card-desc">Aún sin elegir Pokémon</span>`
+                }
+              </div>
+            </div>
+          </div>
+          ${
+            warnOneSided
+              ? `<div class="trade-warning-box">⚠️ Oferta unilateral: uno de los dos no ha puesto Pokémon (se comportará como donación).</div>`
+              : ""
+          }
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              data-trade-confirm="${esc(t.id)}"
+              ${(!myOffer && !otherOffer) || myConf ? "disabled" : ""}
+            >
+              ${myConf ? "Esperando confirmación rival…" : "✅ Confirmar intercambio"}
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  let panelHtml = "";
+  if (tradeMode === "direct") {
+    panelHtml = `
+      <div class="trade-panel">
+        <p class="card-desc">Intercambio 1 a 1 con un colega (online vía Firebase o simulador local offline). Cambiar una oferta reinicia ambas confirmaciones.</p>
+        ${onlineBanners}
+        ${
+          ctx.isOnline && peers.length > 0
+            ? `<div class="trade-form-row">
+                <select id="trade-direct-peer" class="select-input">
+                  ${peers.map((p) => `<option value="${esc(p.slug)}">${esc(p.name || p.slug)}</option>`).join("")}
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-trade-propose-online" ${dirTok <= 0 ? "disabled" : ""}>
+                  🤝 Proponer intercambio ${freeMode ? "(Sin tokens)" : "(1 token)"}
+                </button>
+              </div>`
+            : `<div class="trade-offline-box">
+                <span class="block-label">Simulador local de Intercambio Directo</span>
+                <div class="trade-form-row">
+                  <select id="trade-local-give" class="select-input">
+                    ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
+                  </select>
+                  <div class="qa-search-wrap">
+                    <input type="text" id="trade-local-receive" class="text-input" placeholder="Pokémon recibido…" autocomplete="off" />
+                    <div id="trade-local-dd" class="search-dropdown hidden"></div>
+                  </div>
+                  <input type="number" id="trade-local-level" class="text-input" value="25" min="1" max="100" style="width:74px" title="Nivel recibido" />
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-trade-direct-local" ${living.length === 0 || dirTok <= 0 ? "disabled" : ""}>
+                    🤝 Completar intercambio
+                  </button>
+                </div>
+              </div>`
+        }
+      </div>
+    `;
+  } else if (tradeMode === "mystery") {
+    const lm = ctx.lastMysteryResult;
+    panelHtml = `
+      <div class="trade-panel">
+        <div class="trade-meta-row">
+          <span class="meta-pill">Pool actual: <strong>${poolLabel}</strong></span>
+          <span class="meta-pill">Sin legendarios ni singulares</span>
+          <span class="meta-pill">Mismo nivel y mote</span>
+        </div>
+        <div class="trade-form-row">
+          <select id="trade-mystery-mon" class="select-input">
+            ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-trade-mystery-go" ${living.length === 0 || mysTok <= 0 ? "disabled" : ""}>
+            🎲 Intercambiar ahora ${freeMode ? "(Sin tokens)" : "(1 token)"}
+          </button>
+        </div>
+        ${
+          lm
+            ? `<div class="eco-result-banner is-win" style="margin-top:10px;display:flex;align-items:center;gap:10px">
+                <img data-eco-sp="${esc(lm.got.speciesId)}" alt="" class="dash-gy-sprite" />
+                <span>Entregaste <strong>${esc(lm.gaveName)}</strong> y recibiste <strong>${esc(lm.gotName)} Nv.${lm.got.level}</strong>${lm.got.nickname ? ` ("${esc(lm.got.nickname)}")` : ""} · Hab.: <em>${esc(lm.got.ability)}</em></span>
+              </div>`
+            : ""
+        }
+      </div>
+    `;
+  } else {
+    panelHtml = `
+      <div class="trade-panel">
+        <p class="card-desc">Envía un Pokémon como regalo unilateral. Marca la casilla si cumple la carta <strong>Generoso / Altruista</strong> para enviarlo gratis (0 tokens).</p>
+        <div class="trade-form-row">
+          <select id="trade-donate-mon" class="select-input">
+            ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
+          </select>
+          <select id="trade-donate-target" class="select-input">
+            ${
+              ctx.isOnline && peers.length > 0
+                ? peers.map((p) => `<option value="${esc(p.slug)}">${esc(p.name || p.slug)}</option>`).join("")
+                : `<option value="local_peer">Colega (registro local)</option>`
+            }
+          </select>
+        </div>
+        <label class="check-inline" style="margin:8px 0">
+          <input type="checkbox" id="chk-trade-donate-card" />
+          Cumple carta Generoso / Altruista (Gratis · 0 tokens)
+        </label>
+        <div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-trade-donate-go" ${living.length === 0 ? "disabled" : ""}>
+            🎁 Donar Pokémon
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <section class="card section-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">🔄 Centro de Intercambios Web</h2>
+          <p class="card-desc">Prioridad de gasto: token específico → token general. Configura si gastan tokens desde Tienda → ⚙️ Configurar.</p>
+        </div>
+        <span class="meta-pill">${freeMode ? "🟢 Sin tokens (gratis)" : `🎟️ ${eco.tokens.general} Gen · ${eco.tokens.direct} Dir · ${eco.tokens.mystery} Mist`}</span>
+      </div>
+
+      <div class="daily-modes-bar">
+        <button type="button" class="mini-btn ${tradeMode === "direct" ? "active" : ""}" data-eco-trade-mode="direct">🤝 Directo</button>
+        <button type="button" class="mini-btn ${tradeMode === "mystery" ? "active" : ""}" data-eco-trade-mode="mystery">🎲 Intercambio Misterioso</button>
+        <button type="button" class="mini-btn ${tradeMode === "donate" ? "active" : ""}" data-eco-trade-mode="donate">🎁 Donar</button>
+      </div>
+
+      ${panelHtml}
+
+      ${
+        eco.tradeHistory.length > 0
+          ? `<hr class="divider" />
+             <span class="block-label">🕘 Historial de intercambios (${eco.tradeHistory.length})</span>
+             <div class="eco-log-list">${eco.tradeHistory
+               .slice(0, 20)
+               .map((h) => `<div class="eco-log-row"><span>${esc(h.text)}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
+               .join("")}</div>`
+          : ""
+      }
+    </section>
+  `;
+}
+
+export function renderEconomyHub(container, ctx) {
+  if (!container || !ctx) return;
+  const missionsRows = evaluateAutoMissions(ctx.locke, ctx.byId);
+  const mySlug = ctx.mySlug || "";
+  const incomingTradesCount = Object.values(ctx.roomTrades || {}).filter(
+    (t) => t && t.kind === "direct" && t.status === "open" && t.toSlug === mySlug
+  ).length;
+
+  let bodyHtml = "";
+  if (ctx.subtab === "shop") bodyHtml = _ecoUiRenderShop(ctx);
+  else if (ctx.subtab === "inventory") bodyHtml = _ecoUiRenderInventory(ctx);
+  else if (ctx.subtab === "minigames") bodyHtml = _ecoUiRenderMinigames(ctx);
+  else if (ctx.subtab === "missions") bodyHtml = _ecoUiRenderMissionsAndDaily(ctx, missionsRows);
+  else if (ctx.subtab === "trades") bodyHtml = _ecoUiRenderTrades(ctx);
+
+  container.innerHTML = _ecoUiRenderWalletAndTabs(ctx, missionsRows, incomingTradesCount) + bodyHtml;
+  _ecoUiAttachSprites(container, ctx.byId, ctx.attachSprite);
+
+  // Sub-tab switches
+  container.querySelectorAll("[data-eco-subtab]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onSubtab?.(btn.dataset.ecoSubtab));
+  });
+
+  // Shop handlers
+  container.querySelectorAll("[data-eco-pocket]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onShopPocket?.(btn.dataset.ecoPocket));
+  });
+  container.querySelector("#eco-shop-search")?.addEventListener("input", (e) => {
+    ctx.onShopQuery?.(e.target.value);
+  });
+  container.querySelector("#btn-eco-toggle-history")?.addEventListener("click", () => ctx.onToggleHistory?.());
+  container.querySelector("#btn-eco-toggle-cfg")?.addEventListener("click", () => ctx.onToggleConfig?.());
+  container.querySelector("#btn-eco-reset-cfg")?.addEventListener("click", () => ctx.onResetConfig?.());
+  container.querySelectorAll("[data-eco-cfg]").forEach((inp) => {
+    inp.addEventListener("change", () => ctx.onConfigChange?.(inp.dataset.ecoCfg, inp.type === "number" ? Number(inp.value) : inp.value));
+  });
+  container.querySelectorAll("[data-eco-cfg-chk]").forEach((chk) => {
+    chk.addEventListener("change", () => ctx.onConfigChange?.(chk.dataset.ecoCfgChk, chk.checked));
+  });
+  container.querySelectorAll("[data-eco-preview]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onPreviewItem?.(btn.dataset.ecoPreview));
+  });
+  container.querySelectorAll("[data-eco-buy]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onBuyItem?.(btn.dataset.ecoBuy));
+  });
+
+  // Inventory handlers
+  container.querySelector("#chk-eco-show-used")?.addEventListener("change", (e) => ctx.onToggleShowUsed?.(e.target.checked));
+  container.querySelectorAll("[data-inv-act]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onInventoryAction?.(btn.dataset.invAct, btn.dataset.invUid));
+  });
+  container.querySelector("#btn-eco-egg-tap")?.addEventListener("click", () => ctx.onEggTap?.());
+  container.querySelector("#btn-eco-egg-claim")?.addEventListener("click", () => ctx.onEggClaim?.());
+  container.querySelector("#btn-eco-cancel-action")?.addEventListener("click", () => ctx.onCancelInvModal?.());
+  container.querySelectorAll("[data-eco-choose-val]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onPickPoolChoice?.(btn.dataset.ecoChooseVal, btn.dataset.ecoChooseLabel));
+  });
+  container.querySelectorAll("[data-eco-pick-mon]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onPickInvMon?.(btn.dataset.ecoPickMon));
+  });
+
+  // Minigames handlers
+  container.querySelector("#btn-eco-spin-roulette")?.addEventListener("click", () => ctx.onSpinRoulette?.());
+  container.querySelector("#btn-eco-buy-scratch")?.addEventListener("click", () => {
+    const qty = Math.max(1, Math.min(99, Number(container.querySelector("#eco-scratch-qty")?.value) || 1));
+    ctx.onBuyScratch?.(qty);
+  });
+  container.querySelector("#btn-eco-use-scratch")?.addEventListener("click", () => ctx.onUseScratch?.());
+  container.querySelectorAll("[data-eco-scratch-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onScratchReveal?.(Number(btn.dataset.ecoScratchIdx)));
+  });
+  container.querySelector("#btn-eco-scratch-all")?.addEventListener("click", () => ctx.onScratchRevealAll?.());
+  container.querySelector("#btn-eco-spin-gacha")?.addEventListener("click", () => ctx.onSpinGacha?.());
+  container.querySelector("#btn-eco-refill-gacha")?.addEventListener("click", () => ctx.onRefillGacha?.());
+  container.querySelectorAll("[data-gacha-exchange]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onGachaExchange?.(btn.dataset.gachaExchange));
+  });
+  container.querySelectorAll("[data-gacha-fuse]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onGachaFuse?.(btn.dataset.gachaFuse));
+  });
+
+  // Missions & Daily Challenge handlers
+  container.querySelector("#chk-eco-show-completed")?.addEventListener("change", (e) => ctx.onToggleCompletedMissions?.(e.target.checked));
+  container.querySelectorAll("[data-eco-claim-mission]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onClaimMission?.(btn.dataset.ecoClaimMission));
+  });
+  container.querySelectorAll("[data-eco-daily-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onDailyMode?.(btn.dataset.ecoDailyMode));
+  });
+  container.querySelector("#chk-eco-pixel-color")?.addEventListener("change", (e) => ctx.onPixelColorToggle?.(e.target.checked));
+  container.querySelector("#btn-eco-claim-daily")?.addEventListener("click", () => ctx.onClaimDaily?.());
+
+  const dailyInput = container.querySelector("#eco-daily-input");
+  const dailyDd = container.querySelector("#eco-daily-dd");
+  if (dailyInput && dailyDd && ctx.attachSpeciesPicker) {
+    const usedIds = new Set(ctx.locke.economy.dailyChallenge.modes[ctx.dailyMode || "classic"]?.guesses || []);
+    ctx.attachSpeciesPicker(dailyInput, dailyDd, usedIds, (sp) => {
+      ctx.onDailyGuess?.(sp);
+    });
+  }
+
+  // Trades handlers
+  container.querySelectorAll("[data-eco-trade-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onTradeMode?.(btn.dataset.ecoTradeMode));
+  });
+  container.querySelector("#btn-trade-propose-online")?.addEventListener("click", () => {
+    const peerSlug = container.querySelector("#trade-direct-peer")?.value;
+    if (peerSlug) ctx.onProposeDirectOnline?.(peerSlug);
+  });
+  container.querySelectorAll("[data-trade-cancel]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onCancelTrade?.(btn.dataset.tradeCancel));
+  });
+  container.querySelectorAll("[data-trade-pick-offer]").forEach((sel) => {
+    sel.addEventListener("change", () => ctx.onUpdateTradeOffer?.(sel.dataset.tradePickOffer, sel.value));
+  });
+  container.querySelectorAll("[data-trade-confirm]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onConfirmTrade?.(btn.dataset.tradeConfirm));
+  });
+
+  const recInput = container.querySelector("#trade-local-receive");
+  const recDd = container.querySelector("#trade-local-dd");
+  if (recInput && recDd && ctx.attachSpeciesPicker) {
+    ctx.attachSpeciesPicker(recInput, recDd, new Set(), (sp) => {
+      ctx.onPickLocalTradeReceive?.(sp);
+      recInput.value = sp.name;
+    });
+  }
+  container.querySelector("#btn-trade-direct-local")?.addEventListener("click", () => {
+    const giveUid = container.querySelector("#trade-local-give")?.value;
+    const recvText = recInput?.value.trim() || "";
+    const recvLv = Math.max(1, Math.min(100, Number(container.querySelector("#trade-local-level")?.value) || 25));
+    ctx.onCompleteLocalDirectTrade?.(giveUid, recvText, recvLv);
+  });
+  container.querySelector("#btn-trade-mystery-go")?.addEventListener("click", () => {
+    const monUid = container.querySelector("#trade-mystery-mon")?.value;
+    if (monUid) ctx.onMysteryTrade?.(monUid);
+  });
+  container.querySelector("#btn-trade-donate-go")?.addEventListener("click", () => {
+    const monUid = container.querySelector("#trade-donate-mon")?.value;
+    const targetSlug = container.querySelector("#trade-donate-target")?.value;
+    const isCardFree = Boolean(container.querySelector("#chk-trade-donate-card")?.checked);
+    if (monUid) ctx.onDonateMon?.(monUid, targetSlug, isCardFree);
+  });
+}
