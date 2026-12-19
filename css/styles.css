@@ -3823,12 +3823,49 @@ body.arena-wide main.container {
 /* =========================================================
  * ARENA SHOWDOWN MOVE ANIMATIONS (FX LAYER + SPRITE KEYFRAMES)
  * ========================================================= */
+.ps-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 17;
+}
+
 .ps-fx-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 18;
   overflow: hidden;
+}
+
+@keyframes ps-stage-tremor {
+  0%, 100% { transform: translate(0, 0); }
+  14% { transform: translate(-7px, 4px); }
+  28% { transform: translate(7px, -4px); }
+  42% { transform: translate(-6px, -3px); }
+  56% { transform: translate(6px, 3px); }
+  70% { transform: translate(-4px, 2px); }
+  84% { transform: translate(3px, -2px); }
+}
+
+.ps-stage-shake {
+  animation: ps-stage-tremor 0.44s ease-out;
+}
+
+.ps-stage-flash {
+  position: absolute;
+  inset: 0;
+  background: var(--stage-flash-color, #ffffff);
+  pointer-events: none;
+  animation: ps-stage-flash-anim 0.36s ease-out forwards;
+}
+
+@keyframes ps-stage-flash-anim {
+  0% { opacity: 0.42; }
+  40% { opacity: 0.16; }
+  100% { opacity: 0; }
 }
 
 /* Physical Attack Lunge */

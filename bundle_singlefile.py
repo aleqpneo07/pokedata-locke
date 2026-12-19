@@ -37,6 +37,7 @@ JS_ORDER = [
     "js/saveParser.js",
     "js/firebaseSync.js",
     "js/battleEngine.js",
+    "js/modules/battleAnimations.js",
     "js/app.js",
 ]
 

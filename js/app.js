@@ -135,6 +135,12 @@ import {
 import { renderEconomyHub } from "./modules/economyView.js";
 import { renderHomeView, renderChangelogView } from "./modules/homeAndChangelogView.js";
 import {
+  preloadBattleFxSprites,
+  playArenaMoveAnimation,
+  playArenaEventAnimation,
+  clearArenaAnimations,
+} from "./modules/battleAnimations.js";
+import {
   SHOWDOWN_FORMATS,
   SIDE_COND_ES,
   toShowdownSpriteId,
@@ -5963,44 +5969,52 @@ function triggerSpriteAnim(zoneId, animClass, durationMs = 480) {
   }
 }
 
-function playArenaFx(ev) {
+function playArenaFx(ev, rawLine = "") {
   if (!ev) return;
   const amGuest = state.arena.role === "guest";
   const isMe = (amGuest && ev.side === "p2") || (!amGuest && ev.side === "p1");
   const mePos = { left: "26%", top: "68%" };
   const oppPos = { left: "74%", top: "36%" };
   const selfPos = isMe ? mePos : oppPos;
-  const targetPos = isMe ? oppPos : mePos;
   const selfZone = isMe ? "arena-me-zone" : "arena-opp-zone";
+  const parts = rawLine ? String(rawLine).split("|") : [];
 
   if (ev.type === "move") {
     const color = TYPE_META[ev.moveType]?.color || "#3b82f6";
+    const rawMoveName = parts[1] === "move" ? (parts[3] || "") : "";
+    let moveId = rawMoveName.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!moveId && ev.moveName && Array.isArray(state.moves)) {
+      const lowerEs = String(ev.moveName).toLowerCase();
+      const found = state.moves.find(
+        (m) => String(m.nameEs || "").toLowerCase() === lowerEs || String(m.name || "").toLowerCase() === lowerEs
+      );
+      if (found) moveId = found.id;
+    }
     spawnFxNode(
       "ps-fx-float is-move",
       { left: selfPos.left, top: isMe ? "52%" : "22%", "--fx-color": color },
       ev.moveName || "",
       900
     );
-    if (ev.moveCat === "Physical") {
+    const profile = playArenaMoveAnimation({
+      moveId,
+      moveName: ev.moveName || rawMoveName,
+      moveType: ev.moveType || "Normal",
+      moveCat: ev.moveCat || "Physical",
+      isMe,
+      color,
+    });
+    if (ev.moveCat === "Physical" && !profile?.noLunge) {
       triggerSpriteAnim(selfZone, isMe ? "ps-anim-lunge-me" : "ps-anim-lunge-opp", 440);
-      setTimeout(() => {
-        spawnFxNode("ps-fx-burst", { left: targetPos.left, top: targetPos.top, "--fx-color": color }, "", 500);
-      }, 170);
-    } else if (ev.moveCat === "Special") {
-      spawnFxNode(
-        `ps-fx-proj ${isMe ? "me-to-opp" : "opp-to-me"}`,
-        { "--fx-color": color },
-        "",
-        480
-      );
-      setTimeout(() => {
-        spawnFxNode("ps-fx-burst", { left: targetPos.left, top: targetPos.top, "--fx-color": color }, "", 500);
-      }, 310);
-    } else {
-      spawnFxNode("ps-fx-ring", { left: selfPos.left, top: selfPos.top, "--fx-color": color }, "", 640);
     }
+  } else if (ev.type === "switch") {
+    playArenaEventAnimation({ type: "switch", isMe });
+  } else if (ev.type === "hazard") {
+    const hazardName = parts[1] === "-sidestart" ? String(parts[3] || "").replace(/^move:\s*/i, "").trim() : "";
+    playArenaEventAnimation({ type: "hazard", isMe, hazardName });
   } else if (ev.type === "damage") {
     triggerSpriteAnim(selfZone, "ps-anim-hit", 460);
+    playArenaEventAnimation({ type: "damage", isMe });
     const reasonTag = ev.reason ? ` (${ev.reason})` : "";
     spawnFxNode(
       "ps-fx-float is-dmg",
@@ -6009,7 +6023,7 @@ function playArenaFx(ev) {
       980
     );
   } else if (ev.type === "heal") {
-    spawnFxNode("ps-fx-ring", { left: selfPos.left, top: selfPos.top, "--fx-color": "#22c55e" }, "", 640);
+    playArenaEventAnimation({ type: "heal", isMe });
     const reasonTag = ev.reason ? ` (${ev.reason})` : "";
     spawnFxNode(
       "ps-fx-float is-heal",
@@ -6019,12 +6033,7 @@ function playArenaFx(ev) {
     );
   } else if (ev.type === "boost") {
     const up = ev.dir === "up";
-    spawnFxNode(
-      "ps-fx-ring",
-      { left: selfPos.left, top: selfPos.top, "--fx-color": up ? "#3b82f6" : "#ef4444" },
-      "",
-      640
-    );
+    playArenaEventAnimation({ type: "boost", isMe, color: up ? "#3b82f6" : "#ef4444" });
     spawnFxNode(
       `ps-fx-float ${up ? "is-up" : "is-down"}`,
       { left: selfPos.left, top: isMe ? "54%" : "24%" },
@@ -6033,7 +6042,7 @@ function playArenaFx(ev) {
     );
   } else if (ev.type === "mega" || ev.type === "forme") {
     triggerSpriteAnim(selfZone, "ps-anim-mega", 780);
-    spawnFxNode("ps-fx-mega", { left: selfPos.left, top: selfPos.top }, "", 760);
+    playArenaEventAnimation({ type: "mega", isMe });
     spawnFxNode(
       "ps-fx-float is-up",
       { left: selfPos.left, top: isMe ? "48%" : "18%" },
@@ -6042,7 +6051,7 @@ function playArenaFx(ev) {
     );
   } else if (ev.type === "tera") {
     const color = TYPE_META[ev.teraType]?.color || "#a855f7";
-    spawnFxNode("ps-fx-burst", { left: selfPos.left, top: selfPos.top, "--fx-color": color }, "", 600);
+    playArenaEventAnimation({ type: "boost", isMe, color });
     spawnFxNode("ps-fx-float is-up", { left: selfPos.left, top: isMe ? "50%" : "20%" }, `💎 Tera`, 1000);
   } else if (ev.type === "ability") {
     spawnFxNode("ps-fx-ring", { left: selfPos.left, top: selfPos.top, "--fx-color": "#3b82f6" }, "", 640);
@@ -6062,6 +6071,8 @@ function playArenaFx(ev) {
     );
   } else if (ev.type === "faint") {
     triggerSpriteAnim(selfZone, "ps-anim-faint", 540);
+  } else if (ev.type === "crit" || ev.type === "supereffective") {
+    playArenaEventAnimation({ type: ev.type, isMe });
   }
 }
 
@@ -6261,8 +6272,10 @@ function pumpArenaPlayback() {
   // Fast-forward zero-delay metadata lines (poke, gametype, gen, upkeep, etc.)
   let stepRes = { fx: null, delayMs: 0 };
   let appliedAny = false;
+  let lastLine = "";
   while (idx < lines.length) {
     const line = lines[idx];
+    lastLine = line;
     idx += 1;
     stepRes = applyBattleProtocolLine(
       state.arena.displayView,
@@ -6280,7 +6293,12 @@ function pumpArenaPlayback() {
   if (appliedAny) {
     renderArenaDisplayView(state.arena.displayView);
     if (stepRes.fx) {
-      playArenaFx(stepRes.fx);
+      playArenaFx(stepRes.fx, lastLine);
+    } else if (lastLine && /^\|-(crit|supereffective)\|/.test(lastLine)) {
+      const lParts = lastLine.split("|");
+      const cmd = lParts[1] === "-crit" ? "crit" : "supereffective";
+      const side = String(lParts[2] || "").startsWith("p2") ? "p2" : "p1";
+      playArenaFx({ type: cmd, side }, lastLine);
     }
   } else {
     renderArenaDisplayView(state.arena.displayView);
@@ -6331,6 +6349,7 @@ function skipArenaPlayback() {
     state.arena.playbackIdx += 1;
   }
   state.arena.isPlaying = false;
+  clearArenaAnimations();
   $("btn-arena-skip-anim")?.classList.add("hidden");
   renderArenaDisplayView(state.arena.displayView);
   renderArenaControls();
@@ -6343,6 +6362,7 @@ function renderArenaBattlefield() {
       clearTimeout(state.arena.playbackTimer);
       state.arena.playbackTimer = null;
     }
+    clearArenaAnimations();
     state.arena.displayView = null;
     state.arena.playbackIdx = 0;
     state.arena.isPlaying = false;
@@ -7558,6 +7578,7 @@ function renderArenaTeambuilder() {
 }
 
 function initArenaShowdown() {
+  preloadBattleFxSprites();
   const fmtSel = $("arena-format");
   const tbPanel = $("arena-teambuilder-panel");
   fmtSel.innerHTML = SHOWDOWN_FORMATS.map(
@@ -10383,6 +10404,7 @@ async function init() {
       calcLockeDamage,
       getSaveParserContext,
       createShowdownBattleSession,
+      playArenaMoveAnimation,
       handleFirebaseBattleSync,
       sanitizeForFirebase,
       Bb2SaveFile,
