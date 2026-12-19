@@ -1,0 +1,33 @@
+{
+  "id": "emerald",
+  "name": "Pokémon Esmeralda (GBA)",
+  "region": "Hoenn",
+  "platform": "GBA",
+  "notes": "Curva clásica de Hoenn con foco en los líderes dobles Vito y Leti, Norman y la Liga de Plubio.",
+  "gyms": [
+    { "index": 0, "badge": "Piedra", "leader": "Petra", "city": "Ciudad Férrica", "type": "Roca", "cap": 15, "teamSize": 3, "tips": "Agua, Planta y Lucha limpian rápido; vigila Tumba Rocas." },
+    { "index": 1, "badge": "Puño", "leader": "Marcial", "city": "Pueblo Azuliza", "type": "Lucha", "cap": 19, "teamSize": 3, "tips": "Volador, Psíquico y Fantasma evitan sufrir demasiado ante Corpulencia." },
+    { "index": 2, "badge": "Dínamo", "leader": "Erico", "city": "Ciudad Malvalona", "type": "Eléctrico", "cap": 24, "teamSize": 4, "tips": "Tipo Tierra y Fuego son muy valiosos para neutralizar Acero/Eléctrico." },
+    { "index": 3, "badge": "Calor", "leader": "Candela", "city": "Pueblo Lavacalda", "type": "Fuego", "cap": 29, "teamSize": 4, "tips": "Cuidado con Sofoco bajo sol intenso; Agua, Tierra y Roca aguantan mejor." },
+    { "index": 4, "badge": "Equilibrio", "leader": "Norman", "city": "Ciudad Petalia", "type": "Normal", "cap": 31, "teamSize": 4, "tips": "Uno de los picos clásicos: Protección, Excavación o tipo Roca/Acero ayudan contra Imagen." },
+    { "index": 5, "badge": "Pluma", "leader": "Alana", "city": "Ciudad Arborada", "type": "Volador", "cap": 33, "teamSize": 5, "tips": "Hielo y Eléctrico brillan; vigila Danza Dragón y Terremoto." },
+    { "index": 6, "badge": "Mente", "leader": "Vito y Leti", "city": "Ciudad Algaria", "type": "Psíquico", "cap": 42, "teamSize": 4, "tips": "Combate doble: lleva Surf/Triturar/Siniestro para frenar sus combinaciones de sol y pantalla." },
+    { "index": 7, "badge": "Lluvia", "leader": "Galano", "city": "Arrecípolis", "type": "Agua", "cap": 46, "teamSize": 5, "tips": "Cuidado con Doble Equipo y Descanso; Eléctrico y Planta son clave." }
+  ],
+  "league": {
+    "cap": 58,
+    "eliteFour": [
+      { "name": "Sixto", "type": "Siniestro", "tips": "Lucha y Bicho funcionan muy bien; cuidado con Intimidación." },
+      { "name": "Fátima", "type": "Fantasma", "tips": "Siniestro y Fantasma dominan; vigila Rabia, Maldición y Presión." },
+      { "name": "Nívea", "type": "Hielo", "tips": "Fuego, Lucha y Acero rompen bien; cuidado con Explosión y Frío Polar." },
+      { "name": "Dracón", "type": "Dragón", "tips": "El tipo Hielo es la mejor arma contra su equipo ofensivo." }
+    ],
+    "champion": { "name": "Plubio", "type": "Agua", "tips": "Lleva al menos dos respuestas contra Agua y cobertura Hielo/Eléctrico/Planta." }
+  },
+  "keyBattles": [
+    { "name": "Rival (Ruta 110)", "location": "Ruta 110", "cap": 20, "note": "Famoso punto de corte temprano bajo la Vía Verde." },
+    { "name": "Rival (Ruta 119)", "location": "Ruta 119", "cap": 31, "note": "Combate antes del Instituto Meteorológico." },
+    { "name": "Magno (Guarida Magma)", "location": "Desfiladero", "cap": 39, "note": "Fuego y Siniestro; lleva Agua y Tierra." },
+    { "name": "Aquiles (Caverna Abisal)", "location": "Ruta 128", "cap": 43, "note": "Combate previo a la crisis climática de Hoenn." }
+  ]
+}

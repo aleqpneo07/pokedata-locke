@@ -1,0 +1,33 @@
+{
+  "id": "hgss",
+  "name": "HeartGold / SoulSilver (NDS)",
+  "region": "Johto / Kanto",
+  "platform": "NDS",
+  "notes": "Progresión principal de Johto hasta la Liga. Nota: puedes enfrentar a Yasmina y Fredo en distinto orden.",
+  "gyms": [
+    { "index": 0, "badge": "Céfiro", "leader": "Pegaso", "city": "Ciudad Malva", "type": "Volador", "cap": 13, "teamSize": 2, "tips": "Roca, Eléctrico y ataques neutros sólidos bastan; cuida Respiro." },
+    { "index": 1, "badge": "Colmena", "leader": "Antón", "city": "Pueblo Azalea", "type": "Bicho", "cap": 17, "teamSize": 3, "tips": "Fuego, Roca y Volador frenan muy bien Ida y Vuelta." },
+    { "index": 2, "badge": "Planicie", "leader": "Blanca", "city": "Ciudad Trigal", "type": "Normal", "cap": 19, "teamSize": 2, "tips": "El famoso pico inicial: Lucha, Roca o reducir precisión ayudan contra Desenrollar." },
+    { "index": 3, "badge": "Niebla", "leader": "Morti", "city": "Ciudad Iris", "type": "Fantasma", "cap": 25, "teamSize": 4, "tips": "Un tipo Normal bloquea Bola Sombra; cuidado con Hipnosis y Mal de Ojo." },
+    { "index": 4, "badge": "Tormenta", "leader": "Aníbal", "city": "Ciudad Orquídea", "type": "Lucha", "cap": 31, "teamSize": 2, "tips": "Volador, Psíquico y buenos tanques físicos ayudan contra Puño Certero." },
+    { "index": 5, "badge": "Mineral", "leader": "Yasmina", "city": "Ciudad Olivo", "type": "Acero", "cap": 35, "teamSize": 3, "tips": "Fuego, Agua y Tierra limpian con seguridad." },
+    { "index": 6, "badge": "Glaciar", "leader": "Fredo", "city": "Pueblo Caoba", "type": "Hielo", "cap": 34, "teamSize": 3, "tips": "Lucha, Fuego, Planta y Eléctrico cubren todo su equipo." },
+    { "index": 7, "badge": "Dragón", "leader": "Débora", "city": "Ciudad Endrino", "type": "Dragón", "cap": 41, "teamSize": 4, "tips": "Hielo y Eléctrico ayudan; cuida Hidrobomba y ataques Dragón." }
+  ],
+  "league": {
+    "cap": 50,
+    "eliteFour": [
+      { "name": "Mento", "type": "Psíquico", "tips": "Siniestro, Bicho y Fantasma funcionan muy bien." },
+      { "name": "Koga", "type": "Veneno", "tips": "Tierra y Psíquico destacan; lleva antídotos o Acero." },
+      { "name": "Bruno", "type": "Lucha", "tips": "Volador, Psíquico y Agua dominan." },
+      { "name": "Karen", "type": "Siniestro", "tips": "Lucha, Bicho y Agua son muy útiles; cuida Maldición y Mismo Destino." }
+    ],
+    "champion": { "name": "Lance", "type": "Dragón", "tips": "Prepara varios usuarios de tipo Hielo y Eléctrico para sus Dragón/Volador." }
+  },
+  "keyBattles": [
+    { "name": "Rival (Pueblo Azalea)", "location": "Pueblo Azalea", "cap": 18, "note": "Cuidado con salir justo antes con el equipo tocado tras la cueva." },
+    { "name": "Rival (Torre Quemada)", "location": "Ciudad Iris", "cap": 22, "note": "Buen control previo al cuarto gimnasio." },
+    { "name": "Ejecutivos Team Rocket", "location": "Torre Radio (Trigal)", "cap": 38, "note": "Ronda larga de combates; lleva curación." },
+    { "name": "Rival (Calle Victoria)", "location": "Calle Victoria", "cap": 42, "note": "Última prueba de Johto antes del Alto Mando." }
+  ]
+}

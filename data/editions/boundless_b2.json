@@ -1,0 +1,34 @@
+{
+  "id": "boundless_b2",
+  "name": "Pokémon Boundless Black 2 (NDS Hack)",
+  "region": "Teselia",
+  "platform": "NDS Hack",
+  "notes": "Guía de referencia basada en la progresión de Teselia (Negro 2 / Blanco 2). Los Level Caps indicados son orientativos y puedes ajustarlos en cualquier momento desde el Tracker si tu seed o dificultad modifica los niveles.",
+  "gyms": [
+    { "index": 0, "badge": "Base", "leader": "Cheren", "city": "Ciudad Engobe", "type": "Normal", "cap": 13, "teamSize": 2, "tips": "Cuidado con Avivar (Work Up) en su líder; prioriza movimientos Lucha o buena defensa física." },
+    { "index": 1, "badge": "Ponzoña", "leader": "Hiedra", "city": "Ciudad Hormigón", "type": "Veneno", "cap": 18, "teamSize": 2, "tips": "Ten a mano bayas Meloc o Pokémon de tipo Acero/Tierra para mitigar veneno temprano." },
+    { "index": 2, "badge": "Élitro", "leader": "Camus", "city": "Ciudad Porcelana", "type": "Bicho", "cap": 24, "teamSize": 3, "tips": "Fuego, Volador y Roca son muy efectivos. Vigila ataques con prioridad y parálisis." },
+    { "index": 3, "badge": "Voltio", "leader": "Camila", "city": "Ciudad Mayólica", "type": "Eléctrico", "cap": 30, "teamSize": 3, "tips": "Cuidado con Voltiocambio y las coberturas Volador/Fuego; tipo Tierra y Roca ayudan mucho." },
+    { "index": 4, "badge": "Temblor", "leader": "Yakón", "city": "Ciudad Fayenza", "type": "Tierra", "cap": 33, "teamSize": 3, "tips": "Agua, Planta y Hielo castigan bien. Ten respuestas sólidas frente a Terratemblor." },
+    { "index": 5, "badge": "Jet", "leader": "Gerania", "city": "Ciudad Loza", "type": "Volador", "cap": 39, "teamSize": 3, "tips": "Eléctrico, Roca y Hielo destacan. Lleva algo resistente a Acróbata y ataques físicos rápidos." },
+    { "index": 6, "badge": "Leyenda", "leader": "Lirio", "city": "Ciudad Caolín", "type": "Dragón", "cap": 48, "teamSize": 3, "tips": "Hielo, Dragón y Hada (si aplica) son clave. No subestimes Danza Dragón ni Enfado." },
+    { "index": 7, "badge": "Ola", "leader": "Ciprián", "city": "Ciudad Marga", "type": "Agua", "cap": 51, "teamSize": 3, "tips": "Planta y Eléctrico funcionan bien, pero vigila coberturas Roca/Hielo y habilidades defensivas." }
+  ],
+  "league": {
+    "cap": 59,
+    "eliteFour": [
+      { "name": "Anís", "type": "Fantasma", "tips": "Siniestro y Fantasma rápidos son muy útiles. Evita dejarte quemar con Fuego Fatuo." },
+      { "name": "Aza", "type": "Siniestro", "tips": "Lucha y Bicho brillan aquí; vigila intimidaciones y golpes con alta probabilidad de crítico." },
+      { "name": "Catleya", "type": "Psíquico", "tips": "Siniestro, Fantasma y Bicho presionan fuerte. Cuidado con cobertura Eléctrico/Lucha." },
+      { "name": "Lotto", "type": "Lucha", "tips": "Psíquico, Volador y Hada destacan. Vigila Robustez y movimientos de prioridad/Roca." }
+    ],
+    "champion": { "name": "Iris", "type": "Dragón", "tips": "Equipo muy ofensivo y variado: prepara respuestas contra Dragón, Tierra, Acero y Agua, además de control de velocidad." }
+  },
+  "keyBattles": [
+    { "name": "Rival (combate temprano)", "location": "Rancho Ocre", "cap": 15, "note": "Buen chequeo inicial tras obtener la primera medalla." },
+    { "name": "Acromo (primer encuentro)", "location": "Ruta 4", "cap": 23, "note": "Equipo con tipos Acero y Eléctrico; lleva cobertura Tierra/Fuego." },
+    { "name": "Equipo Plasma (asalto)", "location": "Fragata Plasma", "cap": 49, "note": "Combates consecutivos contra reclutas y comandantes; lleva curaciones." },
+    { "name": "Acromo (Fragata Plasma)", "location": "Boquete Gigante", "cap": 52, "note": "Combate técnico con parálisis, Acero resistente y ataques especiales potentes." },
+    { "name": "Ghechis & Kyurem", "location": "Boquete Gigante", "cap": 55, "note": "Uno de los picos más duros del run antes de la Liga; asegura cobertura Lucha/Acero/Hada/Tierra." }
+  ]
+}

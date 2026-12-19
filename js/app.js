@@ -49,6 +49,15 @@ import {
   importStateFromJsonText,
 } from "./storage.js";
 import {
+  showUiToast,
+  openUiConfirm,
+  openUiPrompt,
+  isUiDialogOpen,
+} from "./services/uiFeedback.js";
+import { loadEditionGuide } from "./services/editionsService.js";
+import { renderDashboardView } from "./modules/dashboardView.js";
+import { renderEditionGuideView } from "./modules/editionGuideView.js";
+import {
   parseSaveBinary,
   parseBoundlessBlack2SaveInstance,
   parseShowdownText,
@@ -108,6 +117,7 @@ const state = {
   abilitiesByClean: new Map(),
   typeChart: {},
   activeTab: "pokedex",
+  guideGameId: null,
   current: null,
   animated: true,
   shiny: false,
@@ -343,14 +353,16 @@ function resolveItemTextToId(rawText) {
   return null;
 }
 
-let _globalToastTimer = null;
-function showGlobalToast(msg) {
-  const el = $("global-toast");
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add("is-visible");
-  if (_globalToastTimer) clearTimeout(_globalToastTimer);
-  _globalToastTimer = setTimeout(() => el.classList.remove("is-visible"), 2200);
+function showGlobalToast(msg, kind = "info") {
+  showUiToast(msg, kind);
+}
+
+function getGameTemplateById(gameId) {
+  return (
+    GAME_TEMPLATES.find((g) => g.id === gameId) ||
+    GAME_TEMPLATES.find((g) => g.id === "emerald") ||
+    GAME_TEMPLATES[0]
+  );
 }
 
 function switchTab(tabName) {
@@ -366,8 +378,10 @@ function switchTab(tabName) {
     panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
   });
 
-  if (tabName === "team") renderTeamTab();
+  if (tabName === "dashboard") renderDashboardTab();
+  else if (tabName === "team") renderTeamTab();
   else if (tabName === "tracker") renderTrackerTab();
+  else if (tabName === "guide") renderGuideTab();
   else if (tabName === "combat") renderCombatTab();
   else if (tabName === "arena") renderArenaTeambuilder();
   else if (tabName === "cards") renderCardsTab();
@@ -1203,12 +1217,19 @@ function renderBoxList(container, list, listKey) {
       if (!sp) return "";
       const effTypes = getMonEffectiveTypes(mon, sp);
       const displayName = mon.nickname ? `${mon.nickname} (${sp.name})` : sp.name;
+      const deathDetails =
+        listKey === "graveyard"
+          ? [mon.deathCause || "Sin causa registrada", mon.deathRoute || mon.route, mon.deathDate]
+              .filter(Boolean)
+              .join(" · ")
+          : "";
       return `
         <div class="box-item">
           <img data-box-sp="${escapeHtml(sp.id)}" alt="" />
           <div class="box-item-info">
             <div style="font-weight:700;font-size:0.88rem">${escapeHtml(displayName)} <span class="dd-sub">Nv.${mon.level}</span></div>
             <div class="types-row" style="margin-top:3px">${effTypes.map((t) => renderTypeBadge(t, true)).join("")}</div>
+            ${deathDetails ? `<div class="gy-death-note">${escapeHtml(deathDetails)}</div>` : ""}
           </div>
           <div class="box-item-actions">
             <button type="button" class="mini-btn" data-mon-action="edit" data-list="${listKey}" data-uid="${escapeHtml(mon.uid)}">✏️</button>
@@ -1297,7 +1318,7 @@ function renderTeamCoverage() {
 }
 
 function addSpeciesToLocation(species, dest, level = 15, nickname = "", route = "") {
-  if (!species) return;
+  if (!species) return null;
   let targetDest = dest;
   if (targetDest === "team" && state.locke.team.length >= 6) {
     targetDest = "pc";
@@ -1308,6 +1329,7 @@ function addSpeciesToLocation(species, dest, level = 15, nickname = "", route = 
   );
   state.locke[targetDest].push(mon);
   persistAndRefreshMeta();
+  return mon;
 }
 
 const TB_STAT_ROWS = [
@@ -1455,6 +1477,9 @@ function openMonEditModal(listKey, uid) {
   $("edit-mon-level").value = mon.level || 5;
   $("edit-mon-nature").value = String(mon.nature ?? 0);
   $("edit-mon-route").value = mon.route || mon.metLocation || "";
+  if ($("edit-mon-death-cause")) {
+    $("edit-mon-death-cause").value = mon.deathCause || "";
+  }
   $("edit-mon-item-search").value = getItemDisplayLabel(mon.item);
   $("edit-mon-battle-ability").value = mon.ability || mon.customAbility || sp.abilities[0]?.name || "";
   $("edit-mon-tera").value = mon.teraType || "";
@@ -1497,15 +1522,113 @@ function renderEditMovesChips() {
 }
 
 /* =========================================================
+ * TAB 0: DASHBOARD / MI RUN & TAB 3B: GUÍA DE EDICIÓN
+ * ========================================================= */
+
+function renderDashboardTab() {
+  const root = $("dashboard-root");
+  if (!root) return;
+  renderDashboardView(root, {
+    locke: state.locke,
+    byId: state.byId,
+    templates: GAME_TEMPLATES,
+    escapeHtml,
+    renderTypeBadge,
+    attachSprite: attachSpriteWithFallback,
+    getItemLabel: getItemDisplayLabel,
+    onNavigate: (tab) => {
+      if (tab === "guide") state.guideGameId = state.locke.tracker.gameId;
+      switchTab(tab);
+    },
+    onOpenSpecies: (spId) => {
+      if (state.byId.has(spId)) {
+        selectPokemon(spId, true);
+        switchTab("pokedex");
+      }
+    },
+  });
+}
+
+async function renderGuideTab() {
+  const root = $("guide-root");
+  if (!root) return;
+  const viewedId = state.guideGameId || state.locke.tracker.gameId;
+  state.guideGameId = viewedId;
+  const guide = await loadEditionGuide(viewedId, GAME_TEMPLATES);
+  if (state.guideGameId !== viewedId) return;
+
+  renderEditionGuideView(root, guide, {
+    templates: GAME_TEMPLATES,
+    activeGameId: state.locke.tracker.gameId,
+    viewedGameId: viewedId,
+    badges: state.locke.tracker.badges,
+    escapeHtml,
+    renderTypeBadge,
+    onSelectEdition: (gid) => {
+      state.guideGameId = gid;
+      renderGuideTab();
+    },
+    onApplyEdition: async (gid) => {
+      const tpl = getGameTemplateById(gid);
+      const ok = await openUiConfirm({
+        title: "Aplicar edición a Mi Run",
+        message: `¿Cambiar tu Tracker a "${tpl.name}"? Se cargarán sus rutas y medallas por defecto.`,
+        confirmText: "Aplicar edición",
+        cancelText: "Cancelar",
+      });
+      if (!ok) return;
+      state.locke.tracker.gameId = tpl.id;
+      state.locke.tracker.routes = buildRoutesFromTemplate(tpl.id);
+      state.locke.tracker.badges = new Array(8).fill(false);
+      state.locke.tracker.levelCap = tpl.badges[0]?.cap || 15;
+      persistAndRefreshMeta();
+      renderTrackerTab();
+      renderGuideTab();
+      showUiToast(`Edición cambiada a ${tpl.name}`, "success");
+    },
+    onToggleBadge: (idx) => {
+      if (state.locke.tracker.gameId !== viewedId) {
+        showUiToast("Aplica esta edición a Mi Run para marcar sus medallas.", "warn");
+        return;
+      }
+      if (!Number.isInteger(idx) || idx < 0 || idx >= 8) return;
+      state.locke.tracker.badges[idx] = !state.locke.tracker.badges[idx];
+      const tpl = getGameTemplateById(state.locke.tracker.gameId);
+      const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
+      if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
+        state.locke.tracker.levelCap = tpl.badges[nextUnbeaten].cap;
+      }
+      persistAndRefreshMeta();
+      renderTrackerTab();
+      renderGuideTab();
+    },
+  });
+}
+
+/* =========================================================
  * TAB 3: TRACKER LOCKE
  * ========================================================= */
 
 function renderTrackerTab() {
   const tr = state.locke.tracker;
-  const tpl = GAME_TEMPLATES.find((g) => g.id === tr.gameId) || GAME_TEMPLATES[1];
+  const tpl = getGameTemplateById(tr.gameId);
+  const totalLives = Math.max(1, Number(tr.totalLives) || Math.max(10, Number(tr.lives) || 10));
+  const livesPct = Math.min(100, Math.round((Math.max(0, Number(tr.lives) || 0) / totalLives) * 100));
+  const clauses = tr.clauses || {};
 
   $("tracker-game-select").value = tpl.id;
   $("tracker-lives-val").textContent = tr.lives;
+  if ($("tracker-lives-total")) $("tracker-lives-total").value = totalLives;
+  const livesBar = $("tracker-lives-bar");
+  if (livesBar) {
+    livesBar.style.width = `${livesPct}%`;
+    livesBar.classList.remove("is-ok", "is-warn", "is-danger");
+    livesBar.classList.add(livesPct <= 25 ? "is-danger" : livesPct <= 55 ? "is-warn" : "is-ok");
+  }
+  if ($("clause-dupes")) $("clause-dupes").checked = Boolean(clauses.dupes);
+  if ($("clause-shiny")) $("clause-shiny").checked = Boolean(clauses.shiny);
+  if ($("clause-setmode")) $("clause-setmode").checked = Boolean(clauses.setMode);
+  if ($("clause-strictcap")) $("clause-strictcap").checked = Boolean(clauses.strictCap);
   $("tracker-levelcap").value = tr.levelCap;
   $("tracker-seed-notes").value = tr.seedNotes || "";
 
@@ -1526,9 +1649,12 @@ function renderTrackerTab() {
 
 function renderRoutesTable() {
   const filter = ($("route-filter").value || "").toLowerCase().trim();
-  const routes = state.locke.tracker.routes.filter((r) =>
-    !filter ? true : r.name.toLowerCase().includes(filter)
-  );
+  const statusFilter = $("route-status-filter")?.value || "all";
+  const routes = state.locke.tracker.routes.filter((r) => {
+    const matchName = !filter || r.name.toLowerCase().includes(filter);
+    const matchStatus = statusFilter === "all" || r.status === statusFilter;
+    return matchName && matchStatus;
+  });
 
   $("tracker-routes-tbody").innerHTML = routes
     .map((r) => {
@@ -1536,6 +1662,8 @@ function renderRoutesTable() {
       const statusCls =
         r.status === "captured"
           ? "route-status-captured"
+          : r.status === "gift"
+          ? "route-status-gift"
           : r.status === "dead"
           ? "route-status-dead"
           : r.status === "failed"
@@ -1558,6 +1686,7 @@ function renderRoutesTable() {
             <select class="select-input route-status-select ${statusCls}">
               <option value="pending" ${r.status === "pending" ? "selected" : ""}>Sin explorar</option>
               <option value="captured" ${r.status === "captured" ? "selected" : ""}>Capturado</option>
+              <option value="gift" ${r.status === "gift" ? "selected" : ""}>Intercambio / Regalo</option>
               <option value="failed" ${r.status === "failed" ? "selected" : ""}>Debilitado / Escapó</option>
               <option value="dead" ${r.status === "dead" ? "selected" : ""}>Muerto</option>
               <option value="dupe" ${r.status === "dupe" ? "selected" : ""}>Cláusula Duplicados</option>
@@ -1974,8 +2103,7 @@ function applyParsedSaveToState(parsed, syncTracker = true) {
 
   if (syncTracker && Array.isArray(parsed.badges)) {
     state.locke.tracker.badges = parsed.badges.slice(0, 8);
-    const tpl =
-      GAME_TEMPLATES.find((g) => g.id === state.locke.tracker.gameId) || GAME_TEMPLATES[1];
+    const tpl = getGameTemplateById(state.locke.tracker.gameId);
     const nextIdx = state.locke.tracker.badges.findIndex((b) => !b);
     if (nextIdx !== -1 && tpl.badges[nextIdx]) {
       state.locke.tracker.levelCap = tpl.badges[nextIdx].cap;
@@ -2270,6 +2398,7 @@ function bindEvents() {
       searchInput.focus();
       searchInput.select();
     } else if (e.key === "Escape") {
+      if (isUiDialogOpen()) return;
       closeModal("compare-modal");
       closeModal("typechart-modal");
       closeModal("mon-edit-modal");
@@ -2537,6 +2666,7 @@ function bindEvents() {
   });
 
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+    if (backdrop.id === "ui-dialog-modal") return;
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) backdrop.classList.add("hidden");
     });
@@ -2597,17 +2727,25 @@ function bindEvents() {
     $("team-txt-preview-wrap")?.classList.add("hidden");
   });
 
-  $("btn-clear-team-pc").addEventListener("click", () => {
-    if (!confirm("¿Vaciar por completo tu Equipo Activo, Caja (PC) y Cementerio?")) return;
+  $("btn-clear-team-pc").addEventListener("click", async () => {
+    const ok = await openUiConfirm({
+      title: "Vaciar Equipo, PC y Cementerio",
+      message: "¿Vaciar por completo tu Equipo Activo, Caja (PC) y Cementerio?",
+      confirmText: "Sí, vaciar todo",
+      cancelText: "Cancelar",
+      danger: true,
+    });
+    if (!ok) return;
     state.locke.team = [];
     state.locke.pc = [];
     state.locke.graveyard = [];
     $("team-txt-preview-wrap")?.classList.add("hidden");
     persistAndRefreshMeta();
     renderTeamTab();
+    showUiToast("Equipo, PC y Cementerio vaciados.", "info");
   });
 
-  $("tab-team").addEventListener("click", (e) => {
+  $("tab-team").addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-mon-action]");
     if (!btn) return;
     const { monAction, list, uid } = btn.dataset;
@@ -2639,6 +2777,47 @@ function bindEvents() {
       return;
     }
 
+    if (monAction === "to_gy") {
+      const sp = state.byId.get(mon.speciesId);
+      const disp = mon.nickname ? `${mon.nickname} (${sp?.name || mon.speciesId})` : sp?.name || mon.speciesId;
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await openUiPrompt({
+        title: `🪦 Enviar a ${disp} al Cementerio`,
+        message: "Puedes registrar la causa y la fecha de la baja (opcionales).",
+        confirmText: "Enviar al Cementerio",
+        cancelText: "Cancelar",
+        fields: [
+          {
+            name: "deathCause",
+            label: "Causa de la muerte",
+            type: "text",
+            placeholder: "Ej. Crítico de Norman, trampa, explosión…",
+            value: mon.deathCause || "",
+          },
+          {
+            name: "deathDate",
+            label: "Fecha",
+            type: "date",
+            value: mon.deathDate || today,
+          },
+        ],
+      });
+      if (res === null) return;
+      const curIdx = arr.findIndex((m) => m.uid === uid);
+      if (curIdx === -1) return;
+      arr.splice(curIdx, 1);
+      mon.deathCause = (res.deathCause || "").trim();
+      mon.deathDate = (res.deathDate || today).trim();
+      mon.deathRoute = mon.route || mon.metLocation || "";
+      state.locke.graveyard.push(mon);
+      const linkedRoute = state.locke.tracker.routes.find((r) => r.monUid === mon.uid);
+      if (linkedRoute) linkedRoute.status = "dead";
+      persistAndRefreshMeta();
+      renderTeamTab();
+      showUiToast(`${disp} enviado al Cementerio.`, "warn");
+      return;
+    }
+
     arr.splice(idx, 1);
     if (monAction === "to_team") {
       if (state.locke.team.length >= 6) {
@@ -2647,8 +2826,6 @@ function bindEvents() {
       state.locke.team.push(mon);
     } else if (monAction === "to_pc") {
       state.locke.pc.push(mon);
-    } else if (monAction === "to_gy") {
-      state.locke.graveyard.push(mon);
     }
     persistAndRefreshMeta();
     renderTeamTab();
@@ -2908,6 +3085,9 @@ function bindEvents() {
     mon.evs = { ...tempEvs };
     mon.ivs = { ...tempIvs };
     mon.route = $("edit-mon-route").value.trim();
+    if ($("edit-mon-death-cause")) {
+      mon.deathCause = $("edit-mon-death-cause").value.trim();
+    }
     const resolvedFromText = resolveItemTextToId($("edit-mon-item-search").value);
     mon.item = resolvedFromText || tempItem || "none";
     const typedAb = $("edit-mon-battle-ability").value.trim();
@@ -2944,11 +3124,12 @@ function bindEvents() {
   /* TAB 3: TRACKER EVENTS */
   $("tracker-game-select").addEventListener("change", (e) => {
     const gid = e.target.value;
-    const tpl = GAME_TEMPLATES.find((g) => g.id === gid) || GAME_TEMPLATES[1];
-    state.locke.tracker.gameId = gid;
-    state.locke.tracker.routes = buildRoutesFromTemplate(gid);
+    const tpl = getGameTemplateById(gid);
+    state.locke.tracker.gameId = tpl.id;
+    state.locke.tracker.routes = buildRoutesFromTemplate(tpl.id);
     state.locke.tracker.badges = new Array(8).fill(false);
-    state.locke.tracker.levelCap = tpl.badges[0].cap;
+    state.locke.tracker.levelCap = tpl.badges[0]?.cap || 15;
+    state.guideGameId = tpl.id;
     persistAndRefreshMeta();
     renderTrackerTab();
   });
@@ -2961,8 +3142,39 @@ function bindEvents() {
 
   $("tracker-lives-inc").addEventListener("click", () => {
     state.locke.tracker.lives += 1;
+    if (state.locke.tracker.lives > (Number(state.locke.tracker.totalLives) || 10)) {
+      state.locke.tracker.totalLives = state.locke.tracker.lives;
+    }
     persistAndRefreshMeta();
     renderTrackerTab();
+  });
+
+  $("tracker-lives-total")?.addEventListener("change", (e) => {
+    const total = Math.max(1, Math.min(99, Number(e.target.value) || 10));
+    state.locke.tracker.totalLives = total;
+    if (state.locke.tracker.lives > total) state.locke.tracker.lives = total;
+    persistAndRefreshMeta();
+    renderTrackerTab();
+  });
+
+  [
+    ["clause-dupes", "dupes"],
+    ["clause-shiny", "shiny"],
+    ["clause-setmode", "setMode"],
+    ["clause-strictcap", "strictCap"],
+  ].forEach(([elId, key]) => {
+    $(elId)?.addEventListener("change", (e) => {
+      if (!state.locke.tracker.clauses) {
+        state.locke.tracker.clauses = { dupes: true, shiny: true, setMode: true, strictCap: false };
+      }
+      state.locke.tracker.clauses[key] = Boolean(e.target.checked);
+      persistAndRefreshMeta();
+    });
+  });
+
+  $("btn-tracker-goto-guide")?.addEventListener("click", () => {
+    state.guideGameId = state.locke.tracker.gameId;
+    switchTab("guide");
   });
 
   $("tracker-levelcap").addEventListener("change", (e) => {
@@ -2981,7 +3193,7 @@ function bindEvents() {
     const idx = Number(btn.dataset.badgeIdx);
     state.locke.tracker.badges[idx] = !state.locke.tracker.badges[idx];
 
-    const tpl = GAME_TEMPLATES.find((g) => g.id === state.locke.tracker.gameId) || GAME_TEMPLATES[1];
+    const tpl = getGameTemplateById(state.locke.tracker.gameId);
     const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
     if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
       state.locke.tracker.levelCap = tpl.badges[nextUnbeaten].cap;
@@ -2991,6 +3203,7 @@ function bindEvents() {
   });
 
   $("route-filter").addEventListener("input", renderRoutesTable);
+  $("route-status-filter")?.addEventListener("change", renderRoutesTable);
 
   $("btn-add-route").addEventListener("click", () => {
     const name = $("new-route-name").value.trim();
@@ -3001,6 +3214,7 @@ function bindEvents() {
       speciesId: "",
       nickname: "",
       status: "pending",
+      monUid: "",
     });
     $("new-route-name").value = "";
     persistAndRefreshMeta();
@@ -3046,8 +3260,9 @@ function bindEvents() {
     if (!route) return;
     if (e.target.classList.contains("route-status-select")) {
       route.status = e.target.value;
-      e.target.classList.remove("route-status-captured", "route-status-dead", "route-status-failed");
+      e.target.classList.remove("route-status-captured", "route-status-gift", "route-status-dead", "route-status-failed");
       if (route.status === "captured") e.target.classList.add("route-status-captured");
+      else if (route.status === "gift") e.target.classList.add("route-status-gift");
       else if (route.status === "dead") e.target.classList.add("route-status-dead");
       else if (route.status === "failed") e.target.classList.add("route-status-failed");
       persistAndRefreshMeta();
@@ -3064,7 +3279,7 @@ function bindEvents() {
             const sel = tr.querySelector(".route-status-select");
             if (sel) {
               sel.value = "captured";
-              sel.classList.remove("route-status-dead", "route-status-failed");
+              sel.classList.remove("route-status-dead", "route-status-failed", "route-status-gift");
               sel.classList.add("route-status-captured");
             }
           }
@@ -3101,7 +3316,13 @@ function bindEvents() {
     }
     const sp = state.byId.get(route.speciesId) || searchPokemon(state.pokemon, tr.querySelector(".route-poke-input").value, 1)[0];
     if (!sp) return;
-    addSpeciesToLocation(sp, act, state.locke.tracker.levelCap, route.nickname, route.name);
+    const created = addSpeciesToLocation(sp, act, state.locke.tracker.levelCap, route.nickname, route.name);
+    if (created) {
+      route.speciesId = sp.id;
+      route.monUid = created.uid;
+      if (route.status === "pending") route.status = "captured";
+      persistAndRefreshMeta();
+    }
     switchTab("team");
   });
 
@@ -3330,16 +3551,25 @@ function bindEvents() {
       persistAndRefreshMeta();
       renderSocialTab();
     } catch (err) {
-      alert(`Error al importar JSON: ${err.message}`);
+      showUiToast(`Error al importar JSON: ${err.message}`, "error", 4000);
     }
     e.target.value = "";
   });
 
-  $("btn-reset-all").addEventListener("click", () => {
-    if (!confirm("¿Seguro que quieres borrar todos los datos locales de tu Locke?")) return;
+  $("btn-reset-all").addEventListener("click", async () => {
+    const ok = await openUiConfirm({
+      title: "Reiniciar datos locales",
+      message: "¿Seguro que quieres borrar todos los datos locales de tu Locke?",
+      confirmText: "Sí, reiniciar",
+      cancelText: "Cancelar",
+      danger: true,
+    });
+    if (!ok) return;
     state.locke = createDefaultLockeState();
+    state.guideGameId = state.locke.tracker.gameId;
     persistAndRefreshMeta();
     renderSocialTab();
+    showUiToast("Datos locales reiniciados.", "info");
   });
 
   /* TAB 6: SAVE READER & PKHEX EVENTS */
@@ -4919,7 +5149,7 @@ function handleFirebaseBattleSync(roomData, mySlug) {
         let packed = null;
         if (meta.formatId === "gen9customgame") {
           if (state.locke.team.length === 0) {
-            alert("Añade al menos 1 Pokémon a tu Equipo Activo en 'Equipo & PC' para combatir con tu equipo del Locke.");
+            showUiToast("Añade al menos 1 Pokémon a tu Equipo Activo en 'Equipo & PC' para combatir con tu equipo del Locke.", "warn", 3800);
             return;
           }
           const { sim } = await loadShowdownEngine();
@@ -4938,7 +5168,7 @@ function handleFirebaseBattleSync(roomData, mySlug) {
         });
         inviteBanner.innerHTML = `<span>⏳ Reto aceptado — esperando a que ${escapeHtml(meta.hostName)} inicie el combate…</span>`;
       } catch (err) {
-        alert(`Error aceptando combate: ${err.message}`);
+        showUiToast(`Error aceptando combate: ${err.message}`, "error", 4000);
       }
     });
     return;
@@ -5832,14 +6062,22 @@ function initArenaShowdown() {
   $("btn-pstb-toggle-io")?.addEventListener("click", () => {
     $("pstb-io-box")?.classList.toggle("hidden");
   });
-  $("btn-arena-clear-team").addEventListener("click", () => {
+  $("btn-arena-clear-team").addEventListener("click", async () => {
     if (state.locke.team.length === 0) return;
-    if (!confirm("¿Vaciar los 6 huecos del Equipo Activo?")) return;
+    const ok = await openUiConfirm({
+      title: "Vaciar Equipo Activo",
+      message: "¿Vaciar los 6 huecos del Equipo Activo?",
+      confirmText: "Vaciar equipo",
+      cancelText: "Cancelar",
+      danger: true,
+    });
+    if (!ok) return;
     state.locke.team = [];
     state.arenaTbTab = "overview";
     persistAndRefreshMeta();
     renderArenaTeambuilder();
     renderTeamTab();
+    showUiToast("Equipo Activo vaciado.", "info");
   });
 
   // Overview grid card interactions
@@ -6286,7 +6524,7 @@ function initArenaShowdown() {
     const fmt = SHOWDOWN_FORMATS.find((f) => f.id === fmtSel.value) || SHOWDOWN_FORMATS[0];
     if (fmt.id === "gen9customgame" && state.locke.team.length === 0) {
       tbPanel.classList.remove("hidden");
-      alert("Tu Equipo del Locke está vacío. Importa un .txt o añade Pokémon en el Teambuilder justo abajo.");
+      showUiToast("Tu Equipo del Locke está vacío. Importa un .txt o añade Pokémon en el Teambuilder justo abajo.", "warn", 3800);
       return;
     }
     if (fmt.id === "gen9customgame") {
@@ -6351,7 +6589,7 @@ function initArenaShowdown() {
     const fmt = SHOWDOWN_FORMATS.find((f) => f.id === fmtSel.value) || SHOWDOWN_FORMATS[0];
     if (fmt.id === "gen9customgame" && state.locke.team.length === 0) {
       tbPanel.classList.remove("hidden");
-      alert("Tu Equipo Activo está vacío. Importa un .txt o añade Pokémon en el Teambuilder de abajo.");
+      showUiToast("Tu Equipo Activo está vacío. Importa un .txt o añade Pokémon en el Teambuilder de abajo.", "warn", 3800);
       return;
     }
     if (fmt.id === "gen9customgame") {
@@ -6761,7 +6999,7 @@ function drawRandomLockeCard() {
   if (state.cardsDrawing) return;
   const pool = getActiveCardsPool(state.cardsPool);
   if (pool.length === 0) {
-    alert("No hay cartas activas en el filtro actual. Reactiva alguna carta del mazo abajo.");
+    showUiToast("No hay cartas activas en el filtro actual. Reactiva alguna carta del mazo abajo.", "warn", 3400);
     return;
   }
 
@@ -7660,9 +7898,16 @@ function bb2RenderSelectedMonEditor() {
     renderBb2BoxesPane();
   });
 
-  $("btn-bb2-ed-delete")?.addEventListener("click", () => {
+  $("btn-bb2-ed-delete")?.addEventListener("click", async () => {
     if (!canDelete) return;
-    if (!confirm(`¿Liberar a ${spName} (${boxLabel})?`)) return;
+    const ok = await openUiConfirm({
+      title: "Liberar Pokémon del Save",
+      message: `¿Liberar a ${spName} (${boxLabel})?`,
+      confirmText: "Liberar",
+      cancelText: "Cancelar",
+      danger: true,
+    });
+    if (!ok) return;
     if (isParty) {
       const party = save.getParty();
       party.splice(sel.slot, 1);
@@ -8536,7 +8781,7 @@ async function init() {
     if (!state.byId.has(initialHash)) {
       try {
         const savedTab = localStorage.getItem("pokedata_active_tab");
-        if (savedTab && ["pokedex", "team", "tracker", "combat", "arena", "cards", "social", "save"].includes(savedTab)) {
+        if (savedTab && ["dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "social", "save"].includes(savedTab)) {
           switchTab(savedTab);
         }
       } catch {}

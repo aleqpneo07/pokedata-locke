@@ -1,0 +1,33 @@
+{
+  "id": "frlg",
+  "name": "Rojo Fuego / Verde Hoja (GBA)",
+  "region": "Kanto",
+  "platform": "GBA",
+  "notes": "Guía clásica de Kanto (Gen 3). Atención al salto de nivel entre Erika y Koga/Sabrina.",
+  "gyms": [
+    { "index": 0, "badge": "Roca", "leader": "Brock", "city": "Ciudad Plateada", "type": "Roca", "cap": 14, "teamSize": 2, "tips": "Agua, Planta y Lucha superan rápido Tumba Rocas." },
+    { "index": 1, "badge": "Cascada", "leader": "Misty", "city": "Ciudad Celeste", "type": "Agua", "cap": 21, "teamSize": 2, "tips": "Planta y Eléctrico frenan Hidropulso." },
+    { "index": 2, "badge": "Trueno", "leader": "Lt. Surge", "city": "Ciudad Carmín", "type": "Eléctrico", "cap": 24, "teamSize": 3, "tips": "Un tipo Tierra anula sus ataques principales." },
+    { "index": 3, "badge": "Arcoíris", "leader": "Erika", "city": "Ciudad Azulona", "type": "Planta", "cap": 29, "teamSize": 3, "tips": "Fuego, Volador y Psíquico destacan; lleva bayas contra sueño/parálisis." },
+    { "index": 4, "badge": "Alma", "leader": "Koga", "city": "Ciudad Fucsia", "type": "Veneno", "cap": 43, "teamSize": 4, "tips": "Psíquico y Tierra son muy fuertes; cuidado con Autodestrucción y Tóxico." },
+    { "index": 5, "badge": "Pantano", "leader": "Sabrina", "city": "Ciudad Azafrán", "type": "Psíquico", "cap": 43, "teamSize": 4, "tips": "Prioriza daño físico porque sus defensas físicas son muy bajas." },
+    { "index": 6, "badge": "Volcán", "leader": "Blaine", "city": "Isla Canela", "type": "Fuego", "cap": 47, "teamSize": 4, "tips": "Agua, Roca y Tierra limpian con margen." },
+    { "index": 7, "badge": "Tierra", "leader": "Giovanni", "city": "Ciudad Verde", "type": "Tierra", "cap": 50, "teamSize": 5, "tips": "Agua, Planta y Hielo castigan bien a todo su equipo." }
+  ],
+  "league": {
+    "cap": 63,
+    "eliteFour": [
+      { "name": "Lorelei", "type": "Hielo", "tips": "Eléctrico, Lucha y Planta son muy efectivos." },
+      { "name": "Bruno", "type": "Lucha", "tips": "Volador, Psíquico y Agua dominan." },
+      { "name": "Agatha", "type": "Fantasma", "tips": "Tierra y Psíquico ayudan; cuidado con estados." },
+      { "name": "Lance", "type": "Dragón", "tips": "Un buen usuario de Rayo Hielo y Eléctrico marca la diferencia." }
+    ],
+    "champion": { "name": "Azul", "type": "Variado", "tips": "Equipo muy equilibrado que varía según tu inicial; lleva cobertura múltiple y buen bulk." }
+  },
+  "keyBattles": [
+    { "name": "Rival (Puente Pepita)", "location": "Ruta 24", "cap": 18, "note": "Cuidado con entrar tocado tras cruzar el puente." },
+    { "name": "Rival (S.S. Anne)", "location": "Ciudad Carmín", "cap": 20, "note": "Control clásico antes de obtener Corte." },
+    { "name": "Rival (Silph S.A.)", "location": "Ciudad Azafrán", "cap": 40, "note": "Combate duro en medio del asalto del Team Rocket." },
+    { "name": "Giovanni (Silph S.A.)", "location": "Ciudad Azafrán", "cap": 41, "note": "Lleva Agua y Lucha/Tierra." }
+  ]
+}

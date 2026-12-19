@@ -267,6 +267,30 @@ export const NATURES = [
 
 export const GAME_TEMPLATES = [
   {
+    id: "boundless_b2",
+    name: "Pokémon Boundless Black 2 (NDS Hack)",
+    badges: [
+      { name: "Base", leader: "Cheren", cap: 13 },
+      { name: "Ponzoña", leader: "Hiedra", cap: 18 },
+      { name: "Élitro", leader: "Camus", cap: 24 },
+      { name: "Voltio", leader: "Camila", cap: 30 },
+      { name: "Temblor", leader: "Yakón", cap: 33 },
+      { name: "Jet", leader: "Gerania", cap: 39 },
+      { name: "Leyenda", leader: "Lirio", cap: 48 },
+      { name: "Ola", leader: "Ciprián", cap: 51 },
+    ],
+    routes: [
+      "Ciudad Engobe (Inicial)", "Ruta 19", "Ruta 20", "Rancho Ocre",
+      "Complejo Hormigón", "Cloacas Porcelana", "Solar de los Sueños", "Ruta 4",
+      "Zona Desierto", "Castillo Ancestral", "Ruta 16", "Bosque Perdidos",
+      "Ruta 5", "Puente Fayenza", "Ruta 6", "Cueva Loza", "Cueva Electrorroca",
+      "Ruta 7", "Torre Cielos", "Montaña Reversia", "Gruta Marina",
+      "Ruta 13", "Ruta 14", "Santuario Abundancia", "Ruta 12", "Ruta 11",
+      "Ruta 9", "Ruta 21", "Ruta 22", "Boquete Gigante", "Ruta 23",
+      "Calle Victoria",
+    ],
+  },
+  {
     id: "frlg",
     name: "Rojo Fuego / Verde Hoja (GBA)",
     badges: [

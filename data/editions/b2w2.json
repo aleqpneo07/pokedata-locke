@@ -1,0 +1,33 @@
+{
+  "id": "b2w2",
+  "name": "Blanco 2 / Negro 2 (NDS)",
+  "region": "Teselia",
+  "platform": "NDS",
+  "notes": "Referencia de líderes, Alto Mando y picos de dificultad de Teselia en Blanco 2 y Negro 2 (modo normal).",
+  "gyms": [
+    { "index": 0, "badge": "Base", "leader": "Cheren", "city": "Ciudad Engobe", "type": "Normal", "cap": 13, "teamSize": 2, "tips": "Lleva un Pokémon físico resistente y corta cuanto antes sus mejoras con Avivar." },
+    { "index": 1, "badge": "Ponzoña", "leader": "Hiedra", "city": "Ciudad Hormigón", "type": "Veneno", "cap": 18, "teamSize": 2, "tips": "Las bayas Meloc y los Pokémon Acero/Tierra facilitan mucho el combate." },
+    { "index": 2, "badge": "Élitro", "leader": "Camus", "city": "Ciudad Porcelana", "type": "Bicho", "cap": 24, "teamSize": 3, "tips": "Fuego, Volador y Roca son los mejores aliados en el gimnasio." },
+    { "index": 3, "badge": "Voltio", "leader": "Camila", "city": "Ciudad Mayólica", "type": "Eléctrico", "cap": 30, "teamSize": 3, "tips": "Un tipo Tierra anula Voltiocambio, pero vigila ataques Volador y Fuego." },
+    { "index": 4, "badge": "Temblor", "leader": "Yakón", "city": "Ciudad Fayenza", "type": "Tierra", "cap": 33, "teamSize": 3, "tips": "Aprovecha Agua, Planta o Hielo antes de que tome impulso." },
+    { "index": 5, "badge": "Jet", "leader": "Gerania", "city": "Ciudad Loza", "type": "Volador", "cap": 39, "teamSize": 3, "tips": "Roca, Eléctrico y Hielo dominan frente a su equipo rápido." },
+    { "index": 6, "badge": "Leyenda", "leader": "Lirio", "city": "Ciudad Caolín", "type": "Dragón", "cap": 48, "teamSize": 3, "tips": "Evita regalar turnos libres ante Danza Dragón; Hielo y Dragón son clave." },
+    { "index": 7, "badge": "Ola", "leader": "Ciprián", "city": "Ciudad Marga", "type": "Agua", "cap": 51, "teamSize": 3, "tips": "Equilibra respuestas Eléctrico/Planta con cuidado frente a cobertura Roca/Hielo." }
+  ],
+  "league": {
+    "cap": 59,
+    "eliteFour": [
+      { "name": "Anís", "type": "Fantasma", "tips": "Lleva respuestas Siniestro/Fantasma y vigila estados como quemadura." },
+      { "name": "Aza", "type": "Siniestro", "tips": "Lucha y Bicho castigan bien; ten cuidado con críticos." },
+      { "name": "Catleya", "type": "Psíquico", "tips": "Siniestro, Bicho y Fantasma reducen mucho su presión especial." },
+      { "name": "Lotto", "type": "Lucha", "tips": "Psíquico y Volador ayudan, vigilando ataques de tipo Roca." }
+    ],
+    "champion": { "name": "Iris", "type": "Dragón", "tips": "Combina amenazas físicas y especiales variadas; lleva Hielo, Lucha y Tierra." }
+  },
+  "keyBattles": [
+    { "name": "Rival (Cloacas Porcelana)", "location": "Ciudad Porcelana", "cap": 20, "note": "Combate doble/cooperativo seguido de infiltración del Equipo Plasma." },
+    { "name": "Acromo (Ruta 4)", "location": "Ruta 4", "cap": 23, "note": "Eléctrico/Acero; ten cuidado con parálisis y buen bulk físico." },
+    { "name": "Acromo (Fragata Plasma)", "location": "Boquete Gigante", "cap": 52, "note": "Combate clave antes de la recta final." },
+    { "name": "Ghechis", "location": "Boquete Gigante", "cap": 55, "note": "Pico muy exigente previo a la Calle Victoria." }
+  ]
+}

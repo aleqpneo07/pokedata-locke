@@ -12,18 +12,22 @@ export function makeLockeUid(prefix = "id") {
 }
 
 export function buildRoutesFromTemplate(gameId) {
-  const tpl = GAME_TEMPLATES.find((g) => g.id === gameId) || GAME_TEMPLATES[1];
+  const tpl =
+    GAME_TEMPLATES.find((g) => g.id === gameId) ||
+    GAME_TEMPLATES.find((g) => g.id === "emerald") ||
+    GAME_TEMPLATES[0];
   return tpl.routes.map((name, idx) => ({
     id: `rt_${tpl.id}_${idx}`,
     name,
     speciesId: "",
     nickname: "",
     status: "pending",
+    monUid: "",
   }));
 }
 
 export function createDefaultLockeState() {
-  const defaultGame = GAME_TEMPLATES[1]; // Esmeralda by default
+  const defaultGame = GAME_TEMPLATES.find((g) => g.id === "emerald") || GAME_TEMPLATES[0]; // Esmeralda by default
   return {
     team: [],
     pc: [],
@@ -32,6 +36,13 @@ export function createDefaultLockeState() {
     tracker: {
       gameId: defaultGame.id,
       lives: 10,
+      totalLives: 10,
+      clauses: {
+        dupes: true,
+        shiny: true,
+        setMode: true,
+        strictCap: false,
+      },
       badges: new Array(8).fill(false),
       levelCap: defaultGame.badges[0].cap,
       routes: buildRoutesFromTemplate(defaultGame.id),
@@ -62,6 +73,8 @@ export function loadLockeState() {
     const raw = localStorage.getItem(LOCKE_STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw);
+    const rawLives = Number(parsed.tracker?.lives);
+    const fallbackTotal = Math.max(10, Number.isFinite(rawLives) ? rawLives : 10);
     return {
       team: Array.isArray(parsed.team) ? parsed.team.slice(0, 6) : base.team,
       pc: Array.isArray(parsed.pc) ? parsed.pc : base.pc,
@@ -73,6 +86,13 @@ export function loadLockeState() {
       tracker: {
         ...base.tracker,
         ...(parsed.tracker || {}),
+        totalLives: Math.max(1, Number(parsed.tracker?.totalLives) || fallbackTotal),
+        clauses: {
+          ...base.tracker.clauses,
+          ...(parsed.tracker?.clauses && typeof parsed.tracker.clauses === "object"
+            ? parsed.tracker.clauses
+            : {}),
+        },
         badges: Array.isArray(parsed.tracker?.badges)
           ? parsed.tracker.badges.slice(0, 8)
           : base.tracker.badges,
@@ -142,6 +162,9 @@ export function createEmptyMon(species, level = 5, extras = {}) {
     customAbility: extras.customAbility || "",
     metLocation: extras.metLocation || "",
     isShiny: Boolean(extras.isShiny),
+    deathCause: extras.deathCause || "",
+    deathDate: extras.deathDate || "",
+    deathRoute: extras.deathRoute || "",
   };
 }
 
@@ -185,6 +208,8 @@ export function importStateFromJsonText(jsonText) {
     throw new Error("El archivo JSON no tiene un formato válido.");
   }
   const base = createDefaultLockeState();
+  const rawLives = Number(parsed.tracker?.lives);
+  const fallbackTotal = Math.max(10, Number.isFinite(rawLives) ? rawLives : 10);
   return {
     team: Array.isArray(parsed.team) ? parsed.team.slice(0, 6) : base.team,
     pc: Array.isArray(parsed.pc) ? parsed.pc : base.pc,
@@ -193,7 +218,23 @@ export function importStateFromJsonText(jsonText) {
       parsed.randomizerOverrides && typeof parsed.randomizerOverrides === "object"
         ? parsed.randomizerOverrides
         : {},
-    tracker: { ...base.tracker, ...(parsed.tracker || {}) },
+    tracker: {
+      ...base.tracker,
+      ...(parsed.tracker || {}),
+      totalLives: Math.max(1, Number(parsed.tracker?.totalLives) || fallbackTotal),
+      clauses: {
+        ...base.tracker.clauses,
+        ...(parsed.tracker?.clauses && typeof parsed.tracker.clauses === "object"
+          ? parsed.tracker.clauses
+          : {}),
+      },
+      badges: Array.isArray(parsed.tracker?.badges)
+        ? parsed.tracker.badges.slice(0, 8)
+        : base.tracker.badges,
+      routes: Array.isArray(parsed.tracker?.routes)
+        ? parsed.tracker.routes
+        : base.tracker.routes,
+    },
     social: { ...base.social, ...(parsed.social || {}) },
     saveConfig: { ...base.saveConfig, ...(parsed.saveConfig || {}) },
     cards: {

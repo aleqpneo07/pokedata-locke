@@ -1,0 +1,32 @@
+{
+  "id": "sv",
+  "name": "Escarlata / Púrpura (Switch)",
+  "region": "Paldea",
+  "platform": "Switch",
+  "notes": "Orden recomendado por nivel de los gimnasios de Paldea (puedes alterar el orden al ser mundo abierto).",
+  "gyms": [
+    { "index": 0, "badge": "Bicho", "leader": "Araceli", "city": "Pueblo Pirotín", "type": "Bicho", "cap": 15, "teamSize": 3, "tips": "Fuego, Volador y Roca limpian rápido; vigila la Teracristalización Bicho." },
+    { "index": 1, "badge": "Planta", "leader": "Brais", "city": "Pueblo Altamía", "type": "Planta", "cap": 17, "teamSize": 3, "tips": "Fuego, Bicho, Hielo y Volador brillan; cuidado con su sorpresa Roca." },
+    { "index": 2, "badge": "Eléctrico", "leader": "e-Nigma", "city": "Ciudad Leudal", "type": "Eléctrico", "cap": 24, "teamSize": 4, "tips": "Un tipo Tierra ayuda mucho frente a la Teracristalización Eléctrico final." },
+    { "index": 3, "badge": "Agua", "leader": "Fuco", "city": "Ciudad Cántara", "type": "Agua", "cap": 30, "teamSize": 3, "tips": "Planta y Eléctrico son muy eficaces." },
+    { "index": 4, "badge": "Normal", "leader": "Laureano", "city": "Pueblo Mestura", "type": "Normal", "cap": 36, "teamSize": 3, "tips": "Lucha es clave; cuidado con Imagen y cambios de estado." },
+    { "index": 5, "badge": "Fantasma", "leader": "Lima", "city": "Pueblo Hozkailu", "type": "Fantasma", "cap": 42, "teamSize": 4, "tips": "Combate doble: Siniestro/Fantasma y ataques en área rinden muy bien." },
+    { "index": 6, "badge": "Psíquico", "leader": "Tuli", "city": "Pueblo Alforno", "type": "Psíquico", "cap": 45, "teamSize": 4, "tips": "Siniestro, Bicho y Fantasma ayudan; vigila coberturas Hada." },
+    { "index": 7, "badge": "Hielo", "leader": "Grusha", "city": "Sierra Napada", "type": "Hielo", "cap": 48, "teamSize": 4, "tips": "Fuego, Acero, Lucha y Roca dominan frente a su equipo ofensivo." }
+  ],
+  "league": {
+    "cap": 62,
+    "eliteFour": [
+      { "name": "Cayena", "type": "Tierra", "tips": "Agua, Planta y Hielo destacan." },
+      { "name": "Pola", "type": "Acero", "tips": "Fuego, Lucha y Tierra rompen sus defensas." },
+      { "name": "Laureano", "type": "Volador", "tips": "Eléctrico, Roca y Hielo son muy efectivos." },
+      { "name": "Hesperio", "type": "Dragón", "tips": "Hada y Hielo brillan aquí." }
+    ],
+    "champion": { "name": "Ságita", "type": "Variado", "tips": "Equipo variado de 6; lleva buena cobertura ofensiva y velocidad." }
+  },
+  "keyBattles": [
+    { "name": "Titán Rocapedrizal / Gran Cielo / etc.", "location": "Paldea", "cap": 20, "note": "Puedes hacer los Titanes en paralelo para desbloquear movilidad." },
+    { "name": "Mencía (Liga)", "location": "Meseta Añil", "cap": 66, "note": "Combate final frente a la rival tras la Liga." },
+    { "name": "Operación Starfall", "location": "Bases Team Star", "cap": 56, "note": "Los niveles varían por base; revisa el tipo de cada escuadrón." }
+  ]
+}

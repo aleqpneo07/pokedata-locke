@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "editions": [
+    { "id": "boundless_b2", "name": "Pokémon Boundless Black 2 (NDS Hack)", "region": "Teselia", "platform": "NDS Hack" },
+    { "id": "b2w2", "name": "Blanco 2 / Negro 2 (NDS)", "region": "Teselia", "platform": "NDS" },
+    { "id": "emerald", "name": "Pokémon Esmeralda (GBA)", "region": "Hoenn", "platform": "GBA" },
+    { "id": "platinum", "name": "Pokémon Platino (NDS)", "region": "Sinnoh", "platform": "NDS" },
+    { "id": "hgss", "name": "HeartGold / SoulSilver (NDS)", "region": "Johto / Kanto", "platform": "NDS" },
+    { "id": "frlg", "name": "Rojo Fuego / Verde Hoja (GBA)", "region": "Kanto", "platform": "GBA" },
+    { "id": "sv", "name": "Escarlata / Púrpura (Switch)", "region": "Paldea", "platform": "Switch" }
+  ]
+}

@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/ecosystem.css" />
 </head>
 <body>
   <!-- Sticky Top Navigation -->
@@ -67,6 +68,7 @@
     <!-- Primary Second-Screen Tabs -->
     <div class="tabs-bar">
       <div class="container tabs-inner" id="main-tabs" role="tablist">
+        <button type="button" class="main-tab" data-tab="dashboard" role="tab">🏠 Mi Run</button>
         <button type="button" class="main-tab active" data-tab="pokedex" role="tab">🔍 Pokédex</button>
         <button type="button" class="main-tab" data-tab="team" role="tab">
           🎒 Equipo &amp; PC <span class="tab-pill" id="tab-team-count">0/6</span>
@@ -74,6 +76,7 @@
         <button type="button" class="main-tab" data-tab="tracker" role="tab">
           🗺️ Tracker Locke <span class="tab-pill" id="tab-cap-pill">Cap 15</span>
         </button>
+        <button type="button" class="main-tab" data-tab="guide" role="tab">📖 Guía</button>
         <button type="button" class="main-tab" data-tab="combat" role="tab">⚡ Combate</button>
         <button type="button" class="main-tab" data-tab="arena" role="tab">
           🏟️ Arena Showdown <span class="tab-pill hidden" id="tab-arena-pill">⚔️ Reto</span>
@@ -90,6 +93,11 @@
   <main class="container main-content">
     <div id="loading-banner" class="loading-banner">
       Cargando base de datos oficial de Pokémon y movimientos…
+    </div>
+
+    <!-- TAB 0: DASHBOARD / MI RUN -->
+    <div id="tab-dashboard" class="tab-panel hidden">
+      <div id="dashboard-root"></div>
     </div>
 
     <!-- TAB 1: POKÉDEX RÁPIDA DE COMBATE -->
@@ -408,12 +416,33 @@
               </div>
             </div>
             <div class="ib-field">
+              <label for="tracker-lives-total">💯 Vidas totales</label>
+              <input type="number" id="tracker-lives-total" class="text-input" min="1" max="99" value="10" />
+            </div>
+            <div class="ib-field">
               <label for="tracker-levelcap">🔒 Level Cap actual</label>
               <input type="number" id="tracker-levelcap" class="text-input" min="1" max="100" value="15" />
             </div>
           </div>
 
-          <div class="block-label" style="margin-top:12px">🏅 Medallas conseguidas (clic para marcar)</div>
+          <div class="tracker-lives-bar-wrap">
+            <div class="dash-bar-track">
+              <div id="tracker-lives-bar" class="dash-bar-fill is-ok" style="width:100%"></div>
+            </div>
+          </div>
+
+          <div class="block-label" style="margin-top:12px">📜 Cláusulas y reglas rápidas</div>
+          <div class="clauses-grid">
+            <label class="clause-toggle"><input type="checkbox" id="clause-dupes" checked /> Cláusula Duplicados</label>
+            <label class="clause-toggle"><input type="checkbox" id="clause-shiny" checked /> Cláusula Shiny</label>
+            <label class="clause-toggle"><input type="checkbox" id="clause-setmode" checked /> Modo Fijo (Set)</label>
+            <label class="clause-toggle"><input type="checkbox" id="clause-strictcap" /> Level Cap estricto</label>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap">
+            <div class="block-label" style="margin:0">🏅 Medallas conseguidas (clic para marcar)</div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-tracker-goto-guide">📖 Ver Guía de Edición →</button>
+          </div>
           <div id="tracker-badges-grid" class="badges-grid"></div>
         </section>
 
@@ -436,6 +465,15 @@
           </div>
           <div class="route-toolbar">
             <input type="text" id="route-filter" class="text-input" placeholder="Filtrar ruta…" />
+            <select id="route-status-filter" class="select-input" aria-label="Filtrar rutas por estado">
+              <option value="all">Todos los estados</option>
+              <option value="pending">Sin explorar</option>
+              <option value="captured">Capturado</option>
+              <option value="gift">Intercambio / Regalo</option>
+              <option value="failed">Fallado / Huido</option>
+              <option value="dead">Muerto</option>
+              <option value="dupe">Duplicados</option>
+            </select>
             <input type="text" id="new-route-name" class="text-input" placeholder="Nueva ruta personalizada…" />
             <button type="button" class="btn btn-primary btn-sm" id="btn-add-route">+ Ruta</button>
           </div>
@@ -455,6 +493,11 @@
           </table>
         </div>
       </section>
+    </div>
+
+    <!-- TAB 3B: GUÍA DE EDICIÓN -->
+    <div id="tab-guide" class="tab-panel hidden">
+      <div id="guide-root"></div>
     </div>
 
     <!-- TAB 4: UTILIDADES RÁPIDAS DE COMBATE -->
@@ -1555,6 +1598,10 @@
             <input type="text" id="edit-mon-route" class="text-input" />
           </div>
           <div class="ib-field">
+            <label for="edit-mon-death-cause">Causa de baja (Cementerio)</label>
+            <input type="text" id="edit-mon-death-cause" class="text-input" placeholder="Ej. Crítico de Norman…" />
+          </div>
+          <div class="ib-field">
             <label for="edit-mon-ability">Override Habilidad defensiva (Locke)</label>
             <select id="edit-mon-ability" class="select-input"></select>
           </div>
@@ -1611,6 +1658,24 @@
       <span>Datos oficiales contrastados (Gen 1–9, Megas, Gigamax, Dinamax y formas regionales)</span>
     </div>
   </footer>
+
+  <!-- Reusable UI Dialog Modal (replaces native confirm/prompt) -->
+  <div id="ui-dialog-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ui-dialog-title">
+    <div class="modal-panel ui-dialog-panel">
+      <div class="modal-head">
+        <h2 id="ui-dialog-title">Confirmar acción</h2>
+        <button type="button" class="modal-close" id="ui-dialog-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="ui-dialog-message" class="ui-dialog-msg"></p>
+        <div id="ui-dialog-fields" class="ui-dialog-fields hidden"></div>
+        <div class="ui-dialog-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="ui-dialog-cancel">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="ui-dialog-confirm">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <button type="button" id="btn-scroll-top" class="scroll-top-btn" title="Volver arriba">↑ Subir</button>
   <div id="global-toast" class="global-toast" role="status" aria-live="polite"></div>

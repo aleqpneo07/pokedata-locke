@@ -1,0 +1,32 @@
+{
+  "id": "platinum",
+  "name": "Pokémon Platino (NDS)",
+  "region": "Sinnoh",
+  "platform": "NDS",
+  "notes": "Guía de Sinnoh en edición Platino, conocida por combates exigentes como Fantina, Brega y Cintia.",
+  "gyms": [
+    { "index": 0, "badge": "Lignito", "leader": "Roco", "city": "Ciudad Pirita", "type": "Roca", "cap": 14, "teamSize": 3, "tips": "Agua, Planta y Lucha funcionan bien; vigila Golpe Cabeza." },
+    { "index": 1, "badge": "Bosque", "leader": "Gardenia", "city": "Ciudad Vetusta", "type": "Planta", "cap": 22, "teamSize": 3, "tips": "Fuego, Volador y Bicho destacan frente a su equipo rápido." },
+    { "index": 2, "badge": "Reliquia", "leader": "Fantina", "city": "Ciudad Corazón", "type": "Fantasma", "cap": 26, "teamSize": 3, "tips": "Es un combate muy temprano en Platino: lleva Normal, Siniestro o Mordisco para su líder." },
+    { "index": 3, "badge": "Adoquín", "leader": "Brega", "city": "Ciudad Rocavelo", "type": "Lucha", "cap": 32, "teamSize": 3, "tips": "Cuidado con Puño Drenaje y Velocidad; Volador y Psíquico ayudan." },
+    { "index": 4, "badge": "Ciénaga", "leader": "Mananti", "city": "Ciudad Pradera", "type": "Agua", "cap": 37, "teamSize": 3, "tips": "Planta y Eléctrico son la clave; vigila Colmillo Hielo y Tierra." },
+    { "index": 5, "badge": "Mina", "leader": "Acerón", "city": "Ciudad Canal", "type": "Acero", "cap": 41, "teamSize": 3, "tips": "Fuego, Lucha y Tierra rompen sus defensas físicas." },
+    { "index": 6, "badge": "Carámbano", "leader": "Inverna", "city": "Ciudad Puntaneva", "type": "Hielo", "cap": 44, "teamSize": 4, "tips": "Fuego y Lucha dominan; ten cuidado con granizo y cobertura Psíquico/Lucha." },
+    { "index": 7, "badge": "Faro", "leader": "Lectro", "city": "Ciudad Marina", "type": "Eléctrico", "cap": 50, "teamSize": 4, "tips": "Tierra ayuda, pero vigila coberturas Hielo y Lucha." }
+  ],
+  "league": {
+    "cap": 62,
+    "eliteFour": [
+      { "name": "Alecrán", "type": "Bicho", "tips": "Fuego, Roca y Volador son excelentes; vigila Tierra/Siniestro." },
+      { "name": "Gaia", "type": "Tierra", "tips": "Agua, Planta y Hielo destacan." },
+      { "name": "Fausto", "type": "Fuego", "tips": "Agua, Tierra y Roca frenan su presión ofensiva." },
+      { "name": "Delos", "type": "Psíquico", "tips": "Siniestro, Bicho y Fantasma brillan; ten cuidado con cobertura Lucha." }
+    ],
+    "champion": { "name": "Cintia", "type": "Variado", "tips": "Una de las campeonas más completas de la saga: lleva Hielo, Planta/Eléctrico y respuestas seguras frente a Dragón/Tierra y Agua/Tierra." }
+  },
+  "keyBattles": [
+    { "name": "Ceres (Edificio Galaxia Vetusta)", "location": "Ciudad Vetusta", "cap": 23, "note": "Cuidado con su tanque principal a nivel temprano." },
+    { "name": "Helio (Monte Corona / Mundo Distorsión)", "location": "Mundo Distorsión", "cap": 48, "note": "Equipo muy rápido y ofensivo antes de la recta final." },
+    { "name": "Rival (Calle Victoria)", "location": "Calle Victoria", "cap": 53, "note": "Último test antes del Alto Mando." }
+  ]
+}

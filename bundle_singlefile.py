@@ -21,6 +21,11 @@ JS_ORDER = [
     "js/statsCalc.js",
     "js/search.js",
     "js/storage.js",
+    "js/services/uiFeedback.js",
+    "js/services/cacheService.js",
+    "js/services/editionsService.js",
+    "js/modules/dashboardView.js",
+    "js/modules/editionGuideView.js",
     "js/bb2Editor.js",
     "js/saveParser.js",
     "js/firebaseSync.js",
@@ -49,6 +54,8 @@ def strip_esm_syntax(code: str, filename: str) -> str:
 def main() -> None:
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "css/styles.css").read_text(encoding="utf-8")
+    eco_css_path = ROOT / "css/ecosystem.css"
+    eco_css = eco_css_path.read_text(encoding="utf-8") if eco_css_path.exists() else ""
 
     pokemon_json = (ROOT / "data/pokemon.json").read_text(encoding="utf-8")
     typechart_json = (ROOT / "data/typechart.json").read_text(encoding="utf-8")
@@ -56,9 +63,18 @@ def main() -> None:
     items_json = (ROOT / "data/items.json").read_text(encoding="utf-8")
     abilities_json = (ROOT / "data/abilities.json").read_text(encoding="utf-8")
 
+    editions_map: dict[str, object] = {}
+    editions_dir = ROOT / "data/editions"
+    if editions_dir.exists():
+        for ed_file in sorted(editions_dir.glob("*.json")):
+            if ed_file.name == "index.json":
+                continue
+            editions_map[ed_file.stem] = json.loads(ed_file.read_text(encoding="utf-8"))
+    editions_json = json.dumps(editions_map, ensure_ascii=False)
+
     # Safely escape </script> if it ever appeared inside JSON
     bundle_obj = (
-        f'{{"pokemon":{pokemon_json},"typeChart":{typechart_json},"moves":{moves_json},"items":{items_json},"abilities":{abilities_json}}}'
+        f'{{"pokemon":{pokemon_json},"typeChart":{typechart_json},"moves":{moves_json},"items":{items_json},"abilities":{abilities_json},"editions":{editions_json}}}'
     ).replace("</", "<\\/")
 
     js_chunks = [
@@ -67,13 +83,14 @@ def main() -> None:
     ]
     combined_js = "\n".join(js_chunks).replace("</script>", "<\\/script>")
 
-    inline_style = f"<style>\n{css}\n</style>"
+    inline_style = f"<style>\n{css}\n{eco_css}\n</style>"
     inline_scripts = (
         f"<script>\nwindow.__POKEDATA_BUNDLE__ = {bundle_obj};\n</script>\n"
         f"<script>\n(function () {{\n\"use strict\";\n{combined_js}\n}})();\n</script>"
     )
 
     out_html = html.replace('<link rel="stylesheet" href="css/styles.css" />', inline_style)
+    out_html = out_html.replace('<link rel="stylesheet" href="css/ecosystem.css" />', "")
     out_html = out_html.replace(
         '<script type="module" src="js/app.js"></script>',
         inline_scripts,
