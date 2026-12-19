@@ -10,6 +10,7 @@ import {
   DEFENSIVE_ABILITY_MODS,
   NATURES,
   GAME_TEMPLATES,
+  TRAINER_AVATARS,
   CARD_RARITY_META,
   LOCKE_CARDS,
   getFormLabel,
@@ -87,8 +88,20 @@ import {
   loadFirebaseConfig,
   saveFirebaseConfig,
   generateRoomCode,
+  makePlayerSlug,
   createFirebaseRoomClient,
 } from "./firebaseSync.js";
+import {
+  CLOUD_CONFIG,
+  getResolvedCloudDbUrl,
+  isCloudConfigured,
+} from "../config/cloud-config.js";
+import {
+  renderAvatarPicker,
+  renderLivePlayersGrid,
+  renderRoomEventsFeed,
+  renderMissionsBoard,
+} from "./modules/multiplayerView.js";
 import {
   SHOWDOWN_FORMATS,
   SIDE_COND_ES,
@@ -182,6 +195,10 @@ const state = {
   fbClient: null,
   fbRoomData: null,
   fbViewingSlug: null,
+  fbSelectedAvatar: "darkrai",
+  fbEventsFilter: "all",
+  missionsFilter: "all",
+  lastSharedSyncedAt: 0,
   arena: {
     session: null,
     role: "local", // "local" | "host" | "guest"
@@ -1594,6 +1611,10 @@ async function renderGuideTab() {
       if (!Number.isInteger(idx) || idx < 0 || idx >= 8) return;
       state.locke.tracker.badges[idx] = !state.locke.tracker.badges[idx];
       const tpl = getGameTemplateById(state.locke.tracker.gameId);
+      if (state.locke.tracker.badges[idx] && tpl.badges[idx]) {
+        const b = tpl.badges[idx];
+        recordLockeEvent("badge", `Medalla ${b.name} (${b.leader}) conseguida`, tpl.name);
+      }
       const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
       if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
         state.locke.tracker.levelCap = tpl.badges[nextUnbeaten].cap;
@@ -2022,6 +2043,7 @@ function renderSocialTab() {
     .join("");
 
   drawWheel();
+  renderSocialEventsAndMissions();
 }
 
 /* =========================================================
@@ -2812,6 +2834,11 @@ function bindEvents() {
       state.locke.graveyard.push(mon);
       const linkedRoute = state.locke.tracker.routes.find((r) => r.monUid === mon.uid);
       if (linkedRoute) linkedRoute.status = "dead";
+      recordLockeEvent(
+        "death",
+        `${disp} cayó en combate`,
+        [mon.deathCause, mon.deathRoute].filter(Boolean).join(" · ")
+      );
       persistAndRefreshMeta();
       renderTeamTab();
       showUiToast(`${disp} enviado al Cementerio.`, "warn");
@@ -3194,6 +3221,10 @@ function bindEvents() {
     state.locke.tracker.badges[idx] = !state.locke.tracker.badges[idx];
 
     const tpl = getGameTemplateById(state.locke.tracker.gameId);
+    if (state.locke.tracker.badges[idx] && tpl.badges[idx]) {
+      const b = tpl.badges[idx];
+      recordLockeEvent("badge", `Medalla ${b.name} (${b.leader}) conseguida`, tpl.name);
+    }
     const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
     if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
       state.locke.tracker.levelCap = tpl.badges[nextUnbeaten].cap;
@@ -3443,7 +3474,7 @@ function bindEvents() {
       losses: 0,
     });
     $("social-new-player").value = "";
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -3456,7 +3487,7 @@ function bindEvents() {
     if (act === "dec_life") state.locke.social.players[idx].lives = Math.max(0, state.locke.social.players[idx].lives - 1);
     else if (act === "inc_life") state.locke.social.players[idx].lives += 1;
     else if (act === "del") state.locke.social.players.splice(idx, 1);
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -3466,21 +3497,30 @@ function bindEvents() {
     const winner = $("match-winner").value;
     if (!p1 || !p2 || !winner) return;
     const loser = winner === p1 ? p2 : p1;
+    const p1Obj = state.locke.social.players.find((p) => p.id === p1);
+    const p2Obj = state.locke.social.players.find((p) => p.id === p2);
     const wObj = state.locke.social.players.find((p) => p.id === winner);
     const lObj = state.locke.social.players.find((p) => p.id === loser);
     if (wObj) wObj.wins += 1;
     if (lObj && loser !== winner) lObj.losses += 1;
 
+    const matchBadge = $("match-badge").value.trim() || "Combate";
+    const matchNote = $("match-note").value.trim();
     state.locke.social.matches.push({
       id: makeLockeUid("m"),
-      badge: $("match-badge").value.trim() || "Combate",
+      badge: matchBadge,
       p1,
       p2,
       winner,
-      note: $("match-note").value.trim(),
+      note: matchNote,
     });
     $("match-note").value = "";
-    persistAndRefreshMeta();
+    recordLockeEvent(
+      "match",
+      `${p1Obj?.name || "?"} vs ${p2Obj?.name || "?"} → Ganó ${wObj?.name || "?"}`,
+      [matchBadge, matchNote].filter(Boolean).join(" · ")
+    );
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -3488,7 +3528,7 @@ function bindEvents() {
     const btn = e.target.closest("[data-del-match]");
     if (!btn) return;
     state.locke.social.matches = state.locke.social.matches.filter((m) => m.id !== btn.dataset.delMatch);
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -3497,7 +3537,7 @@ function bindEvents() {
     if (!text) return;
     state.locke.social.rules.push({ id: makeLockeUid("r"), text, active: true });
     $("social-new-rule").value = "";
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -3505,7 +3545,7 @@ function bindEvents() {
     const del = e.target.closest("[data-rule-del]");
     if (del) {
       state.locke.social.rules = state.locke.social.rules.filter((r) => r.id !== del.dataset.ruleDel);
-      persistAndRefreshMeta();
+      persistAndRefreshMeta(true);
       renderSocialTab();
     }
   });
@@ -3516,7 +3556,7 @@ function bindEvents() {
     const r = state.locke.social.rules.find((x) => x.id === tog.dataset.ruleToggle);
     if (r) {
       r.active = tog.checked;
-      persistAndRefreshMeta();
+      persistAndRefreshMeta(true);
       renderSocialTab();
     }
   });
@@ -3528,7 +3568,7 @@ function bindEvents() {
     if (!val) return;
     state.locke.social.wheelOptions.push(val);
     $("wheel-new-opt").value = "";
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -3536,7 +3576,7 @@ function bindEvents() {
     const btn = e.target.closest("[data-wheel-del]");
     if (!btn) return;
     state.locke.social.wheelOptions.splice(Number(btn.dataset.wheelDel), 1);
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -3724,6 +3764,130 @@ function setFirebaseStatusUi(kind, message) {
   msg.textContent = message || "";
 }
 
+function getMergedRoomEvents() {
+  const localEvents = Array.isArray(state.locke.social.events) ? state.locke.social.events : [];
+  const remoteMap = state.fbRoomData?.events && typeof state.fbRoomData.events === "object"
+    ? state.fbRoomData.events
+    : {};
+  const byId = new Map();
+  for (const ev of localEvents) {
+    if (ev && ev.id) byId.set(ev.id, ev);
+  }
+  for (const ev of Object.values(remoteMap)) {
+    if (ev && ev.id) byId.set(ev.id, ev);
+  }
+  return [...byId.values()].sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)).slice(0, 40);
+}
+
+function recordLockeEvent(type, text, detail = "") {
+  const actor =
+    state.fbClient?.playerName ||
+    $("fb-player-name")?.value.trim() ||
+    state.locke.social.players[0]?.name ||
+    "Entrenador";
+  const ev = {
+    id: makeLockeUid("ev"),
+    type: String(type || "info"),
+    actor,
+    actorSlug: makePlayerSlug(actor),
+    avatar: state.fbSelectedAvatar || "darkrai",
+    text: String(text || ""),
+    detail: String(detail || ""),
+    at: Date.now(),
+  };
+  if (!Array.isArray(state.locke.social.events)) state.locke.social.events = [];
+  state.locke.social.events.unshift(ev);
+  if (state.locke.social.events.length > 40) {
+    state.locke.social.events = state.locke.social.events.slice(0, 40);
+  }
+  saveLockeState(state.locke);
+  if (state.fbClient) {
+    state.fbClient.pushRoomEvent(ev).catch(() => {});
+  }
+  if (state.activeTab === "social") {
+    renderSocialEventsAndMissions();
+  }
+}
+
+function renderSocialEventsAndMissions() {
+  const eventsRoot = $("room-events-root");
+  if (eventsRoot) {
+    renderRoomEventsFeed(eventsRoot, getMergedRoomEvents(), {
+      filter: state.fbEventsFilter || "all",
+      isOnline: Boolean(state.fbClient),
+      byId: state.byId,
+      escapeHtml,
+      attachSprite: attachSpriteWithFallback,
+      onFilterChange: (nextFilter) => {
+        state.fbEventsFilter = nextFilter;
+        renderSocialEventsAndMissions();
+      },
+      onClearLocal: () => {
+        state.locke.social.events = [];
+        saveLockeState(state.locke);
+        renderSocialEventsAndMissions();
+        showUiToast("Feed local limpiado.", "info");
+      },
+    });
+  }
+
+  const missionsRoot = $("social-missions-root");
+  if (missionsRoot) {
+    if (!Array.isArray(state.locke.social.missions)) state.locke.social.missions = [];
+    renderMissionsBoard(missionsRoot, state.locke.social.missions, {
+      filter: state.missionsFilter || "all",
+      isOnline: Boolean(state.fbClient),
+      players: state.locke.social.players || [],
+      escapeHtml,
+      onFilterChange: (nextFilter) => {
+        state.missionsFilter = nextFilter;
+        renderSocialEventsAndMissions();
+      },
+      onAddMission: ({ title, scope, assignee, points }) => {
+        state.locke.social.missions.unshift({
+          id: makeLockeUid("ms"),
+          title,
+          scope,
+          assignee,
+          points,
+          done: false,
+          completedBy: "",
+          updatedAt: Date.now(),
+        });
+        persistAndRefreshMeta(true);
+        renderSocialEventsAndMissions();
+        showUiToast("Misión añadida al tablero.", "success");
+      },
+      onToggleMission: (msId) => {
+        const ms = state.locke.social.missions.find((x) => x.id === msId);
+        if (!ms) return;
+        ms.done = !ms.done;
+        const actor =
+          state.fbClient?.playerName ||
+          $("fb-player-name")?.value.trim() ||
+          state.locke.social.players[0]?.name ||
+          "Jugador";
+        ms.completedBy = ms.done ? actor : "";
+        ms.updatedAt = Date.now();
+        if (ms.done) {
+          recordLockeEvent(
+            "mission",
+            `Completó: ${ms.title}`,
+            ms.points ? `+${ms.points} pts` : ""
+          );
+        }
+        persistAndRefreshMeta(true);
+        renderSocialEventsAndMissions();
+      },
+      onDeleteMission: (msId) => {
+        state.locke.social.missions = state.locke.social.missions.filter((x) => x.id !== msId);
+        persistAndRefreshMeta(true);
+        renderSocialEventsAndMissions();
+      },
+    });
+  }
+}
+
 function renderPartnerViewer(player) {
   const viewer = $("fb-partner-viewer");
   if (!player) {
@@ -3743,6 +3907,7 @@ function renderPartnerViewer(player) {
   const updatedStr = player.updatedAt
     ? new Date(player.updatedAt).toLocaleTimeString("es-ES")
     : "—";
+  const avId = player.avatar || "darkrai";
 
   const teamCards =
     team.length === 0
@@ -3777,14 +3942,15 @@ function renderPartnerViewer(player) {
           })
           .join("");
 
-  const formatMiniList = (arr) =>
+  const formatMiniList = (arr, isGy = false) =>
     arr.length === 0
       ? `<span class="card-desc">Ninguno</span>`
       : arr
           .map((m) => {
             const sp = state.byId.get(m.speciesId);
             const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
-            return `<span class="wheel-tag">${escapeHtml(nm)} Nv.${m.level || 5}</span>`;
+            const extra = isGy && m.deathCause ? ` · ${m.deathCause}` : "";
+            return `<span class="wheel-tag">${escapeHtml(nm)} Nv.${m.level || 5}${escapeHtml(extra)}</span>`;
           })
           .join("");
 
@@ -3798,6 +3964,8 @@ function renderPartnerViewer(player) {
             const icon =
               r.status === "captured"
                 ? "✅"
+                : r.status === "gift"
+                ? "🎁"
                 : r.status === "dead"
                 ? "🪦"
                 : r.status === "failed"
@@ -3811,9 +3979,12 @@ function renderPartnerViewer(player) {
 
   viewer.innerHTML = `
     <div class="fb-partner-head">
-      <div>
-        <strong style="font-size:1.05rem">👁️ Partida en directo de ${escapeHtml(player.name || player.slug)}</strong>
-        <div class="dd-sub">Última sincronización: ${updatedStr} (solo lectura)</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <img class="fb-live-avatar" data-fb-sp="${escapeHtml(avId)}" alt="" />
+        <div>
+          <strong style="font-size:1.05rem">👁️ Partida en directo de ${escapeHtml(player.name || player.slug)}</strong>
+          <div class="dd-sub">Última sincronización: ${updatedStr} (solo lectura)</div>
+        </div>
       </div>
       <div class="fb-partner-stats">
         <span class="meta-pill">🏅 ${badgeCount}/8 Medallas</span>
@@ -3829,11 +4000,11 @@ function renderPartnerViewer(player) {
     <div class="two-col-grid">
       <div>
         <span class="block-label">💻 Caja PC (${pc.length})</span>
-        <div class="wheel-tags">${formatMiniList(pc)}</div>
+        <div class="wheel-tags">${formatMiniList(pc, false)}</div>
       </div>
       <div>
         <span class="block-label">🪦 Cementerio (${gy.length})</span>
-        <div class="wheel-tags">${formatMiniList(gy)}</div>
+        <div class="wheel-tags">${formatMiniList(gy, true)}</div>
       </div>
     </div>
     <div>
@@ -3858,76 +4029,126 @@ function renderPartnerViewer(player) {
 function renderFirebaseRoom() {
   const wrap = $("fb-room-players-wrap");
   const listEl = $("fb-room-players");
+  const modeBanner = $("fb-mode-banner");
+  const syncPlayersBtn = $("btn-sync-room-players");
   const isConnected = Boolean(state.fbClient);
 
   $("btn-fb-connect").classList.toggle("hidden", isConnected);
   $("btn-fb-sync-now").classList.toggle("hidden", !isConnected);
   $("btn-fb-copy-invite").classList.toggle("hidden", !isConnected);
   $("btn-fb-disconnect").classList.toggle("hidden", !isConnected);
+  if (syncPlayersBtn) syncPlayersBtn.classList.toggle("hidden", !isConnected);
+
+  if (modeBanner) {
+    if (isConnected) {
+      modeBanner.className = "fb-mode-banner is-online";
+      modeBanner.innerHTML = `<span>🟢 <strong>Modo Online activo</strong> · Sala <code>${escapeHtml(state.fbClient.roomCode)}</code> sincronizada en tiempo real (Firebase RTDB).</span>`;
+    } else if (isCloudConfigured($("fb-db-url")?.value || "")) {
+      modeBanner.className = "fb-mode-banner is-offline";
+      modeBanner.innerHTML = `<span>☁️ <strong>Nube lista:</strong> hay una URL de Firebase configurada. Escribe tu nombre, elige avatar y pulsa <strong>Conectar a la Sala</strong>.</span>`;
+    } else {
+      modeBanner.className = "fb-mode-banner is-offline";
+      modeBanner.innerHTML = `<span>💾 <strong>Modo Híbrido Offline-First:</strong> todo funciona en local sin servidor. Para jugar en vivo con colegas, pega tu URL de Firebase o configúrala en <code>config/cloud-config.js</code> (ver <code>README.md</code>).</span>`;
+    }
+  }
 
   if (!isConnected || !state.fbRoomData) {
     wrap.classList.add("hidden");
     renderPartnerViewer(null);
+    renderSocialEventsAndMissions();
     return;
   }
+
+  wrap.classList.remove("hidden");
+  renderLivePlayersGrid(listEl, state.fbRoomData, {
+    mySlug: state.fbClient.playerSlug,
+    viewingSlug: state.fbViewingSlug,
+    byId: state.byId,
+    templates: GAME_TEMPLATES,
+    escapeHtml,
+    attachSprite: attachSpriteWithFallback,
+    onViewPlayer: (slug) => {
+      state.fbViewingSlug = slug;
+      renderFirebaseRoom();
+    },
+  });
 
   const playersObj = state.fbRoomData.players || {};
-  const entries = Object.values(playersObj);
-  wrap.classList.remove("hidden");
-
-  if (entries.length === 0) {
-    listEl.innerHTML = `<p class="card-desc">Esperando a que tu compañero se conecte a la sala…</p>`;
-    renderPartnerViewer(null);
-    return;
-  }
-
-  listEl.innerHTML = entries
-    .map((pl) => {
-      const isMe = pl.slug === state.fbClient.playerSlug;
-      const isViewing = pl.slug === state.fbViewingSlug;
-      const badges = Array.isArray(pl.tracker?.badges)
-        ? pl.tracker.badges.filter(Boolean).length
-        : 0;
-      const lives = pl.tracker?.lives ?? "—";
-      const teamLen = Array.isArray(pl.team) ? pl.team.length : 0;
-      return `
-        <div class="fb-player-card ${isViewing ? "is-viewing" : ""}">
-          <div>
-            <strong>${isMe ? "👤 " : "🟢 "}${escapeHtml(pl.name || pl.slug)}${isMe ? " (Tú)" : ""}</strong>
-            <div class="dd-sub">🏅 ${badges}/8 · ❤️ ${lives} · 🎒 ${teamLen}/6</div>
-          </div>
-          <button type="button" class="mini-btn" data-fb-view="${escapeHtml(pl.slug)}">
-            ${isViewing ? "Viendo" : "👁️ Ver partida"}
-          </button>
-        </div>
-      `;
-    })
-    .join("");
-
   const viewed = state.fbViewingSlug ? playersObj[state.fbViewingSlug] : null;
   renderPartnerViewer(viewed);
+  renderSocialEventsAndMissions();
 }
 
 function initFirebaseRoomControls() {
   const saved = loadFirebaseConfig();
   const params = new URLSearchParams(location.search);
-  const urlDb = params.get("db") || saved.dbUrl || "";
-  const urlRoom = params.get("room") || saved.roomCode || "";
+  const urlDb = getResolvedCloudDbUrl(saved.dbUrl, params.get("db") || "");
+  const urlRoom = params.get("room") || saved.roomCode || CLOUD_CONFIG.defaultRoomCode || "";
 
   $("fb-db-url").value = urlDb;
   $("fb-room-code").value = urlRoom;
   $("fb-player-name").value = saved.playerName || "";
+  state.fbSelectedAvatar = saved.avatar || "darkrai";
+
+  const drawAvatarPicker = () => {
+    const picker = $("fb-avatar-picker");
+    if (!picker) return;
+    renderAvatarPicker(picker, state.fbSelectedAvatar, {
+      avatars: TRAINER_AVATARS,
+      byId: state.byId,
+      attachSprite: attachSpriteWithFallback,
+      onSelect: (avId) => {
+        state.fbSelectedAvatar = avId;
+        saveFirebaseConfig({
+          dbUrl: $("fb-db-url").value.trim(),
+          roomCode: $("fb-room-code").value.trim(),
+          playerName: $("fb-player-name").value.trim(),
+          avatar: avId,
+        });
+        drawAvatarPicker();
+      },
+    });
+  };
+  drawAvatarPicker();
+  renderFirebaseRoom();
 
   $("btn-fb-gen-code").addEventListener("click", () => {
     $("fb-room-code").value = generateRoomCode();
+  });
+
+  $("btn-sync-room-players")?.addEventListener("click", () => {
+    if (!state.fbRoomData?.players) return;
+    const existingNames = new Set(
+      state.locke.social.players.map((p) => String(p.name || "").trim().toLowerCase())
+    );
+    let added = 0;
+    for (const pl of Object.values(state.fbRoomData.players)) {
+      const nm = String(pl.name || pl.slug || "").trim();
+      if (!nm || existingNames.has(nm.toLowerCase())) continue;
+      state.locke.social.players.push({
+        id: makeLockeUid("pl"),
+        name: nm,
+        lives: Number(pl.tracker?.lives) || 10,
+        wins: 0,
+        losses: 0,
+      });
+      existingNames.add(nm.toLowerCase());
+      added += 1;
+    }
+    if (added > 0) {
+      persistAndRefreshMeta(true);
+      renderSocialTab();
+      showUiToast(`Importado(s) ${added} jugador(es) al marcador.`, "success");
+    } else {
+      showUiToast("Todos los jugadores de la sala ya están en el marcador.", "info");
+    }
   });
 
   $("btn-fb-connect").addEventListener("click", async () => {
     const dbUrl = $("fb-db-url").value.trim();
     const roomCode = $("fb-room-code").value.trim();
     const playerName = $("fb-player-name").value.trim() || "Jugador";
-
-    saveFirebaseConfig({ dbUrl, roomCode, playerName });
+    const avatar = state.fbSelectedAvatar || "darkrai";
 
     if (state.fbClient) {
       state.fbClient.disconnect();
@@ -3939,12 +4160,30 @@ function initFirebaseRoomControls() {
         dbUrl,
         roomCode,
         playerName,
+        avatar,
         onRoomUpdate: (roomData, mySlug) => {
           state.fbRoomData = roomData;
           // Auto-select partner to view if one joins and nobody is selected yet
           if (!state.fbViewingSlug && roomData.players) {
             const other = Object.keys(roomData.players).find((s) => s !== mySlug);
             if (other) state.fbViewingSlug = other;
+          }
+          // Merge incoming shared social changes from peers without echo loops
+          const sh = roomData.shared;
+          if (
+            sh &&
+            typeof sh === "object" &&
+            Number(sh.updatedAt) > state.lastSharedSyncedAt &&
+            sh.updatedBy !== client.playerName
+          ) {
+            state.lastSharedSyncedAt = Number(sh.updatedAt);
+            if (Array.isArray(sh.players) && sh.players.length > 0) state.locke.social.players = sh.players;
+            if (Array.isArray(sh.matches)) state.locke.social.matches = sh.matches;
+            if (Array.isArray(sh.rules)) state.locke.social.rules = sh.rules;
+            if (Array.isArray(sh.wheelOptions) && sh.wheelOptions.length > 0) state.locke.social.wheelOptions = sh.wheelOptions;
+            if (Array.isArray(sh.missions)) state.locke.social.missions = sh.missions;
+            saveLockeState(state.locke);
+            if (state.activeTab === "social") renderSocialTab();
           }
           renderFirebaseRoom();
           handleFirebaseBattleSync(roomData, mySlug);
@@ -3954,9 +4193,16 @@ function initFirebaseRoomControls() {
           setFirebaseStatusUi(kind, text);
         },
       });
+      saveFirebaseConfig({ dbUrl, roomCode, playerName, avatar });
       state.fbClient = client;
       await client.connect(state.locke);
       renderFirebaseRoom();
+      recordLockeEvent(
+        "join",
+        `Se conectó a la sala ${client.roomCode}`,
+        getGameTemplateById(state.locke.tracker.gameId).name
+      );
+      showUiToast(`Conectado a la sala ${client.roomCode}`, "success");
     } catch (err) {
       state.fbClient = null;
       setFirebaseStatusUi("error", err.message);
@@ -3971,6 +4217,7 @@ function initFirebaseRoomControls() {
       state.fbRoomData = null;
       state.fbViewingSlug = null;
       renderFirebaseRoom();
+      showUiToast("Desconectado de la sala. Modo local activo.", "info");
     }
   });
 
@@ -3994,17 +4241,16 @@ function initFirebaseRoomControls() {
     try {
       await navigator.clipboard.writeText(invite);
       $("fb-status-msg").textContent = "✅ Enlace de invitación copiado al portapapeles. Pásalo a tu compañero.";
+      showUiToast("Enlace de invitación copiado", "success");
     } catch {
       $("fb-status-msg").textContent = `Copia este enlace: ${invite}`;
     }
   });
 
-  $("fb-room-players").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-fb-view]");
-    if (!btn) return;
-    state.fbViewingSlug = btn.dataset.fbView;
-    renderFirebaseRoom();
-  });
+  if (params.get("room")) {
+    switchTab("social");
+    showUiToast("Invitación de sala detectada: escribe tu nombre, elige avatar y pulsa Conectar.", "info", 4200);
+  }
 }
 
 /* =========================================================
@@ -8778,7 +9024,7 @@ async function init() {
     selectPokemon(initialId, false);
     renderCatalog();
 
-    if (!state.byId.has(initialHash)) {
+    if (!state.byId.has(initialHash) && !new URLSearchParams(location.search).get("room")) {
       try {
         const savedTab = localStorage.getItem("pokedata_active_tab");
         if (savedTab && ["dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "social", "save"].includes(savedTab)) {
@@ -8790,6 +9036,10 @@ async function init() {
     // Test hook for automated verification
     window.__POKEDATA_APP__ = {
       state,
+      CLOUD_CONFIG,
+      recordLockeEvent,
+      renderFirebaseRoom,
+      renderSocialTab,
       parseSaveBinary,
       handleSaveBuffer,
       parseShowdownText,

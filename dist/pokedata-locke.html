@@ -7367,6 +7367,420 @@ textarea:focus-visible {
   .guide-league-grid { grid-template-columns: 1fr; }
 }
 
+/* =========================================================
+ * SALAS MULTIJUGADOR EN TIEMPO REAL — FASE 3
+ * Banner Offline-First, Avatares, Rejilla Live, Feed y Misiones
+ * ========================================================= */
+
+.fb-mode-banner {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fb-mode-banner.is-online {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.11);
+  color: #86efac;
+}
+
+[data-theme="light"] .fb-mode-banner.is-online {
+  color: #15803d;
+  background: #f0fdf4;
+}
+
+.fb-avatar-section {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.avatar-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.avatar-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.avatar-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.avatar-chip.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.avatar-chip img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.avatar-chip span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Rejilla en vivo de jugadores */
+.fb-live-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fb-live-card.is-viewing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-soft);
+}
+
+.fb-live-card.is-me {
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-subtle));
+}
+
+.fb-live-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fb-live-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.fb-live-id {
+  min-width: 0;
+  flex: 1;
+}
+
+.fb-live-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fb-me-pill {
+  font-size: 0.66rem;
+  padding: 1px 6px;
+}
+
+.fb-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+  display: inline-block;
+}
+
+.fb-live-stat-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  margin-bottom: 4px;
+}
+
+.fb-mini-team {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.fb-mini-slot {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border-radius: 8px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  font-size: 0.64rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.fb-mini-slot.is-empty {
+  border-style: dashed;
+  opacity: 0.45;
+}
+
+.fb-mini-slot img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.fb-live-death {
+  font-size: 0.75rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+
+[data-theme="light"] .fb-live-death {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+/* Feed de eventos */
+.room-feed-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.room-feed-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.room-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.room-feed-empty {
+  margin: 12px 0;
+  text-align: center;
+}
+
+.room-event-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  background: var(--bg-subtle);
+  font-size: 0.83rem;
+}
+
+.room-event-row.is-death { border-left-color: #ef4444; }
+.room-event-row.is-badge { border-left-color: #f59e0b; }
+.room-event-row.is-match { border-left-color: #3b82f6; }
+.room-event-row.is-mission { border-left-color: #22c55e; }
+.room-event-row.is-join { border-left-color: #14b8a6; }
+
+.room-event-icon {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.room-event-avatar {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.room-event-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.room-event-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.room-event-time {
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+/* Tablero de misiones */
+.missions-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.missions-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.missions-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 78px auto;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.missions-form #mission-title-input {
+  grid-column: 1 / -1;
+}
+
+.missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.mission-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.mission-row.is-done {
+  opacity: 0.78;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.mission-row.is-done .mission-title {
+  text-decoration: line-through;
+}
+
+.mission-check-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.mission-check-wrap input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.mission-body {
+  min-width: 0;
+}
+
+.mission-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.mission-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.mission-scope-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.mission-pts-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fde047;
+}
+
+[data-theme="light"] .mission-pts-pill {
+  color: #854d0e;
+  border-color: rgba(161, 98, 7, 0.45);
+  background: #fef9c3;
+}
+
+.mission-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+  .avatar-picker-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .missions-form { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+  .fb-mini-team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .missions-form { grid-template-columns: 1fr; }
+}
+
 </style>
   
 </head>
@@ -8033,6 +8447,8 @@ textarea:focus-visible {
           <span class="meta-pill fb-badge" id="fb-status-pill">⚪ Sin conectar</span>
         </div>
 
+        <div id="fb-mode-banner" class="fb-mode-banner is-offline"></div>
+
         <div class="fb-connect-grid">
           <div class="ib-field">
             <label for="fb-db-url">URL de Firebase Realtime Database</label>
@@ -8049,6 +8465,11 @@ textarea:focus-visible {
               <button type="button" class="btn btn-ghost btn-sm" id="btn-fb-gen-code" title="Generar código aleatorio">🎲</button>
             </div>
           </div>
+        </div>
+
+        <div class="fb-avatar-section">
+          <span class="block-label">🧢 Tu avatar de entrenador</span>
+          <div id="fb-avatar-picker" class="avatar-picker-grid"></div>
         </div>
 
         <div class="fb-actions-row">
@@ -8094,9 +8515,32 @@ textarea:focus-visible {
         <section class="card section-card">
           <div class="card-header">
             <div>
+              <h2 class="card-title">📡 Feed de Eventos en Vivo</h2>
+              <p class="card-desc">Últimas muertes, medallas, combates PvP y misiones completadas en la run</p>
+            </div>
+          </div>
+          <div id="room-events-root"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🎯 Tablero de Misiones y Retos</h2>
+              <p class="card-desc">Objetivos grupales o individuales con puntuación opcional (local o sincronizados)</p>
+            </div>
+          </div>
+          <div id="social-missions-root"></div>
+        </section>
+      </div>
+
+      <div class="two-col-grid">
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
               <h2 class="card-title">👥 Marcador de Colegas</h2>
               <p class="card-desc">Vidas restantes, victorias y derrotas por jugador</p>
             </div>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-sync-room-players">🔄 Traer jugadores de sala</button>
           </div>
           <div class="inline-add-row">
             <input type="text" id="social-new-player" class="text-input" placeholder="Nombre del jugador…" />
@@ -9406,6 +9850,42 @@ window.__POKEDATA_BUNDLE__ = {"pokemon":[{"id":"bulbasaur","num":1,"name":"Bulba
 (function () {
 "use strict";
 
+/* ===== config/cloud-config.js ===== */
+/**
+ * Configuración centralizada de nube (Modo Híbrido Offline-First).
+ *
+ * Si dejas `firebaseDatabaseUrl` vacío, la aplicación funciona al 100% en local
+ * (localStorage + exportación/importación .json) sin requerir ningún servidor.
+ * También puedes introducir la URL directamente desde la pestaña "Colegas".
+ */
+const CLOUD_CONFIG = {
+  provider: "firebase-rtdb",
+  // Pega aquí la URL de tu Firebase Realtime Database (plan Spark gratuito)
+  // Ejemplo: "https://tu-proyecto-default-rtdb.europe-west1.firebasedatabase.app"
+  firebaseDatabaseUrl: "",
+  // Opcional: código de sala predeterminado para tu grupo (ej. "LOCKE-2026")
+  defaultRoomCode: "",
+  autoConnectOnLoad: false,
+};
+
+function _cloudCfgClean(val) {
+  return String(val || "").trim();
+}
+function getResolvedCloudDbUrl(savedUrl = "", urlParamDb = "") {
+  const fromParam = _cloudCfgClean(urlParamDb);
+  if (fromParam) return fromParam;
+  const fromSaved = _cloudCfgClean(savedUrl);
+  if (fromSaved) return fromSaved;
+  return _cloudCfgClean(CLOUD_CONFIG.firebaseDatabaseUrl);
+}
+function isCloudConfigured(candidateUrl = "") {
+  const u = _cloudCfgClean(candidateUrl || CLOUD_CONFIG.firebaseDatabaseUrl);
+  if (!u) return false;
+  if (u.includes("tu-proyecto") || u.includes("YOUR_")) return false;
+  return u.includes("firebasedatabase.app") || u.includes("firebaseio.com");
+}
+
+
 /* ===== js/constants.js ===== */
 /**
  * Official Pokémon type metadata, form labels, competitive/in-game items,
@@ -9937,6 +10417,56 @@ const DEFAULT_WHEEL_OPTIONS = [
   "Comodín: revivir 1 Pokémon",
   "Captura extra en ruta elegida",
   "Reto Monotype siguiente líder",
+];
+const TRAINER_AVATARS = [
+  { id: "darkrai", label: "Darkrai" },
+  { id: "infernape", label: "Infernape" },
+  { id: "pikachu", label: "Pikachu" },
+  { id: "charizard", label: "Charizard" },
+  { id: "garchomp", label: "Garchomp" },
+  { id: "lucario", label: "Lucario" },
+  { id: "gengar", label: "Gengar" },
+  { id: "umbreon", label: "Umbreon" },
+  { id: "greninja", label: "Greninja" },
+  { id: "rayquaza", label: "Rayquaza" },
+  { id: "gardevoir", label: "Gardevoir" },
+  { id: "eevee", label: "Eevee" },
+  { id: "dragonite", label: "Dragonite" },
+  { id: "tyranitar", label: "Tyranitar" },
+  { id: "snorlax", label: "Snorlax" },
+  { id: "mewtwo", label: "Mewtwo" },
+];
+const DEFAULT_LOCKE_MISSIONS = [
+  {
+    id: "ms_1",
+    title: "Superar el próximo gimnasio sin perder ningún Pokémon",
+    scope: "group",
+    assignee: "",
+    points: 15,
+    done: false,
+    completedBy: "",
+    updatedAt: 0,
+  },
+  {
+    id: "ms_2",
+    title: "Ganar un combate PvP entre medallas contra un colega",
+    scope: "individual",
+    assignee: "",
+    points: 20,
+    done: false,
+    completedBy: "",
+    updatedAt: 0,
+  },
+  {
+    id: "ms_3",
+    title: "Completar 5 rutas seguidas sin fallar ninguna captura",
+    scope: "individual",
+    assignee: "",
+    points: 10,
+    done: false,
+    completedBy: "",
+    updatedAt: 0,
+  },
 ];
 function getFormLabel(pokemon) {
   if (!pokemon.forme) return "Normal";
@@ -10991,6 +11521,8 @@ function createDefaultLockeState() {
       matches: [],
       rules: DEFAULT_LOCKE_RULES.map((r) => ({ ...r })),
       wheelOptions: [...DEFAULT_WHEEL_OPTIONS],
+      missions: DEFAULT_LOCKE_MISSIONS.map((m) => ({ ...m })),
+      events: [],
     },
     saveConfig: {
       graveyardBox: 0,
@@ -11047,6 +11579,12 @@ function loadLockeState() {
         wheelOptions: Array.isArray(parsed.social?.wheelOptions)
           ? parsed.social.wheelOptions
           : base.social.wheelOptions,
+        missions: Array.isArray(parsed.social?.missions)
+          ? parsed.social.missions
+          : base.social.missions,
+        events: Array.isArray(parsed.social?.events)
+          ? parsed.social.events.slice(0, 40)
+          : [],
       },
       saveConfig: {
         ...base.saveConfig,
@@ -11163,7 +11701,26 @@ function importStateFromJsonText(jsonText) {
         ? parsed.tracker.routes
         : base.tracker.routes,
     },
-    social: { ...base.social, ...(parsed.social || {}) },
+    social: {
+      ...base.social,
+      ...(parsed.social || {}),
+      players: Array.isArray(parsed.social?.players)
+        ? parsed.social.players
+        : base.social.players,
+      matches: Array.isArray(parsed.social?.matches) ? parsed.social.matches : [],
+      rules: Array.isArray(parsed.social?.rules)
+        ? parsed.social.rules
+        : base.social.rules,
+      wheelOptions: Array.isArray(parsed.social?.wheelOptions)
+        ? parsed.social.wheelOptions
+        : base.social.wheelOptions,
+      missions: Array.isArray(parsed.social?.missions)
+        ? parsed.social.missions
+        : base.social.missions,
+      events: Array.isArray(parsed.social?.events)
+        ? parsed.social.events.slice(0, 40)
+        : [],
+    },
     saveConfig: { ...base.saveConfig, ...(parsed.saveConfig || {}) },
     cards: {
       history: Array.isArray(parsed.cards?.history) ? parsed.cards.history : [],
@@ -12173,6 +12730,409 @@ function renderEditionGuideView(container, guide, ctx) {
   container.querySelectorAll("[data-guide-badge-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (onToggleBadge) onToggleBadge(Number(btn.dataset.guideBadgeIdx));
+    });
+  });
+}
+
+
+/* ===== js/modules/multiplayerView.js ===== */
+/**
+ * Vistas modulares de Sala Multijugador (Fase 3):
+ * selector de avatar, rejilla en vivo de jugadores, feed de eventos y tablero de misiones.
+ */
+
+function _mpEsc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function _mpEventMeta(type) {
+  switch (type) {
+    case "death":
+      return { icon: "🪦", cls: "is-death", label: "Baja" };
+    case "badge":
+      return { icon: "🏅", cls: "is-badge", label: "Medalla" };
+    case "match":
+      return { icon: "⚔️", cls: "is-match", label: "Combate" };
+    case "mission":
+      return { icon: "🎯", cls: "is-mission", label: "Misión" };
+    case "join":
+      return { icon: "🟢", cls: "is-join", label: "Sala" };
+    default:
+      return { icon: "📢", cls: "is-info", label: "Evento" };
+  }
+}
+
+function _mpFormatTime(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  try {
+    return new Date(n).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+function renderAvatarPicker(container, selectedId, ctx) {
+  if (!container || !ctx) return;
+  const { avatars = [], byId, attachSprite, onSelect } = ctx;
+  const cur = String(selectedId || "darkrai");
+
+  container.innerHTML = avatars
+    .map(
+      (av) => `
+        <button
+          type="button"
+          class="avatar-chip ${av.id === cur ? "is-selected" : ""}"
+          data-avatar-id="${_mpEsc(av.id)}"
+          title="${_mpEsc(av.label)}"
+          aria-label="Avatar ${_mpEsc(av.label)}"
+          aria-pressed="${av.id === cur ? "true" : "false"}"
+        >
+          <img data-av-sp="${_mpEsc(av.id)}" alt="${_mpEsc(av.label)}" />
+          <span>${_mpEsc(av.label)}</span>
+        </button>
+      `
+    )
+    .join("");
+
+  container.querySelectorAll("img[data-av-sp]").forEach((img) => {
+    const sp = byId?.get(img.dataset.avSp);
+    if (sp && attachSprite) attachSprite(img, sp, false, false);
+  });
+
+  container.querySelectorAll("[data-avatar-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onSelect) onSelect(btn.dataset.avatarId);
+    });
+  });
+}
+function renderLivePlayersGrid(container, roomData, ctx) {
+  if (!container || !ctx) return;
+  const { mySlug, viewingSlug, byId, templates = [], escapeHtml, attachSprite, onViewPlayer } = ctx;
+  const esc = escapeHtml || _mpEsc;
+  const playersObj = roomData?.players || {};
+  const entries = Object.values(playersObj);
+
+  if (entries.length === 0) {
+    container.innerHTML = `<p class="card-desc">Esperando a que tu compañero se conecte a la sala…</p>`;
+    return;
+  }
+
+  container.innerHTML = entries
+    .map((pl) => {
+      const isMe = pl.slug === mySlug;
+      const isViewing = pl.slug === viewingSlug;
+      const tr = pl.tracker || {};
+      const tpl = templates.find((g) => g.id === tr.gameId);
+      const badges = Array.isArray(tr.badges) ? tr.badges.filter(Boolean).length : 0;
+      const lives = Math.max(0, Number(tr.lives) || 0);
+      const totalLives = Math.max(1, Number(tr.totalLives) || Math.max(10, lives));
+      const livesPct = Math.min(100, Math.round((lives / totalLives) * 100));
+      const team = Array.isArray(pl.team) ? pl.team : [];
+      const gy = Array.isArray(pl.graveyard) ? pl.graveyard : [];
+      const lastFallen = gy.length > 0 ? gy[gy.length - 1] : null;
+      const lastFallenSp = lastFallen ? byId?.get(lastFallen.speciesId) : null;
+      const avId = pl.avatar || "darkrai";
+      const updated = _mpFormatTime(pl.updatedAt);
+
+      const miniSlots = Array.from({ length: 6 }, (_, i) => {
+        const mon = team[i];
+        if (!mon) {
+          return `<div class="fb-mini-slot is-empty" title="Hueco vacío">—</div>`;
+        }
+        const sp = byId?.get(mon.speciesId);
+        const nm = mon.nickname || sp?.name || mon.speciesId;
+        return `
+          <div class="fb-mini-slot" title="${esc(nm)} Nv.${Number(mon.level) || 1}">
+            <img data-fb-live-sp="${esc(mon.speciesId)}" alt="${esc(nm)}" />
+            <span>Nv.${Number(mon.level) || 1}</span>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <article class="fb-live-card ${isViewing ? "is-viewing" : ""} ${isMe ? "is-me" : ""}">
+          <div class="fb-live-head">
+            <img class="fb-live-avatar" data-fb-live-sp="${esc(avId)}" alt="" />
+            <div class="fb-live-id">
+              <div class="fb-live-name-row">
+                <strong>${esc(pl.name || pl.slug)}</strong>
+                ${isMe ? `<span class="meta-pill fb-me-pill">Tú</span>` : `<span class="fb-online-dot" title="En sala"></span>`}
+              </div>
+              <div class="dd-sub">${esc(tpl ? tpl.name : "Run en curso")}${updated ? ` · ${updated}` : ""}</div>
+            </div>
+            <button type="button" class="mini-btn" data-fb-view="${esc(pl.slug)}">
+              ${isViewing ? "✓ Viendo" : "👁️ Ver partida"}
+            </button>
+          </div>
+
+          <div class="fb-live-stats">
+            <div class="fb-live-stat-bar">
+              <div class="fb-live-stat-line">
+                <span>❤️ ${lives}/${totalLives}</span>
+                <span>🏅 ${badges}/8</span>
+                <span>🪦 ${gy.length}</span>
+              </div>
+              <div class="dash-bar-track">
+                <div class="dash-bar-fill ${livesPct <= 25 ? "is-danger" : livesPct <= 55 ? "is-warn" : "is-ok"}" style="width:${livesPct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="fb-mini-team">${miniSlots}</div>
+
+          ${
+            lastFallen
+              ? `<div class="fb-live-death">🪦 Última baja: <strong>${esc(
+                  lastFallen.nickname || lastFallenSp?.name || lastFallen.speciesId
+                )}</strong>${lastFallen.deathCause ? ` — ${esc(lastFallen.deathCause)}` : ""}</div>`
+              : ""
+          }
+        </article>
+      `;
+    })
+    .join("");
+
+  container.querySelectorAll("img[data-fb-live-sp]").forEach((img) => {
+    const sp = byId?.get(img.dataset.fbLiveSp);
+    if (sp && attachSprite) attachSprite(img, sp, false, false);
+  });
+
+  container.querySelectorAll("[data-fb-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onViewPlayer) onViewPlayer(btn.dataset.fbView);
+    });
+  });
+}
+function renderRoomEventsFeed(container, events, ctx) {
+  if (!container || !ctx) return;
+  const {
+    filter = "all",
+    isOnline = false,
+    byId,
+    escapeHtml,
+    attachSprite,
+    onFilterChange,
+    onClearLocal,
+  } = ctx;
+  const esc = escapeHtml || _mpEsc;
+
+  const list = Array.isArray(events) ? events : [];
+  const filtered = (filter === "all" ? list : list.filter((ev) => ev.type === filter)).slice(0, 35);
+
+  const filterDefs = [
+    { id: "all", label: "Todos" },
+    { id: "death", label: "🪦 Muertes" },
+    { id: "badge", label: "🏅 Medallas" },
+    { id: "match", label: "⚔️ Combates" },
+    { id: "mission", label: "🎯 Misiones" },
+  ];
+
+  const rowsHtml =
+    filtered.length === 0
+      ? `<p class="card-desc room-feed-empty">Sin eventos${filter === "all" ? " todavía" : " en esta categoría"}. Las muertes, medallas, combates y misiones aparecerán aquí.</p>`
+      : filtered
+          .map((ev) => {
+            const meta = _mpEventMeta(ev.type);
+            const avId = ev.avatar || "darkrai";
+            const timeStr = _mpFormatTime(ev.at);
+            return `
+              <div class="room-event-row ${meta.cls}">
+                <span class="room-event-icon" aria-hidden="true">${meta.icon}</span>
+                <img class="room-event-avatar" data-ev-sp="${esc(avId)}" alt="" />
+                <div class="room-event-body">
+                  <div class="room-event-line">
+                    <strong>${esc(ev.actor || "Entrenador")}</strong>
+                    <span>${esc(ev.text || "")}</span>
+                  </div>
+                  ${ev.detail ? `<div class="dd-sub">${esc(ev.detail)}</div>` : ""}
+                </div>
+                <span class="room-event-time">${esc(timeStr)}</span>
+              </div>
+            `;
+          })
+          .join("");
+
+  container.innerHTML = `
+    <div class="room-feed-toolbar">
+      <div class="room-feed-filters">
+        ${filterDefs
+          .map(
+            (f) =>
+              `<button type="button" class="mini-btn ${filter === f.id ? "active" : ""}" data-ev-filter="${f.id}">${f.label}</button>`
+          )
+          .join("")}
+      </div>
+      ${
+        !isOnline && list.length > 0
+          ? `<button type="button" class="mini-btn" id="btn-events-clear-local" title="Limpiar historial local">🧹 Limpiar local</button>`
+          : ""
+      }
+    </div>
+    <div class="room-feed-list">${rowsHtml}</div>
+  `;
+
+  container.querySelectorAll("img[data-ev-sp]").forEach((img) => {
+    const sp = byId?.get(img.dataset.evSp);
+    if (sp && attachSprite) attachSprite(img, sp, false, false);
+  });
+
+  container.querySelectorAll("[data-ev-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onFilterChange) onFilterChange(btn.dataset.evFilter);
+    });
+  });
+
+  container.querySelector("#btn-events-clear-local")?.addEventListener("click", () => {
+    if (onClearLocal) onClearLocal();
+  });
+}
+function renderMissionsBoard(container, missions, ctx) {
+  if (!container || !ctx) return;
+  const {
+    filter = "all",
+    isOnline = false,
+    players = [],
+    escapeHtml,
+    onFilterChange,
+    onAddMission,
+    onToggleMission,
+    onDeleteMission,
+  } = ctx;
+  const esc = escapeHtml || _mpEsc;
+
+  const list = Array.isArray(missions) ? missions : [];
+  const doneCount = list.filter((m) => m.done).length;
+  const totalPoints = list.reduce((acc, m) => acc + (m.done ? Number(m.points) || 0 : 0), 0);
+
+  const filtered = list.filter((m) => {
+    if (filter === "pending") return !m.done;
+    if (filter === "done") return Boolean(m.done);
+    if (filter === "group") return m.scope === "group";
+    if (filter === "individual") return m.scope === "individual";
+    return true;
+  });
+
+  const filterDefs = [
+    { id: "all", label: "Todas" },
+    { id: "pending", label: "Pendientes" },
+    { id: "done", label: "Hechas" },
+    { id: "group", label: "Grupales" },
+    { id: "individual", label: "Individuales" },
+  ];
+
+  const datalistOpts = (Array.isArray(players) ? players : [])
+    .map((p) => `<option value="${esc(p.name || p)}"></option>`)
+    .join("");
+
+  const rowsHtml =
+    filtered.length === 0
+      ? `<p class="card-desc room-feed-empty">No hay misiones en este filtro.</p>`
+      : filtered
+          .map((m) => {
+            const pts = Number(m.points) || 0;
+            const scopeLabel = m.scope === "individual" ? "👤 Individual" : "👥 Grupal";
+            return `
+              <div class="mission-row ${m.done ? "is-done" : ""}">
+                <label class="mission-check-wrap">
+                  <input type="checkbox" data-ms-toggle="${esc(m.id)}" ${m.done ? "checked" : ""} />
+                  <div class="mission-body">
+                    <div class="mission-title">${esc(m.title)}</div>
+                    <div class="mission-meta">
+                      <span class="mission-scope-pill">${scopeLabel}</span>
+                      ${m.assignee ? `<span class="meta-pill">→ ${esc(m.assignee)}</span>` : ""}
+                      ${m.done && m.completedBy ? `<span class="dd-sub">✓ ${esc(m.completedBy)}</span>` : ""}
+                    </div>
+                  </div>
+                </label>
+                <div class="mission-right">
+                  ${pts > 0 ? `<span class="mission-pts-pill">+${pts} pts</span>` : ""}
+                  <button type="button" class="mini-btn" data-ms-del="${esc(m.id)}" title="Eliminar misión">✕</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+  container.innerHTML = `
+    <div class="missions-top-bar">
+      <div class="missions-summary">
+        <span class="meta-pill">✅ ${doneCount}/${list.length} completadas</span>
+        <span class="meta-pill mission-pts-pill">⭐ ${totalPoints} pts</span>
+      </div>
+      <span class="meta-pill ${isOnline ? "guide-active-pill" : ""}">
+        ${isOnline ? "🟢 Sincronizado en sala" : "💾 Modo local"}
+      </span>
+    </div>
+
+    <div class="missions-form">
+      <input type="text" id="mission-title-input" class="text-input" placeholder="Nuevo reto o misión…" />
+      <select id="mission-scope-select" class="select-input" aria-label="Tipo de misión">
+        <option value="group">Grupal</option>
+        <option value="individual">Individual</option>
+      </select>
+      <input type="text" id="mission-assignee-input" class="text-input" list="mission-players-datalist" placeholder="Asignado (opc.)" />
+      <datalist id="mission-players-datalist">${datalistOpts}</datalist>
+      <input type="number" id="mission-points-input" class="text-input" value="10" min="0" max="999" title="Puntos opcionales" aria-label="Puntos" />
+      <button type="button" class="btn btn-primary btn-sm" id="btn-mission-add">+ Misión</button>
+    </div>
+
+    <div class="room-feed-filters" style="margin-bottom:10px">
+      ${filterDefs
+        .map(
+          (f) =>
+            `<button type="button" class="mini-btn ${filter === f.id ? "active" : ""}" data-ms-filter="${f.id}">${f.label}</button>`
+        )
+        .join("")}
+    </div>
+
+    <div class="missions-list">${rowsHtml}</div>
+  `;
+
+  const submitMission = () => {
+    const titleEl = container.querySelector("#mission-title-input");
+    const scopeEl = container.querySelector("#mission-scope-select");
+    const assigneeEl = container.querySelector("#mission-assignee-input");
+    const ptsEl = container.querySelector("#mission-points-input");
+    const title = titleEl?.value.trim() || "";
+    if (!title) return;
+    if (onAddMission) {
+      onAddMission({
+        title,
+        scope: scopeEl?.value || "group",
+        assignee: assigneeEl?.value.trim() || "",
+        points: Math.max(0, Math.min(999, Number(ptsEl?.value) || 0)),
+      });
+    }
+  };
+
+  container.querySelector("#btn-mission-add")?.addEventListener("click", submitMission);
+  container.querySelector("#mission-title-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitMission();
+    }
+  });
+
+  container.querySelectorAll("[data-ms-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onFilterChange) onFilterChange(btn.dataset.msFilter);
+    });
+  });
+
+  container.querySelectorAll("[data-ms-toggle]").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      if (onToggleMission) onToggleMission(chk.dataset.msToggle);
+    });
+  });
+
+  container.querySelectorAll("[data-ms-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onDeleteMission) onDeleteMission(btn.dataset.msDel);
     });
   });
 }
@@ -14517,15 +15477,16 @@ const FB_CONFIG_STORAGE_KEY = "pokedata_locke_fb_v1";
 function loadFirebaseConfig() {
   try {
     const raw = localStorage.getItem(FB_CONFIG_STORAGE_KEY);
-    if (!raw) return { dbUrl: "", roomCode: "", playerName: "" };
+    if (!raw) return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai" };
     const p = JSON.parse(raw);
     return {
       dbUrl: String(p.dbUrl || ""),
       roomCode: String(p.roomCode || ""),
       playerName: String(p.playerName || ""),
+      avatar: String(p.avatar || "darkrai"),
     };
   } catch {
-    return { dbUrl: "", roomCode: "", playerName: "" };
+    return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai" };
   }
 }
 function saveFirebaseConfig(cfg) {
@@ -14571,12 +15532,14 @@ function createFirebaseRoomClient({
   dbUrl,
   roomCode,
   playerName,
+  avatar = "darkrai",
   onRoomUpdate,
   onStatusChange,
 }) {
   const cleanUrl = normalizeFirebaseUrl(dbUrl);
   const cleanRoom = normalizeRoomCode(roomCode);
   const playerSlug = makePlayerSlug(playerName);
+  const playerAvatar = String(avatar || "darkrai");
 
   if (cleanUrl.includes("console.firebase.google.com")) {
     throw new Error(
@@ -14592,7 +15555,7 @@ function createFirebaseRoomClient({
     throw new Error("Introduce un código de sala (ej. LOCKE-4821).");
   }
 
-  let roomData = { players: {}, shared: null };
+  let roomData = { players: {}, shared: null, events: {} };
   let eventSource = null;
   let pollTimer = null;
   let closed = false;
@@ -14610,7 +15573,7 @@ function createFirebaseRoomClient({
 
   function applyPatch(path, data) {
     if (path === "/" || !path) {
-      roomData = data && typeof data === "object" ? { players: {}, shared: null, ...data } : { players: {}, shared: null };
+      roomData = data && typeof data === "object" ? { players: {}, shared: null, events: {}, ...data } : { players: {}, shared: null, events: {} };
       emitUpdate();
       return;
     }
@@ -14636,7 +15599,7 @@ function createFirebaseRoomClient({
       throw new Error(`Error HTTP ${res.status} al leer la sala de Firebase.`);
     }
     const json = await res.json();
-    roomData = json && typeof json === "object" ? { players: {}, shared: null, ...json } : { players: {}, shared: null };
+    roomData = json && typeof json === "object" ? { players: {}, shared: null, events: {}, ...json } : { players: {}, shared: null, events: {} };
     emitUpdate();
   }
 
@@ -14644,6 +15607,7 @@ function createFirebaseRoomClient({
     const payload = {
       name: playerName.trim() || playerSlug,
       slug: playerSlug,
+      avatar: playerAvatar,
       updatedAt: Date.now(),
       team: lockeState.team || [],
       pc: lockeState.pc || [],
@@ -14670,9 +15634,11 @@ function createFirebaseRoomClient({
     const payload = {
       updatedAt: Date.now(),
       updatedBy: playerName.trim() || playerSlug,
+      players: socialState.players || [],
       matches: socialState.matches || [],
       rules: socialState.rules || [],
       wheelOptions: socialState.wheelOptions || [],
+      missions: socialState.missions || [],
     };
     const res = await fetch(sharedEndpoint, {
       method: "PUT",
@@ -14797,15 +15763,41 @@ function createFirebaseRoomClient({
     }
   }
 
+  async function pushRoomEvent(ev) {
+    const id = ev?.id || `ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const payload = {
+      id,
+      type: String(ev?.type || "info"),
+      actor: String(ev?.actor || playerName.trim() || playerSlug),
+      actorSlug: String(ev?.actorSlug || playerSlug),
+      avatar: String(ev?.avatar || playerAvatar),
+      text: String(ev?.text || ""),
+      detail: String(ev?.detail || ""),
+      at: Number(ev?.at) || Date.now(),
+    };
+    const url = `${cleanUrl}/rooms/${encodeURIComponent(cleanRoom)}/events/${encodeURIComponent(id)}.json`;
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      applyPatch(`/events/${id}`, payload);
+    }
+    return payload;
+  }
+
   return {
     dbUrl: cleanUrl,
     roomCode: cleanRoom,
     playerSlug,
+    playerAvatar,
     playerName: playerName.trim() || playerSlug,
     connect,
     disconnect,
     pushPlayerState,
     pushSharedSocial,
+    pushRoomEvent,
     schedulePush,
     fetchFullRoom,
     putBattleSubnode,
@@ -15895,6 +16887,10 @@ const state = {
   fbClient: null,
   fbRoomData: null,
   fbViewingSlug: null,
+  fbSelectedAvatar: "darkrai",
+  fbEventsFilter: "all",
+  missionsFilter: "all",
+  lastSharedSyncedAt: 0,
   arena: {
     session: null,
     role: "local", // "local" | "host" | "guest"
@@ -17307,6 +18303,10 @@ async function renderGuideTab() {
       if (!Number.isInteger(idx) || idx < 0 || idx >= 8) return;
       state.locke.tracker.badges[idx] = !state.locke.tracker.badges[idx];
       const tpl = getGameTemplateById(state.locke.tracker.gameId);
+      if (state.locke.tracker.badges[idx] && tpl.badges[idx]) {
+        const b = tpl.badges[idx];
+        recordLockeEvent("badge", `Medalla ${b.name} (${b.leader}) conseguida`, tpl.name);
+      }
       const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
       if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
         state.locke.tracker.levelCap = tpl.badges[nextUnbeaten].cap;
@@ -17735,6 +18735,7 @@ function renderSocialTab() {
     .join("");
 
   drawWheel();
+  renderSocialEventsAndMissions();
 }
 
 /* =========================================================
@@ -18525,6 +19526,11 @@ function bindEvents() {
       state.locke.graveyard.push(mon);
       const linkedRoute = state.locke.tracker.routes.find((r) => r.monUid === mon.uid);
       if (linkedRoute) linkedRoute.status = "dead";
+      recordLockeEvent(
+        "death",
+        `${disp} cayó en combate`,
+        [mon.deathCause, mon.deathRoute].filter(Boolean).join(" · ")
+      );
       persistAndRefreshMeta();
       renderTeamTab();
       showUiToast(`${disp} enviado al Cementerio.`, "warn");
@@ -18907,6 +19913,10 @@ function bindEvents() {
     state.locke.tracker.badges[idx] = !state.locke.tracker.badges[idx];
 
     const tpl = getGameTemplateById(state.locke.tracker.gameId);
+    if (state.locke.tracker.badges[idx] && tpl.badges[idx]) {
+      const b = tpl.badges[idx];
+      recordLockeEvent("badge", `Medalla ${b.name} (${b.leader}) conseguida`, tpl.name);
+    }
     const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
     if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
       state.locke.tracker.levelCap = tpl.badges[nextUnbeaten].cap;
@@ -19156,7 +20166,7 @@ function bindEvents() {
       losses: 0,
     });
     $("social-new-player").value = "";
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -19169,7 +20179,7 @@ function bindEvents() {
     if (act === "dec_life") state.locke.social.players[idx].lives = Math.max(0, state.locke.social.players[idx].lives - 1);
     else if (act === "inc_life") state.locke.social.players[idx].lives += 1;
     else if (act === "del") state.locke.social.players.splice(idx, 1);
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -19179,21 +20189,30 @@ function bindEvents() {
     const winner = $("match-winner").value;
     if (!p1 || !p2 || !winner) return;
     const loser = winner === p1 ? p2 : p1;
+    const p1Obj = state.locke.social.players.find((p) => p.id === p1);
+    const p2Obj = state.locke.social.players.find((p) => p.id === p2);
     const wObj = state.locke.social.players.find((p) => p.id === winner);
     const lObj = state.locke.social.players.find((p) => p.id === loser);
     if (wObj) wObj.wins += 1;
     if (lObj && loser !== winner) lObj.losses += 1;
 
+    const matchBadge = $("match-badge").value.trim() || "Combate";
+    const matchNote = $("match-note").value.trim();
     state.locke.social.matches.push({
       id: makeLockeUid("m"),
-      badge: $("match-badge").value.trim() || "Combate",
+      badge: matchBadge,
       p1,
       p2,
       winner,
-      note: $("match-note").value.trim(),
+      note: matchNote,
     });
     $("match-note").value = "";
-    persistAndRefreshMeta();
+    recordLockeEvent(
+      "match",
+      `${p1Obj?.name || "?"} vs ${p2Obj?.name || "?"} → Ganó ${wObj?.name || "?"}`,
+      [matchBadge, matchNote].filter(Boolean).join(" · ")
+    );
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -19201,7 +20220,7 @@ function bindEvents() {
     const btn = e.target.closest("[data-del-match]");
     if (!btn) return;
     state.locke.social.matches = state.locke.social.matches.filter((m) => m.id !== btn.dataset.delMatch);
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -19210,7 +20229,7 @@ function bindEvents() {
     if (!text) return;
     state.locke.social.rules.push({ id: makeLockeUid("r"), text, active: true });
     $("social-new-rule").value = "";
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -19218,7 +20237,7 @@ function bindEvents() {
     const del = e.target.closest("[data-rule-del]");
     if (del) {
       state.locke.social.rules = state.locke.social.rules.filter((r) => r.id !== del.dataset.ruleDel);
-      persistAndRefreshMeta();
+      persistAndRefreshMeta(true);
       renderSocialTab();
     }
   });
@@ -19229,7 +20248,7 @@ function bindEvents() {
     const r = state.locke.social.rules.find((x) => x.id === tog.dataset.ruleToggle);
     if (r) {
       r.active = tog.checked;
-      persistAndRefreshMeta();
+      persistAndRefreshMeta(true);
       renderSocialTab();
     }
   });
@@ -19241,7 +20260,7 @@ function bindEvents() {
     if (!val) return;
     state.locke.social.wheelOptions.push(val);
     $("wheel-new-opt").value = "";
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -19249,7 +20268,7 @@ function bindEvents() {
     const btn = e.target.closest("[data-wheel-del]");
     if (!btn) return;
     state.locke.social.wheelOptions.splice(Number(btn.dataset.wheelDel), 1);
-    persistAndRefreshMeta();
+    persistAndRefreshMeta(true);
     renderSocialTab();
   });
 
@@ -19437,6 +20456,130 @@ function setFirebaseStatusUi(kind, message) {
   msg.textContent = message || "";
 }
 
+function getMergedRoomEvents() {
+  const localEvents = Array.isArray(state.locke.social.events) ? state.locke.social.events : [];
+  const remoteMap = state.fbRoomData?.events && typeof state.fbRoomData.events === "object"
+    ? state.fbRoomData.events
+    : {};
+  const byId = new Map();
+  for (const ev of localEvents) {
+    if (ev && ev.id) byId.set(ev.id, ev);
+  }
+  for (const ev of Object.values(remoteMap)) {
+    if (ev && ev.id) byId.set(ev.id, ev);
+  }
+  return [...byId.values()].sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)).slice(0, 40);
+}
+
+function recordLockeEvent(type, text, detail = "") {
+  const actor =
+    state.fbClient?.playerName ||
+    $("fb-player-name")?.value.trim() ||
+    state.locke.social.players[0]?.name ||
+    "Entrenador";
+  const ev = {
+    id: makeLockeUid("ev"),
+    type: String(type || "info"),
+    actor,
+    actorSlug: makePlayerSlug(actor),
+    avatar: state.fbSelectedAvatar || "darkrai",
+    text: String(text || ""),
+    detail: String(detail || ""),
+    at: Date.now(),
+  };
+  if (!Array.isArray(state.locke.social.events)) state.locke.social.events = [];
+  state.locke.social.events.unshift(ev);
+  if (state.locke.social.events.length > 40) {
+    state.locke.social.events = state.locke.social.events.slice(0, 40);
+  }
+  saveLockeState(state.locke);
+  if (state.fbClient) {
+    state.fbClient.pushRoomEvent(ev).catch(() => {});
+  }
+  if (state.activeTab === "social") {
+    renderSocialEventsAndMissions();
+  }
+}
+
+function renderSocialEventsAndMissions() {
+  const eventsRoot = $("room-events-root");
+  if (eventsRoot) {
+    renderRoomEventsFeed(eventsRoot, getMergedRoomEvents(), {
+      filter: state.fbEventsFilter || "all",
+      isOnline: Boolean(state.fbClient),
+      byId: state.byId,
+      escapeHtml,
+      attachSprite: attachSpriteWithFallback,
+      onFilterChange: (nextFilter) => {
+        state.fbEventsFilter = nextFilter;
+        renderSocialEventsAndMissions();
+      },
+      onClearLocal: () => {
+        state.locke.social.events = [];
+        saveLockeState(state.locke);
+        renderSocialEventsAndMissions();
+        showUiToast("Feed local limpiado.", "info");
+      },
+    });
+  }
+
+  const missionsRoot = $("social-missions-root");
+  if (missionsRoot) {
+    if (!Array.isArray(state.locke.social.missions)) state.locke.social.missions = [];
+    renderMissionsBoard(missionsRoot, state.locke.social.missions, {
+      filter: state.missionsFilter || "all",
+      isOnline: Boolean(state.fbClient),
+      players: state.locke.social.players || [],
+      escapeHtml,
+      onFilterChange: (nextFilter) => {
+        state.missionsFilter = nextFilter;
+        renderSocialEventsAndMissions();
+      },
+      onAddMission: ({ title, scope, assignee, points }) => {
+        state.locke.social.missions.unshift({
+          id: makeLockeUid("ms"),
+          title,
+          scope,
+          assignee,
+          points,
+          done: false,
+          completedBy: "",
+          updatedAt: Date.now(),
+        });
+        persistAndRefreshMeta(true);
+        renderSocialEventsAndMissions();
+        showUiToast("Misión añadida al tablero.", "success");
+      },
+      onToggleMission: (msId) => {
+        const ms = state.locke.social.missions.find((x) => x.id === msId);
+        if (!ms) return;
+        ms.done = !ms.done;
+        const actor =
+          state.fbClient?.playerName ||
+          $("fb-player-name")?.value.trim() ||
+          state.locke.social.players[0]?.name ||
+          "Jugador";
+        ms.completedBy = ms.done ? actor : "";
+        ms.updatedAt = Date.now();
+        if (ms.done) {
+          recordLockeEvent(
+            "mission",
+            `Completó: ${ms.title}`,
+            ms.points ? `+${ms.points} pts` : ""
+          );
+        }
+        persistAndRefreshMeta(true);
+        renderSocialEventsAndMissions();
+      },
+      onDeleteMission: (msId) => {
+        state.locke.social.missions = state.locke.social.missions.filter((x) => x.id !== msId);
+        persistAndRefreshMeta(true);
+        renderSocialEventsAndMissions();
+      },
+    });
+  }
+}
+
 function renderPartnerViewer(player) {
   const viewer = $("fb-partner-viewer");
   if (!player) {
@@ -19456,6 +20599,7 @@ function renderPartnerViewer(player) {
   const updatedStr = player.updatedAt
     ? new Date(player.updatedAt).toLocaleTimeString("es-ES")
     : "—";
+  const avId = player.avatar || "darkrai";
 
   const teamCards =
     team.length === 0
@@ -19490,14 +20634,15 @@ function renderPartnerViewer(player) {
           })
           .join("");
 
-  const formatMiniList = (arr) =>
+  const formatMiniList = (arr, isGy = false) =>
     arr.length === 0
       ? `<span class="card-desc">Ninguno</span>`
       : arr
           .map((m) => {
             const sp = state.byId.get(m.speciesId);
             const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
-            return `<span class="wheel-tag">${escapeHtml(nm)} Nv.${m.level || 5}</span>`;
+            const extra = isGy && m.deathCause ? ` · ${m.deathCause}` : "";
+            return `<span class="wheel-tag">${escapeHtml(nm)} Nv.${m.level || 5}${escapeHtml(extra)}</span>`;
           })
           .join("");
 
@@ -19511,6 +20656,8 @@ function renderPartnerViewer(player) {
             const icon =
               r.status === "captured"
                 ? "✅"
+                : r.status === "gift"
+                ? "🎁"
                 : r.status === "dead"
                 ? "🪦"
                 : r.status === "failed"
@@ -19524,9 +20671,12 @@ function renderPartnerViewer(player) {
 
   viewer.innerHTML = `
     <div class="fb-partner-head">
-      <div>
-        <strong style="font-size:1.05rem">👁️ Partida en directo de ${escapeHtml(player.name || player.slug)}</strong>
-        <div class="dd-sub">Última sincronización: ${updatedStr} (solo lectura)</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <img class="fb-live-avatar" data-fb-sp="${escapeHtml(avId)}" alt="" />
+        <div>
+          <strong style="font-size:1.05rem">👁️ Partida en directo de ${escapeHtml(player.name || player.slug)}</strong>
+          <div class="dd-sub">Última sincronización: ${updatedStr} (solo lectura)</div>
+        </div>
       </div>
       <div class="fb-partner-stats">
         <span class="meta-pill">🏅 ${badgeCount}/8 Medallas</span>
@@ -19542,11 +20692,11 @@ function renderPartnerViewer(player) {
     <div class="two-col-grid">
       <div>
         <span class="block-label">💻 Caja PC (${pc.length})</span>
-        <div class="wheel-tags">${formatMiniList(pc)}</div>
+        <div class="wheel-tags">${formatMiniList(pc, false)}</div>
       </div>
       <div>
         <span class="block-label">🪦 Cementerio (${gy.length})</span>
-        <div class="wheel-tags">${formatMiniList(gy)}</div>
+        <div class="wheel-tags">${formatMiniList(gy, true)}</div>
       </div>
     </div>
     <div>
@@ -19571,76 +20721,126 @@ function renderPartnerViewer(player) {
 function renderFirebaseRoom() {
   const wrap = $("fb-room-players-wrap");
   const listEl = $("fb-room-players");
+  const modeBanner = $("fb-mode-banner");
+  const syncPlayersBtn = $("btn-sync-room-players");
   const isConnected = Boolean(state.fbClient);
 
   $("btn-fb-connect").classList.toggle("hidden", isConnected);
   $("btn-fb-sync-now").classList.toggle("hidden", !isConnected);
   $("btn-fb-copy-invite").classList.toggle("hidden", !isConnected);
   $("btn-fb-disconnect").classList.toggle("hidden", !isConnected);
+  if (syncPlayersBtn) syncPlayersBtn.classList.toggle("hidden", !isConnected);
+
+  if (modeBanner) {
+    if (isConnected) {
+      modeBanner.className = "fb-mode-banner is-online";
+      modeBanner.innerHTML = `<span>🟢 <strong>Modo Online activo</strong> · Sala <code>${escapeHtml(state.fbClient.roomCode)}</code> sincronizada en tiempo real (Firebase RTDB).</span>`;
+    } else if (isCloudConfigured($("fb-db-url")?.value || "")) {
+      modeBanner.className = "fb-mode-banner is-offline";
+      modeBanner.innerHTML = `<span>☁️ <strong>Nube lista:</strong> hay una URL de Firebase configurada. Escribe tu nombre, elige avatar y pulsa <strong>Conectar a la Sala</strong>.</span>`;
+    } else {
+      modeBanner.className = "fb-mode-banner is-offline";
+      modeBanner.innerHTML = `<span>💾 <strong>Modo Híbrido Offline-First:</strong> todo funciona en local sin servidor. Para jugar en vivo con colegas, pega tu URL de Firebase o configúrala en <code>config/cloud-config.js</code> (ver <code>README.md</code>).</span>`;
+    }
+  }
 
   if (!isConnected || !state.fbRoomData) {
     wrap.classList.add("hidden");
     renderPartnerViewer(null);
+    renderSocialEventsAndMissions();
     return;
   }
+
+  wrap.classList.remove("hidden");
+  renderLivePlayersGrid(listEl, state.fbRoomData, {
+    mySlug: state.fbClient.playerSlug,
+    viewingSlug: state.fbViewingSlug,
+    byId: state.byId,
+    templates: GAME_TEMPLATES,
+    escapeHtml,
+    attachSprite: attachSpriteWithFallback,
+    onViewPlayer: (slug) => {
+      state.fbViewingSlug = slug;
+      renderFirebaseRoom();
+    },
+  });
 
   const playersObj = state.fbRoomData.players || {};
-  const entries = Object.values(playersObj);
-  wrap.classList.remove("hidden");
-
-  if (entries.length === 0) {
-    listEl.innerHTML = `<p class="card-desc">Esperando a que tu compañero se conecte a la sala…</p>`;
-    renderPartnerViewer(null);
-    return;
-  }
-
-  listEl.innerHTML = entries
-    .map((pl) => {
-      const isMe = pl.slug === state.fbClient.playerSlug;
-      const isViewing = pl.slug === state.fbViewingSlug;
-      const badges = Array.isArray(pl.tracker?.badges)
-        ? pl.tracker.badges.filter(Boolean).length
-        : 0;
-      const lives = pl.tracker?.lives ?? "—";
-      const teamLen = Array.isArray(pl.team) ? pl.team.length : 0;
-      return `
-        <div class="fb-player-card ${isViewing ? "is-viewing" : ""}">
-          <div>
-            <strong>${isMe ? "👤 " : "🟢 "}${escapeHtml(pl.name || pl.slug)}${isMe ? " (Tú)" : ""}</strong>
-            <div class="dd-sub">🏅 ${badges}/8 · ❤️ ${lives} · 🎒 ${teamLen}/6</div>
-          </div>
-          <button type="button" class="mini-btn" data-fb-view="${escapeHtml(pl.slug)}">
-            ${isViewing ? "Viendo" : "👁️ Ver partida"}
-          </button>
-        </div>
-      `;
-    })
-    .join("");
-
   const viewed = state.fbViewingSlug ? playersObj[state.fbViewingSlug] : null;
   renderPartnerViewer(viewed);
+  renderSocialEventsAndMissions();
 }
 
 function initFirebaseRoomControls() {
   const saved = loadFirebaseConfig();
   const params = new URLSearchParams(location.search);
-  const urlDb = params.get("db") || saved.dbUrl || "";
-  const urlRoom = params.get("room") || saved.roomCode || "";
+  const urlDb = getResolvedCloudDbUrl(saved.dbUrl, params.get("db") || "");
+  const urlRoom = params.get("room") || saved.roomCode || CLOUD_CONFIG.defaultRoomCode || "";
 
   $("fb-db-url").value = urlDb;
   $("fb-room-code").value = urlRoom;
   $("fb-player-name").value = saved.playerName || "";
+  state.fbSelectedAvatar = saved.avatar || "darkrai";
+
+  const drawAvatarPicker = () => {
+    const picker = $("fb-avatar-picker");
+    if (!picker) return;
+    renderAvatarPicker(picker, state.fbSelectedAvatar, {
+      avatars: TRAINER_AVATARS,
+      byId: state.byId,
+      attachSprite: attachSpriteWithFallback,
+      onSelect: (avId) => {
+        state.fbSelectedAvatar = avId;
+        saveFirebaseConfig({
+          dbUrl: $("fb-db-url").value.trim(),
+          roomCode: $("fb-room-code").value.trim(),
+          playerName: $("fb-player-name").value.trim(),
+          avatar: avId,
+        });
+        drawAvatarPicker();
+      },
+    });
+  };
+  drawAvatarPicker();
+  renderFirebaseRoom();
 
   $("btn-fb-gen-code").addEventListener("click", () => {
     $("fb-room-code").value = generateRoomCode();
+  });
+
+  $("btn-sync-room-players")?.addEventListener("click", () => {
+    if (!state.fbRoomData?.players) return;
+    const existingNames = new Set(
+      state.locke.social.players.map((p) => String(p.name || "").trim().toLowerCase())
+    );
+    let added = 0;
+    for (const pl of Object.values(state.fbRoomData.players)) {
+      const nm = String(pl.name || pl.slug || "").trim();
+      if (!nm || existingNames.has(nm.toLowerCase())) continue;
+      state.locke.social.players.push({
+        id: makeLockeUid("pl"),
+        name: nm,
+        lives: Number(pl.tracker?.lives) || 10,
+        wins: 0,
+        losses: 0,
+      });
+      existingNames.add(nm.toLowerCase());
+      added += 1;
+    }
+    if (added > 0) {
+      persistAndRefreshMeta(true);
+      renderSocialTab();
+      showUiToast(`Importado(s) ${added} jugador(es) al marcador.`, "success");
+    } else {
+      showUiToast("Todos los jugadores de la sala ya están en el marcador.", "info");
+    }
   });
 
   $("btn-fb-connect").addEventListener("click", async () => {
     const dbUrl = $("fb-db-url").value.trim();
     const roomCode = $("fb-room-code").value.trim();
     const playerName = $("fb-player-name").value.trim() || "Jugador";
-
-    saveFirebaseConfig({ dbUrl, roomCode, playerName });
+    const avatar = state.fbSelectedAvatar || "darkrai";
 
     if (state.fbClient) {
       state.fbClient.disconnect();
@@ -19652,12 +20852,30 @@ function initFirebaseRoomControls() {
         dbUrl,
         roomCode,
         playerName,
+        avatar,
         onRoomUpdate: (roomData, mySlug) => {
           state.fbRoomData = roomData;
           // Auto-select partner to view if one joins and nobody is selected yet
           if (!state.fbViewingSlug && roomData.players) {
             const other = Object.keys(roomData.players).find((s) => s !== mySlug);
             if (other) state.fbViewingSlug = other;
+          }
+          // Merge incoming shared social changes from peers without echo loops
+          const sh = roomData.shared;
+          if (
+            sh &&
+            typeof sh === "object" &&
+            Number(sh.updatedAt) > state.lastSharedSyncedAt &&
+            sh.updatedBy !== client.playerName
+          ) {
+            state.lastSharedSyncedAt = Number(sh.updatedAt);
+            if (Array.isArray(sh.players) && sh.players.length > 0) state.locke.social.players = sh.players;
+            if (Array.isArray(sh.matches)) state.locke.social.matches = sh.matches;
+            if (Array.isArray(sh.rules)) state.locke.social.rules = sh.rules;
+            if (Array.isArray(sh.wheelOptions) && sh.wheelOptions.length > 0) state.locke.social.wheelOptions = sh.wheelOptions;
+            if (Array.isArray(sh.missions)) state.locke.social.missions = sh.missions;
+            saveLockeState(state.locke);
+            if (state.activeTab === "social") renderSocialTab();
           }
           renderFirebaseRoom();
           handleFirebaseBattleSync(roomData, mySlug);
@@ -19667,9 +20885,16 @@ function initFirebaseRoomControls() {
           setFirebaseStatusUi(kind, text);
         },
       });
+      saveFirebaseConfig({ dbUrl, roomCode, playerName, avatar });
       state.fbClient = client;
       await client.connect(state.locke);
       renderFirebaseRoom();
+      recordLockeEvent(
+        "join",
+        `Se conectó a la sala ${client.roomCode}`,
+        getGameTemplateById(state.locke.tracker.gameId).name
+      );
+      showUiToast(`Conectado a la sala ${client.roomCode}`, "success");
     } catch (err) {
       state.fbClient = null;
       setFirebaseStatusUi("error", err.message);
@@ -19684,6 +20909,7 @@ function initFirebaseRoomControls() {
       state.fbRoomData = null;
       state.fbViewingSlug = null;
       renderFirebaseRoom();
+      showUiToast("Desconectado de la sala. Modo local activo.", "info");
     }
   });
 
@@ -19707,17 +20933,16 @@ function initFirebaseRoomControls() {
     try {
       await navigator.clipboard.writeText(invite);
       $("fb-status-msg").textContent = "✅ Enlace de invitación copiado al portapapeles. Pásalo a tu compañero.";
+      showUiToast("Enlace de invitación copiado", "success");
     } catch {
       $("fb-status-msg").textContent = `Copia este enlace: ${invite}`;
     }
   });
 
-  $("fb-room-players").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-fb-view]");
-    if (!btn) return;
-    state.fbViewingSlug = btn.dataset.fbView;
-    renderFirebaseRoom();
-  });
+  if (params.get("room")) {
+    switchTab("social");
+    showUiToast("Invitación de sala detectada: escribe tu nombre, elige avatar y pulsa Conectar.", "info", 4200);
+  }
 }
 
 /* =========================================================
@@ -24491,7 +25716,7 @@ async function init() {
     selectPokemon(initialId, false);
     renderCatalog();
 
-    if (!state.byId.has(initialHash)) {
+    if (!state.byId.has(initialHash) && !new URLSearchParams(location.search).get("room")) {
       try {
         const savedTab = localStorage.getItem("pokedata_active_tab");
         if (savedTab && ["dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "social", "save"].includes(savedTab)) {
@@ -24503,6 +25728,10 @@ async function init() {
     // Test hook for automated verification
     window.__POKEDATA_APP__ = {
       state,
+      CLOUD_CONFIG,
+      recordLockeEvent,
+      renderFirebaseRoom,
+      renderSocialTab,
       parseSaveBinary,
       handleSaveBuffer,
       parseShowdownText,

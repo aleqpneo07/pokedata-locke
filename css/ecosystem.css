@@ -658,3 +658,417 @@
   .guide-gyms-grid { grid-template-columns: 1fr; }
   .guide-league-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+ * SALAS MULTIJUGADOR EN TIEMPO REAL — FASE 3
+ * Banner Offline-First, Avatares, Rejilla Live, Feed y Misiones
+ * ========================================================= */
+
+.fb-mode-banner {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fb-mode-banner.is-online {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.11);
+  color: #86efac;
+}
+
+[data-theme="light"] .fb-mode-banner.is-online {
+  color: #15803d;
+  background: #f0fdf4;
+}
+
+.fb-avatar-section {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.avatar-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.avatar-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.avatar-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.avatar-chip.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.avatar-chip img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.avatar-chip span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Rejilla en vivo de jugadores */
+.fb-live-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fb-live-card.is-viewing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-soft);
+}
+
+.fb-live-card.is-me {
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-subtle));
+}
+
+.fb-live-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fb-live-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.fb-live-id {
+  min-width: 0;
+  flex: 1;
+}
+
+.fb-live-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fb-me-pill {
+  font-size: 0.66rem;
+  padding: 1px 6px;
+}
+
+.fb-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+  display: inline-block;
+}
+
+.fb-live-stat-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  margin-bottom: 4px;
+}
+
+.fb-mini-team {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.fb-mini-slot {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border-radius: 8px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  font-size: 0.64rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.fb-mini-slot.is-empty {
+  border-style: dashed;
+  opacity: 0.45;
+}
+
+.fb-mini-slot img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.fb-live-death {
+  font-size: 0.75rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+
+[data-theme="light"] .fb-live-death {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+/* Feed de eventos */
+.room-feed-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.room-feed-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.room-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.room-feed-empty {
+  margin: 12px 0;
+  text-align: center;
+}
+
+.room-event-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  background: var(--bg-subtle);
+  font-size: 0.83rem;
+}
+
+.room-event-row.is-death { border-left-color: #ef4444; }
+.room-event-row.is-badge { border-left-color: #f59e0b; }
+.room-event-row.is-match { border-left-color: #3b82f6; }
+.room-event-row.is-mission { border-left-color: #22c55e; }
+.room-event-row.is-join { border-left-color: #14b8a6; }
+
+.room-event-icon {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.room-event-avatar {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.room-event-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.room-event-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.room-event-time {
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+/* Tablero de misiones */
+.missions-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.missions-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.missions-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 78px auto;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.missions-form #mission-title-input {
+  grid-column: 1 / -1;
+}
+
+.missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.mission-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.mission-row.is-done {
+  opacity: 0.78;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.mission-row.is-done .mission-title {
+  text-decoration: line-through;
+}
+
+.mission-check-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.mission-check-wrap input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.mission-body {
+  min-width: 0;
+}
+
+.mission-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.mission-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.mission-scope-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.mission-pts-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fde047;
+}
+
+[data-theme="light"] .mission-pts-pill {
+  color: #854d0e;
+  border-color: rgba(161, 98, 7, 0.45);
+  background: #fef9c3;
+}
+
+.mission-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+  .avatar-picker-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .missions-form { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+  .fb-mini-team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .missions-form { grid-template-columns: 1fr; }
+}

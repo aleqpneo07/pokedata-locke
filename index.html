@@ -675,6 +675,8 @@
           <span class="meta-pill fb-badge" id="fb-status-pill">⚪ Sin conectar</span>
         </div>
 
+        <div id="fb-mode-banner" class="fb-mode-banner is-offline"></div>
+
         <div class="fb-connect-grid">
           <div class="ib-field">
             <label for="fb-db-url">URL de Firebase Realtime Database</label>
@@ -691,6 +693,11 @@
               <button type="button" class="btn btn-ghost btn-sm" id="btn-fb-gen-code" title="Generar código aleatorio">🎲</button>
             </div>
           </div>
+        </div>
+
+        <div class="fb-avatar-section">
+          <span class="block-label">🧢 Tu avatar de entrenador</span>
+          <div id="fb-avatar-picker" class="avatar-picker-grid"></div>
         </div>
 
         <div class="fb-actions-row">
@@ -736,9 +743,32 @@
         <section class="card section-card">
           <div class="card-header">
             <div>
+              <h2 class="card-title">📡 Feed de Eventos en Vivo</h2>
+              <p class="card-desc">Últimas muertes, medallas, combates PvP y misiones completadas en la run</p>
+            </div>
+          </div>
+          <div id="room-events-root"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🎯 Tablero de Misiones y Retos</h2>
+              <p class="card-desc">Objetivos grupales o individuales con puntuación opcional (local o sincronizados)</p>
+            </div>
+          </div>
+          <div id="social-missions-root"></div>
+        </section>
+      </div>
+
+      <div class="two-col-grid">
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
               <h2 class="card-title">👥 Marcador de Colegas</h2>
               <p class="card-desc">Vidas restantes, victorias y derrotas por jugador</p>
             </div>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-sync-room-players">🔄 Traer jugadores de sala</button>
           </div>
           <div class="inline-add-row">
             <input type="text" id="social-new-player" class="text-input" placeholder="Nombre del jugador…" />

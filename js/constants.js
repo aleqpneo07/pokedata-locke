@@ -541,6 +541,58 @@ export const DEFAULT_WHEEL_OPTIONS = [
   "Reto Monotype siguiente líder",
 ];
 
+export const TRAINER_AVATARS = [
+  { id: "darkrai", label: "Darkrai" },
+  { id: "infernape", label: "Infernape" },
+  { id: "pikachu", label: "Pikachu" },
+  { id: "charizard", label: "Charizard" },
+  { id: "garchomp", label: "Garchomp" },
+  { id: "lucario", label: "Lucario" },
+  { id: "gengar", label: "Gengar" },
+  { id: "umbreon", label: "Umbreon" },
+  { id: "greninja", label: "Greninja" },
+  { id: "rayquaza", label: "Rayquaza" },
+  { id: "gardevoir", label: "Gardevoir" },
+  { id: "eevee", label: "Eevee" },
+  { id: "dragonite", label: "Dragonite" },
+  { id: "tyranitar", label: "Tyranitar" },
+  { id: "snorlax", label: "Snorlax" },
+  { id: "mewtwo", label: "Mewtwo" },
+];
+
+export const DEFAULT_LOCKE_MISSIONS = [
+  {
+    id: "ms_1",
+    title: "Superar el próximo gimnasio sin perder ningún Pokémon",
+    scope: "group",
+    assignee: "",
+    points: 15,
+    done: false,
+    completedBy: "",
+    updatedAt: 0,
+  },
+  {
+    id: "ms_2",
+    title: "Ganar un combate PvP entre medallas contra un colega",
+    scope: "individual",
+    assignee: "",
+    points: 20,
+    done: false,
+    completedBy: "",
+    updatedAt: 0,
+  },
+  {
+    id: "ms_3",
+    title: "Completar 5 rutas seguidas sin fallar ninguna captura",
+    scope: "individual",
+    assignee: "",
+    points: 10,
+    done: false,
+    completedBy: "",
+    updatedAt: 0,
+  },
+];
+
 export function getFormLabel(pokemon) {
   if (!pokemon.forme) return "Normal";
   if (pokemon.forme === "Gmax") return "Gigamax";

@@ -2,6 +2,7 @@ import {
   GAME_TEMPLATES,
   DEFAULT_LOCKE_RULES,
   DEFAULT_WHEEL_OPTIONS,
+  DEFAULT_LOCKE_MISSIONS,
 } from "./constants.js";
 import { calcHpStat } from "./statsCalc.js";
 
@@ -56,6 +57,8 @@ export function createDefaultLockeState() {
       matches: [],
       rules: DEFAULT_LOCKE_RULES.map((r) => ({ ...r })),
       wheelOptions: [...DEFAULT_WHEEL_OPTIONS],
+      missions: DEFAULT_LOCKE_MISSIONS.map((m) => ({ ...m })),
+      events: [],
     },
     saveConfig: {
       graveyardBox: 0,
@@ -113,6 +116,12 @@ export function loadLockeState() {
         wheelOptions: Array.isArray(parsed.social?.wheelOptions)
           ? parsed.social.wheelOptions
           : base.social.wheelOptions,
+        missions: Array.isArray(parsed.social?.missions)
+          ? parsed.social.missions
+          : base.social.missions,
+        events: Array.isArray(parsed.social?.events)
+          ? parsed.social.events.slice(0, 40)
+          : [],
       },
       saveConfig: {
         ...base.saveConfig,
@@ -235,7 +244,26 @@ export function importStateFromJsonText(jsonText) {
         ? parsed.tracker.routes
         : base.tracker.routes,
     },
-    social: { ...base.social, ...(parsed.social || {}) },
+    social: {
+      ...base.social,
+      ...(parsed.social || {}),
+      players: Array.isArray(parsed.social?.players)
+        ? parsed.social.players
+        : base.social.players,
+      matches: Array.isArray(parsed.social?.matches) ? parsed.social.matches : [],
+      rules: Array.isArray(parsed.social?.rules)
+        ? parsed.social.rules
+        : base.social.rules,
+      wheelOptions: Array.isArray(parsed.social?.wheelOptions)
+        ? parsed.social.wheelOptions
+        : base.social.wheelOptions,
+      missions: Array.isArray(parsed.social?.missions)
+        ? parsed.social.missions
+        : base.social.missions,
+      events: Array.isArray(parsed.social?.events)
+        ? parsed.social.events.slice(0, 40)
+        : [],
+    },
     saveConfig: { ...base.saveConfig, ...(parsed.saveConfig || {}) },
     cards: {
       history: Array.isArray(parsed.cards?.history) ? parsed.cards.history : [],

@@ -16,6 +16,7 @@ DIST_DIR = ROOT / "dist"
 DIST_DIR.mkdir(parents=True, exist_ok=True)
 
 JS_ORDER = [
+    "config/cloud-config.js",
     "js/constants.js",
     "js/typeEffectiveness.js",
     "js/statsCalc.js",
@@ -26,6 +27,7 @@ JS_ORDER = [
     "js/services/editionsService.js",
     "js/modules/dashboardView.js",
     "js/modules/editionGuideView.js",
+    "js/modules/multiplayerView.js",
     "js/bb2Editor.js",
     "js/saveParser.js",
     "js/firebaseSync.js",

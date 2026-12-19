@@ -8,15 +8,16 @@ export const FB_CONFIG_STORAGE_KEY = "pokedata_locke_fb_v1";
 export function loadFirebaseConfig() {
   try {
     const raw = localStorage.getItem(FB_CONFIG_STORAGE_KEY);
-    if (!raw) return { dbUrl: "", roomCode: "", playerName: "" };
+    if (!raw) return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai" };
     const p = JSON.parse(raw);
     return {
       dbUrl: String(p.dbUrl || ""),
       roomCode: String(p.roomCode || ""),
       playerName: String(p.playerName || ""),
+      avatar: String(p.avatar || "darkrai"),
     };
   } catch {
-    return { dbUrl: "", roomCode: "", playerName: "" };
+    return { dbUrl: "", roomCode: "", playerName: "", avatar: "darkrai" };
   }
 }
 
@@ -68,12 +69,14 @@ export function createFirebaseRoomClient({
   dbUrl,
   roomCode,
   playerName,
+  avatar = "darkrai",
   onRoomUpdate,
   onStatusChange,
 }) {
   const cleanUrl = normalizeFirebaseUrl(dbUrl);
   const cleanRoom = normalizeRoomCode(roomCode);
   const playerSlug = makePlayerSlug(playerName);
+  const playerAvatar = String(avatar || "darkrai");
 
   if (cleanUrl.includes("console.firebase.google.com")) {
     throw new Error(
@@ -89,7 +92,7 @@ export function createFirebaseRoomClient({
     throw new Error("Introduce un código de sala (ej. LOCKE-4821).");
   }
 
-  let roomData = { players: {}, shared: null };
+  let roomData = { players: {}, shared: null, events: {} };
   let eventSource = null;
   let pollTimer = null;
   let closed = false;
@@ -107,7 +110,7 @@ export function createFirebaseRoomClient({
 
   function applyPatch(path, data) {
     if (path === "/" || !path) {
-      roomData = data && typeof data === "object" ? { players: {}, shared: null, ...data } : { players: {}, shared: null };
+      roomData = data && typeof data === "object" ? { players: {}, shared: null, events: {}, ...data } : { players: {}, shared: null, events: {} };
       emitUpdate();
       return;
     }
@@ -133,7 +136,7 @@ export function createFirebaseRoomClient({
       throw new Error(`Error HTTP ${res.status} al leer la sala de Firebase.`);
     }
     const json = await res.json();
-    roomData = json && typeof json === "object" ? { players: {}, shared: null, ...json } : { players: {}, shared: null };
+    roomData = json && typeof json === "object" ? { players: {}, shared: null, events: {}, ...json } : { players: {}, shared: null, events: {} };
     emitUpdate();
   }
 
@@ -141,6 +144,7 @@ export function createFirebaseRoomClient({
     const payload = {
       name: playerName.trim() || playerSlug,
       slug: playerSlug,
+      avatar: playerAvatar,
       updatedAt: Date.now(),
       team: lockeState.team || [],
       pc: lockeState.pc || [],
@@ -167,9 +171,11 @@ export function createFirebaseRoomClient({
     const payload = {
       updatedAt: Date.now(),
       updatedBy: playerName.trim() || playerSlug,
+      players: socialState.players || [],
       matches: socialState.matches || [],
       rules: socialState.rules || [],
       wheelOptions: socialState.wheelOptions || [],
+      missions: socialState.missions || [],
     };
     const res = await fetch(sharedEndpoint, {
       method: "PUT",
@@ -294,15 +300,41 @@ export function createFirebaseRoomClient({
     }
   }
 
+  async function pushRoomEvent(ev) {
+    const id = ev?.id || `ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const payload = {
+      id,
+      type: String(ev?.type || "info"),
+      actor: String(ev?.actor || playerName.trim() || playerSlug),
+      actorSlug: String(ev?.actorSlug || playerSlug),
+      avatar: String(ev?.avatar || playerAvatar),
+      text: String(ev?.text || ""),
+      detail: String(ev?.detail || ""),
+      at: Number(ev?.at) || Date.now(),
+    };
+    const url = `${cleanUrl}/rooms/${encodeURIComponent(cleanRoom)}/events/${encodeURIComponent(id)}.json`;
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      applyPatch(`/events/${id}`, payload);
+    }
+    return payload;
+  }
+
   return {
     dbUrl: cleanUrl,
     roomCode: cleanRoom,
     playerSlug,
+    playerAvatar,
     playerName: playerName.trim() || playerSlug,
     connect,
     disconnect,
     pushPlayerState,
     pushSharedSocial,
+    pushRoomEvent,
     schedulePush,
     fetchFullRoom,
     putBattleSubnode,
