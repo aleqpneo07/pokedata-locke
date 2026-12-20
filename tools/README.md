@@ -49,21 +49,23 @@ Al subir a `/rooms/{SALA}/players/{jugador}.json`, el script hace antes un `GET`
 
 ---
 
-## PokéData Launcher (`.exe` de escritorio)
+## PokéData Launcher (`.exe` de escritorio · WebView2)
 
-[`tools/launcher_app.py`](launcher_app.py) ofrece una interfaz gráfica de escritorio (Dark/Light) con:
+[`tools/launcher_app.py`](launcher_app.py) y la interfaz [`tools/launcher_ui/`](launcher_ui/) ofrecen una aplicación de escritorio Windows (**Edge WebView2** vía `pywebview`) con estilo carbón oscuro, tarjetas translúcidas, fondo personalizado, **16 colores de acento + selector libre**, y **7 secciones**:
 
-- **Biblioteca de juegos** con autodetección de `.sav`/`.dsv` y Auto-Sync en segundo plano.
-- **Canjes / Inventario**: lee tu inventario de Firebase e inyecta objetos pendientes con `bb2ItemId` en saves de *Pokémon Boundless Black 2* (crea copia `.bak` y re-sella CRC-16 + doble SHA-256 `B2DEXEXT`).
-- **12 Misiones autoverificadas** evaluadas sobre tu estado sincronizado en la nube.
-- **Emuladores** (detección local y enlaces oficiales a mGBA, melonDS, DeSmuME, Azahar, Ryujinx) y lanzador CLI para **Universal Randomizer (JAR)**.
+- **Inicio:** tarjeta *Continuar* (portada cuadrada + `Jugar ahora`), estado de *Tu partida en la web* (`¿Por qué no sube?`, registro y sync manual), acceso directo *Abrir web* y guía rápida.
+- **Biblioteca:** cuadrícula de portadas cuadradas agrupadas (*Con sala asignada* / *Otras ROMs*), filtro por plataforma (`GBA`, `DS`, `3DS`, `Switch`) y autodetección de saves.
+- **Inventario:** buscador, **7 bolsillos coloreados** (`Objetos`, `Medicinas`, `Poké Balls`, `Batalla`, `Bayas`, `MT y MO`, `Nuzlocke`), selección múltiple e inyección selectiva en saves *Boundless Black 2* (copia `.bak` + doble sello SHA-256 `B2DEXEXT`).
+- **Randomizar:** **8 pestañas** de configuración, 4 presets, borrador automático, exportar/importar JSON, *Publicar en la sala* y lanzador CLI de `PokeRandoZX.jar`.
+- **Ajustes:** acordeones de *Conexión Firebase*, *Idioma*, *Sonido*, *Actualizaciones*, *Color de acento*, *Fondo*, *Portadas* y *Emuladores*.
+- **Licencias** y **Ayuda**.
 
 ### Compilar `dist/PokeData-Launcher.exe` (Windows)
 
 ```powershell
 python -m venv tools/.venv
-tools\.venv\Scripts\python.exe -m pip install pyinstaller pillow watchdog
+tools\.venv\Scripts\python.exe -m pip install pyinstaller pillow watchdog pywebview
 tools\.venv\Scripts\python.exe tools\build_launcher_exe.py
 ```
 
-El ejecutable queda en `dist/PokeData-Launcher.exe` (ignorado en Git para no inflar el repositorio). Los ajustes y logs locales se guardan en `%LOCALAPPDATA%\PokeDataLocke\Launcher\`.
+El ejecutable queda en `dist/PokeData-Launcher.exe` (ignorado en Git). Los ajustes, portadas, fondo y logs se guardan en `%LOCALAPPDATA%\PokeDataLocke\Launcher\`.

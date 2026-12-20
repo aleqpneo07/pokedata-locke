@@ -926,7 +926,10 @@ def _get_entry_bb2_item_id(entry: dict[str, Any]) -> int:
     return int(entry.get("bb2ItemId") or 0)
 
 
-def get_pending_bb2_entries(economy: dict[str, Any] | None) -> list[tuple[dict[str, Any], int]]:
+def get_pending_bb2_entries(
+    economy: dict[str, Any] | None,
+    selected_uids: set[str] | None = None,
+) -> list[tuple[dict[str, Any], int]]:
     if not isinstance(economy, dict):
         return []
     inv = economy.get("inventory")
@@ -934,15 +937,21 @@ def get_pending_bb2_entries(economy: dict[str, Any] | None) -> list[tuple[dict[s
         return []
     out: list[tuple[dict[str, Any], int]] = []
     for entry in inv:
+        if selected_uids is not None and str(entry.get("uid") or "") not in selected_uids:
+            continue
         item_id = _get_entry_bb2_item_id(entry)
         if item_id > 0:
             out.append((entry, item_id))
     return out
 
 
-def redeem_pending_bb2_items(save_path: Path, economy: dict[str, Any]) -> list[dict[str, Any]]:
+def redeem_pending_bb2_items(
+    save_path: Path,
+    economy: dict[str, Any],
+    selected_uids: set[str] | None = None,
+) -> list[dict[str, Any]]:
     """Inyecta objetos pendientes con bb2ItemId en la mochila BB2, crea .bak y re-sella SHA-256."""
-    pending = get_pending_bb2_entries(economy)
+    pending = get_pending_bb2_entries(economy, selected_uids=selected_uids)
     if not pending:
         return []
 
@@ -1149,6 +1158,28 @@ def fetch_room_from_firebase(
             raise RuntimeError("Permiso denegado (401/403) en Firebase. Revisa las reglas.") from err
         raise
     return data if isinstance(data, dict) else {"players": {}, "shared": None, "events": {}, "economyShared": None}
+
+
+def push_randomizer_config_to_firebase(
+    db_url: str,
+    room_code: str,
+    player_name: str,
+    config: dict[str, Any],
+    allow_local_db: bool = False,
+) -> dict[str, Any]:
+    clean_url = _clean_firebase_url(db_url, allow_local_db=allow_local_db)
+    room = normalize_room_code(room_code)
+    if not room:
+        raise ValueError("Falta el código de sala.")
+    now_ms = int(time.time() * 1000)
+    payload = {
+        "updatedAt": now_ms,
+        "updatedBy": (player_name or "Entrenador").strip(),
+        "config": config if isinstance(config, dict) else {},
+    }
+    ep = f"{clean_url}/rooms/{urllib.parse.quote(room)}/randomizerConfig.json"
+    _http_json("PUT", ep, payload)
+    return payload
 
 
 def fetch_player_from_firebase(

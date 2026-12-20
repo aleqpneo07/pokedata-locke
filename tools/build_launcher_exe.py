@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Empaqueta PokeData-Launcher.exe usando PyInstaller dentro de tools/.venv."""
+"""Empaqueta PokeData-Launcher.exe (WebView2 + Python) usando PyInstaller en tools/.venv."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ def main() -> int:
         (REPO_ROOT / "assets" / "logo.png", "assets"),
         (REPO_ROOT / "assets" / "logo.ico", "assets"),
         (TOOLS_DIR / "sync_watcher.py", "tools"),
+        (TOOLS_DIR / "launcher_ui", "tools/launcher_ui"),
     ]
     for src, _ in data_pairs:
         if not src.exists():
@@ -41,8 +42,15 @@ def main() -> int:
         "--workpath", str(BUILD_DIR),
         "--specpath", str(TOOLS_DIR),
         "--paths", str(TOOLS_DIR),
+        "--collect-all", "webview",
+        "--collect-all", "pythonnet",
+        "--collect-all", "clr_loader",
         "--hidden-import", "sync_watcher",
-        "--hidden-import", "PIL._tkinter_finder",
+        "--hidden-import", "clr",
+        "--hidden-import", "clr_loader",
+        "--hidden-import", "pythonnet",
+        "--hidden-import", "webview.platforms.edgechromium",
+        "--hidden-import", "webview.platforms.winforms",
         "--hidden-import", "watchdog.observers",
         "--hidden-import", "watchdog.events",
     ]
