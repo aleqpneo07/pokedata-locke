@@ -134,7 +134,7 @@ import {
   evaluateAutoMissions,
 } from "./services/economyService.js";
 import { renderEconomyHub } from "./modules/economyView.js";
-import { renderHomeView, renderChangelogView } from "./modules/homeAndChangelogView.js";
+import { renderHomeView, renderChangelogView, fetchLatestLauncherRelease } from "./modules/homeAndChangelogView.js";
 import {
   preloadBattleFxSprites,
   playArenaMoveAnimation,
@@ -611,6 +611,7 @@ function switchTab(tabName, opts = {}) {
   else if (tabName === "save") {
     updateWatcherCommandPreview();
     if (state.autoSync) renderAutoSyncStatusUi(state.autoSync.getStatus());
+    fetchLatestLauncherRelease().catch(() => {});
   }
 }
 

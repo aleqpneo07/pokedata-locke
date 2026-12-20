@@ -16,12 +16,15 @@ import hashlib
 import json
 import mimetypes
 import os
+import re
 import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -48,8 +51,18 @@ except Exception:
 import sync_watcher as sw  # noqa: E402
 
 APP_TITLE = "PokéData Locke Launcher"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 DEFAULT_WEB_URL = "https://aleqpneo07.github.io/pokedata-locke/"
+GITHUB_REPO = "aleqpneo07/pokedata-locke"
+LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+LATEST_DOWNLOAD_URL = f"https://github.com/{GITHUB_REPO}/releases/latest/download/PokeData-Launcher.exe"
+LATEST_RELEASE_PAGE = f"https://github.com/{GITHUB_REPO}/releases/latest"
+
+
+def _parse_semver(tag: str) -> tuple[int, ...]:
+    cleaned = re.sub(r"^[vV]\s*", "", str(tag or "").strip())
+    nums = re.findall(r"\d+", cleaned)
+    return tuple(int(n) for n in nums[:4]) if nums else (0,)
 
 EMULATOR_DEFS = [
     {
@@ -247,7 +260,7 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
 
 
 class LauncherBackend:
-    def __init__(self) -> None:
+    def __init__(self, check_updates_on_start: bool = True) -> None:
         self.data_dir = get_data_dir()
         self.session_path = self.data_dir / "session.json"
         self.library_path = self.data_dir / "library.json"
@@ -301,6 +314,25 @@ class LauncherBackend:
         self.lock = threading.Lock()
         self.wv_window: Any = None
         self.token = secrets.token_urlsafe(18)
+        self.update_info: dict[str, Any] = {
+            "currentVersion": APP_VERSION,
+            "latestVersion": APP_VERSION,
+            "hasUpdate": False,
+            "downloadUrl": LATEST_DOWNLOAD_URL,
+            "releaseUrl": LATEST_RELEASE_PAGE,
+            "releaseNotes": "",
+            "status": "idle",
+            "message": "",
+            "checkedAt": 0,
+        }
+        if check_updates_on_start:
+            def _bg_check() -> None:
+                time.sleep(2.5)
+                try:
+                    self.check_for_updates(silent=True)
+                except Exception:
+                    pass
+            threading.Thread(target=_bg_check, daemon=True).start()
 
     def _log_watcher(self, msg: str) -> None:
         stamp = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -345,6 +377,150 @@ class LauncherBackend:
             "randDraft": self.rand_draft,
             "randLog": self.rand_log[-8000:],
             "wallpaperUrl": wp_url,
+            "appVersion": APP_VERSION,
+            "updateInfo": self.update_info,
+            "isFrozen": bool(getattr(sys, "frozen", False)),
+            "latestDownloadUrl": LATEST_DOWNLOAD_URL,
+        }
+
+    def check_for_updates(self, silent: bool = False, api_url: str | None = None) -> dict[str, Any]:
+        target_api = api_url or LATEST_RELEASE_API
+        now_ms = int(time.time() * 1000)
+        req = urllib.request.Request(
+            target_api,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": f"PokeDataLocke-Launcher/{APP_VERSION}",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            if err.code == 404:
+                self.update_info = {
+                    **self.update_info,
+                    "hasUpdate": False,
+                    "status": "up_to_date",
+                    "message": "Aún no hay versión publicada en GitHub Releases.",
+                    "checkedAt": now_ms,
+                }
+                return self.update_info
+            self.update_info = {
+                **self.update_info,
+                "status": "error",
+                "message": f"No se pudo comprobar (HTTP {err.code}).",
+                "checkedAt": now_ms,
+            }
+            if not silent:
+                raise RuntimeError(self.update_info["message"]) from err
+            return self.update_info
+        except Exception as err:
+            self.update_info = {
+                **self.update_info,
+                "status": "error",
+                "message": f"Sin conexión al comprobar actualizaciones: {err}",
+                "checkedAt": now_ms,
+            }
+            if not silent:
+                raise RuntimeError(self.update_info["message"]) from err
+            return self.update_info
+
+        tag = str(data.get("tag_name") or "").strip()
+        assets = data.get("assets") if isinstance(data.get("assets"), list) else []
+        exe_asset = next(
+            (a for a in assets if isinstance(a, dict) and str(a.get("name") or "").lower().endswith(".exe")),
+            None,
+        )
+        dl_url = str((exe_asset or {}).get("browser_download_url") or LATEST_DOWNLOAD_URL)
+        rel_url = str(data.get("html_url") or LATEST_RELEASE_PAGE)
+        notes = str(data.get("body") or "").strip()[:600]
+        has_update = bool(tag) and (_parse_semver(tag) > _parse_semver(APP_VERSION))
+        self.update_info = {
+            "currentVersion": APP_VERSION,
+            "latestVersion": tag or APP_VERSION,
+            "hasUpdate": has_update,
+            "downloadUrl": dl_url,
+            "releaseUrl": rel_url,
+            "releaseNotes": notes,
+            "status": "update_available" if has_update else "up_to_date",
+            "message": (
+                f"Nueva versión disponible: {tag} (tienes v{APP_VERSION})."
+                if has_update
+                else f"Tienes la última versión (v{APP_VERSION})."
+            ),
+            "checkedAt": now_ms,
+        }
+        return self.update_info
+
+    def _exit_for_update(self) -> None:
+        try:
+            if self.wv_window is not None:
+                self.wv_window.destroy()
+        except Exception:
+            pass
+        os._exit(0)
+
+    def download_and_apply_update(self) -> dict[str, Any]:
+        dl_url = str(self.update_info.get("downloadUrl") or LATEST_DOWNLOAD_URL)
+        if not getattr(sys, "frozen", False):
+            webbrowser.open(dl_url)
+            return {
+                "ok": True,
+                "openedBrowser": True,
+                "message": "Modo desarrollo: se abrió la descarga directa en tu navegador.",
+            }
+        if self.emu_proc is not None and self.emu_proc.poll() is None:
+            raise RuntimeError("Cierra el emulador antes de actualizar el launcher.")
+
+        cur_exe = Path(sys.executable).resolve()
+        new_exe = cur_exe.with_suffix(".exe.new")
+        req = urllib.request.Request(
+            dl_url,
+            headers={"User-Agent": f"PokeDataLocke-Launcher/{APP_VERSION}"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp, new_exe.open("wb") as out:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            if new_exe.stat().st_size < 1_000_000:
+                raise RuntimeError("El archivo descargado parece incompleto.")
+            with new_exe.open("rb") as fh:
+                if fh.read(2) != b"MZ":
+                    raise RuntimeError("El archivo descargado no es un ejecutable válido de Windows.")
+        except Exception:
+            new_exe.unlink(missing_ok=True)
+            raise
+
+        bat_path = Path(tempfile.gettempdir()) / "pokedata_launcher_update.bat"
+        bat_lines = [
+            "@echo off",
+            "setlocal",
+            f'set "NEW_EXE={new_exe}"',
+            f'set "CUR_EXE={cur_exe}"',
+            "for /L %%i in (1,1,20) do (",
+            '  move /Y "%NEW_EXE%" "%CUR_EXE%" >nul 2>&1',
+            '  if not exist "%NEW_EXE%" goto :run',
+            "  ping -n 2 127.0.0.1 >nul",
+            ")",
+            ":run",
+            'start "" "%CUR_EXE%"',
+            'del "%~f0"',
+        ]
+        bat_path.write_text("\r\n".join(bat_lines) + "\r\n", encoding="utf-8")
+        subprocess.Popen(
+            ["cmd", "/c", str(bat_path)],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            close_fds=True,
+        )
+        threading.Timer(0.6, self._exit_for_update).start()
+        return {
+            "ok": True,
+            "updating": True,
+            "message": "Actualización descargada. Reiniciando PokeData Launcher…",
         }
 
     def save_session(self, patch: dict[str, Any]) -> dict[str, Any]:
@@ -787,6 +963,10 @@ def make_handler(backend: LauncherBackend):
                     if os.name == "nt":
                         os.startfile(str(backend.data_dir))
                     return self._send_json({"ok": True})
+                if p == "/api/updates/check":
+                    return self._send_json({"updateInfo": backend.check_for_updates(silent=False)})
+                if p == "/api/updates/install":
+                    return self._send_json(backend.download_and_apply_update())
                 return self._send_json({"error": "Endpoint no encontrado."}, 404)
             except Exception as err:
                 return self._send_json({"error": str(err)}, 400)
@@ -803,12 +983,18 @@ def start_server(backend: LauncherBackend, port: int = 0) -> tuple[ThreadingHTTP
 
 
 def run_self_test() -> int:
-    backend = LauncherBackend()
+    backend = LauncherBackend(check_updates_on_start=False)
     srv, port = start_server(backend, port=0)
     try:
         for route in ("/", "/styles.css", "/app.js", "/api/state"):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}{route}", timeout=5) as r:
                 assert r.status == 200, f"GET {route} -> {r.status}"
+                if route == "/api/state":
+                    st = json.loads(r.read().decode("utf-8"))
+                    assert st.get("appVersion") == APP_VERSION
+                    assert isinstance(st.get("updateInfo"), dict)
+                    assert st.get("latestDownloadUrl") == LATEST_DOWNLOAD_URL
+        assert _parse_semver("v2.2.0") > _parse_semver(APP_VERSION)
         sp = load_species_by_id()
         missions = evaluate_auto_missions_py({"team": [{"speciesId": "meowscarada", "level": 40, "nickname": "Flor", "isShiny": True}], "economy": sw.create_default_economy_state()}, sp)
         assert len(missions) == 12

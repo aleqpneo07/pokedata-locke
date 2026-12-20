@@ -354,6 +354,8 @@
     $("#topbar-room-code").textContent = room || "LOCAL";
     const dot = $("#topbar-room-dot");
     dot.className = "status-dot " + (S.state?.watcher?.active ? "is-ok" : hasCloud ? "is-ok" : "is-warn");
+    const verEl = $("#sidebar-version");
+    if (verEl) verEl.textContent = `v${S.state?.appVersion || "2.1.0"}`;
   }
 
   function openModal({ title, bodyHtml, footHtml = "", onBind = null }) {
@@ -409,6 +411,19 @@
     const room = game?.roomCode || S.state.session?.roomCode || ls.room || "LOCAL";
     const hasFirebase = Boolean((S.state.session?.dbUrl || "").trim());
     const coins = Number(eco.coins ?? 0);
+    const upd = S.state.updateInfo || {};
+    const updateBannerHtml = upd.hasUpdate
+      ? `<div class="update-banner glass-card">
+           <div class="update-banner-text">
+             <strong>⬆ Nueva versión disponible: ${esc(upd.latestVersion || "")}</strong>
+             <span class="muted">Tienes v${esc(S.state.appVersion || "2.1.0")} instalada</span>
+           </div>
+           <div class="row-wrap">
+             <button type="button" class="btn btn-accent" id="home-btn-upd-install">⬇ Actualizar ahora</button>
+             <button type="button" class="btn" id="home-btn-upd-notes">Ver notas</button>
+           </div>
+         </div>`
+      : "";
 
     const contHtml = game
       ? `
@@ -443,6 +458,7 @@
       </div>
 
       <div class="stack">
+        ${updateBannerHtml}
         <div class="glass-card">
           <div class="card-section-head"><span>CONTINUAR</span><span>${w.active ? "● VIGILANDO SAVE" : ""}</span></div>
           <div class="card-body">${contHtml}</div>
@@ -497,6 +513,15 @@
     `;
 
     $("#home-btn-add")?.addEventListener("click", () => openRomModal(null));
+    $("#home-btn-upd-install")?.addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/updates/install");
+        toast(res.message || "Actualizando launcher…");
+      } catch (e) { toast(e.message, "err"); }
+    });
+    $("#home-btn-upd-notes")?.addEventListener("click", () => {
+      apiPost("/api/open-url", { url: upd.releaseUrl || "https://github.com/aleqpneo07/pokedata-locke/releases/latest" });
+    });
     $("#home-btn-cfg-fb")?.addEventListener("click", () => {
       S.view = "settings";
       S.openAccordions.add("conn");
@@ -1349,8 +1374,23 @@
       ${acc(
         "updates",
         "Actualizaciones",
-        `<p class="accordion-desc">Versión instalada: <strong class="mono">v2.0.0</strong> (WebView2 Desktop).</p>
-         <button type="button" class="btn" id="st-check-web">Abrir web / Notas de actualización</button>`
+        (() => {
+          const upd = S.state.updateInfo || {};
+          const appVer = S.state.appVersion || "2.1.0";
+          const statusLine = upd.hasUpdate
+            ? `<span style="color:var(--ok);font-weight:700">⬆ Nueva versión disponible: ${esc(upd.latestVersion || "")}</span>`
+            : upd.message
+            ? `<span class="muted">${esc(upd.message)}</span>`
+            : `<span class="muted">Comprueba si hay una versión nueva publicada en GitHub Releases.</span>`;
+          return `<p class="accordion-desc">Versión instalada: <strong class="mono">v${esc(appVer)}</strong> (WebView2 Desktop).</p>
+            <p class="accordion-desc" style="margin-top:-4px">${statusLine}</p>
+            <div class="row-wrap">
+              <button type="button" class="btn" id="st-upd-check">↻ Buscar actualizaciones</button>
+              ${upd.hasUpdate ? `<button type="button" class="btn btn-accent" id="st-upd-install">⬇ Actualizar ahora</button>` : ""}
+              <button type="button" class="btn" id="st-upd-dl">⬇ Descarga manual (.exe)</button>
+              <button type="button" class="btn" id="st-check-web">Abrir web / Notas</button>
+            </div>`;
+        })()
       )}
 
       ${acc(
@@ -1442,6 +1482,25 @@
       } catch (e) { toast(e.message, "err"); }
     });
     $("#st-open-dir")?.addEventListener("click", () => apiPost("/api/open-data-dir"));
+    $("#st-upd-check")?.addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/updates/check");
+        const u = res.updateInfo || {};
+        toast(u.message || "Comprobación completada", u.hasUpdate ? "ok" : "ok");
+        await refreshState();
+      } catch (e) { toast(e.message, "err"); }
+    });
+    $("#st-upd-install")?.addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/updates/install");
+        toast(res.message || "Actualizando launcher…");
+      } catch (e) { toast(e.message, "err"); }
+    });
+    $("#st-upd-dl")?.addEventListener("click", () => {
+      apiPost("/api/open-url", {
+        url: S.state.latestDownloadUrl || "https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe",
+      });
+    });
     $("#st-check-web")?.addEventListener("click", () => apiPost("/api/open-web"));
     $("#st-lang")?.addEventListener("change", async (e) => {
       await apiPost("/api/session", { language: e.target.value });
@@ -1587,6 +1646,7 @@
           const changed =
             JSON.stringify(next.watcher) !== JSON.stringify(S.state.watcher) ||
             JSON.stringify(next.lastSync) !== JSON.stringify(S.state.lastSync) ||
+            JSON.stringify(next.updateInfo) !== JSON.stringify(S.state.updateInfo) ||
             next.randLog !== S.state.randLog;
           S.state = next;
           if (changed && (S.view === "home" || S.view === "randomizer")) {

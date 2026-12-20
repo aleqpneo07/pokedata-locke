@@ -9159,6 +9159,29 @@ textarea:focus-visible {
   border-radius: 11px;
 }
 
+.home-cta-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
+
+.home-cta-download:hover {
+  border-color: var(--accent);
+}
+
+.home-cta-ver {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  line-height: 1.3;
+}
+
 /* 3-Column Home Quick Strip */
 .home-quick-grid {
   display: grid;
@@ -9384,6 +9407,22 @@ textarea:focus-visible {
   background: #f8fafc;
   color: #0f172a;
   border-color: rgba(15, 23, 42, 0.14);
+}
+
+[data-theme="light"] .home-cta-download {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(37, 99, 235, 0.45);
+}
+
+[data-theme="light"] .home-cta-download:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+[data-theme="light"] .home-cta-ver {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
 }
 
 [data-theme="light"] .home-quick-card {
@@ -10423,6 +10462,35 @@ textarea:focus-visible {
           <div id="pkhex-status" class="card-desc"></div>
         </section>
       </div>
+
+      <!-- APP DE ESCRITORIO: POKÉDATA LAUNCHER -->
+      <section id="launcher-download-card" class="card section-card" style="margin-top:16px">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🖥️ App de Escritorio — PokéData Launcher (<code>.exe</code> para Windows)</h2>
+            <p class="card-desc">
+              Lanza tu emulador con Auto-Sync en segundo plano (aunque la web esté cerrada), canjea objetos en Boundless Black 2 con backup <code>.bak</code> y re-sellado SHA-256, y recibe actualizaciones automáticas.
+            </p>
+          </div>
+          <span class="meta-pill" data-launcher-ver="1">v2.1.0</span>
+        </div>
+        <div class="watcher-actions-row">
+          <a
+            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe"
+            class="btn btn-primary btn-sm"
+            id="btn-save-download-launcher"
+            data-launcher-dl="1"
+            target="_blank"
+            rel="noopener noreferrer"
+          >⬇ Descargar PokeData-Launcher.exe</a>
+          <a
+            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest"
+            class="btn btn-ghost btn-sm"
+            target="_blank"
+            rel="noopener noreferrer"
+          >📦 Ver versiones en GitHub</a>
+        </div>
+      </section>
 
       <!-- MÉTODO B: SCRIPT PUENTE LOCAL PYTHON -->
       <section id="python-bridge-card" class="card section-card watcher-bridge-card" style="margin-top:16px">
@@ -17603,10 +17671,91 @@ function renderEconomyHub(container, ctx) {
  * y vista de Notas de actualización (changelog real de PokéData Locke).
  * Compatible con ES Modules nativos y bundle_singlefile.py.
  */
+const LAUNCHER_FALLBACK_VERSION = "v2.1.0";
+const LAUNCHER_DOWNLOAD_URL =
+  "https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe";
+const LAUNCHER_RELEASES_URL =
+  "https://github.com/aleqpneo07/pokedata-locke/releases/latest";
+const LAUNCHER_API_LATEST =
+  "https://api.github.com/repos/aleqpneo07/pokedata-locke/releases/latest";
+
+const LAUNCHER_CACHE_KEY = "pokedata_launcher_release_v1";
+const LAUNCHER_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function _applyLauncherDom(info) {
+  if (!info || typeof document === "undefined") return;
+  document.querySelectorAll("[data-launcher-ver]").forEach((el) => {
+    el.textContent = info.version || LAUNCHER_FALLBACK_VERSION;
+  });
+  document.querySelectorAll("[data-launcher-dl]").forEach((el) => {
+    if (el.tagName === "A" && info.downloadUrl) {
+      el.setAttribute("href", info.downloadUrl);
+    }
+  });
+}
+async function fetchLatestLauncherRelease() {
+  const fallback = {
+    version: LAUNCHER_FALLBACK_VERSION,
+    downloadUrl: LAUNCHER_DOWNLOAD_URL,
+    releaseUrl: LAUNCHER_RELEASES_URL,
+  };
+  if (typeof location === "undefined" || location.protocol === "file:") {
+    return fallback;
+  }
+  try {
+    const raw = localStorage.getItem(LAUNCHER_CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached && Date.now() - Number(cached.at || 0) < LAUNCHER_CACHE_TTL_MS && cached.version) {
+        _applyLauncherDom(cached);
+        return cached;
+      }
+    }
+  } catch {}
+
+  try {
+    const res = await fetch(LAUNCHER_API_LATEST, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) return fallback;
+    const data = await res.json();
+    const assets = Array.isArray(data?.assets) ? data.assets : [];
+    const exeAsset = assets.find((a) =>
+      String(a?.name || "").toLowerCase().endsWith(".exe")
+    );
+    const info = {
+      version: String(data?.tag_name || LAUNCHER_FALLBACK_VERSION),
+      downloadUrl: String(exeAsset?.browser_download_url || LAUNCHER_DOWNLOAD_URL),
+      releaseUrl: String(data?.html_url || LAUNCHER_RELEASES_URL),
+      at: Date.now(),
+    };
+    try {
+      localStorage.setItem(LAUNCHER_CACHE_KEY, JSON.stringify(info));
+    } catch {}
+    _applyLauncherDom(info);
+    return info;
+  } catch {
+    return fallback;
+  }
+}
 const CHANGELOG_ENTRIES = [
   {
-    version: "v2.6",
+    version: "v2.7",
     tag: "Actual",
+    title: "Descarga directa del Launcher, auto-actualizador e imágenes de objetos",
+    summary:
+      "Enlace permanente en la web para bajar siempre la última versión de PokeData-Launcher.exe vía GitHub Releases, auto-actualizador integrado en 1 clic e imágenes oficiales en toda la tienda e inventario.",
+    bullets: [
+      "Botón de descarga directa siempre actualizado en Inicio y en Locke → Save (GitHub Releases latest).",
+      "Workflow automático de GitHub Actions para compilar y publicar PokeData-Launcher.exe al actualizar el launcher.",
+      "Auto-actualizador integrado en el launcher (Ajustes → Actualizaciones) y banner en Inicio cuando hay nueva versión.",
+      "Sprites oficiales de objetos (136/136) en Tienda, Inventario web, Selectores, Ruleta Diaria e Inventario del Launcher.",
+      "Auditoría completa de misiones (Shiny real y nivel real de PC por EXP), recompensas (premio de Liga 8/8 y racha limpia) e intercambios P2P atómicos.",
+    ],
+  },
+  {
+    version: "v2.6",
+    tag: "Diseño",
     title: "Rediseño minimalista y nueva navegación",
     summary:
       "Interfaz más limpia con barra superior de 4 secciones (Inicio, Locke, Wiki y Notas), sub-barra contextual de una sola línea y página de inicio centrada.",
@@ -17751,6 +17900,17 @@ function renderHomeView(rootEl, ctx) {
       <div class="home-hero-actions">
         <button type="button" class="btn btn-primary home-cta-btn" id="home-cta-locke">Entrar a mi Locke</button>
         <button type="button" class="btn btn-ghost home-cta-btn" id="home-cta-wiki">Explorar Wiki</button>
+        <a
+          href="${LAUNCHER_DOWNLOAD_URL}"
+          class="btn btn-ghost home-cta-btn home-cta-download"
+          id="home-cta-launcher"
+          data-launcher-dl="1"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Descarga siempre la última versión de PokéData Launcher (.exe para Windows)"
+        >
+          ⬇ Descargar Launcher <span class="home-cta-ver" data-launcher-ver="1">${LAUNCHER_FALLBACK_VERSION}</span>
+        </a>
       </div>
     </section>
 
@@ -17802,6 +17962,7 @@ function renderHomeView(rootEl, ctx) {
     else onNavigate?.("social");
   });
   rootEl.querySelector('[data-home-nav="wiki"]')?.addEventListener("click", () => onNavigate?.("pokedex"));
+  fetchLatestLauncherRelease().catch(() => {});
 }
 function renderChangelogView(rootEl) {
   if (!rootEl) return;
@@ -23332,6 +23493,7 @@ function switchTab(tabName, opts = {}) {
   else if (tabName === "save") {
     updateWatcherCommandPreview();
     if (state.autoSync) renderAutoSyncStatusUi(state.autoSync.getStatus());
+    fetchLatestLauncherRelease().catch(() => {});
   }
 }
 
