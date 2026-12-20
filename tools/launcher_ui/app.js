@@ -11,14 +11,103 @@
   ];
 
   const POCKETS = [
-    { key: "items",    label: "Objetos",     color: "#94a3b8", empty: "Sin objetos todavía" },
-    { key: "medicine", label: "Medicinas",   color: "#22c55e", empty: "Sin medicinas todavía" },
-    { key: "pokeballs",label: "Poké Balls",  color: "#f97316", empty: "Sin Poké Balls todavía" },
-    { key: "battle",   label: "Batalla",     color: "#eab308", empty: "Sin objetos de batalla todavía" },
-    { key: "berries",  label: "Bayas",       color: "#ef4444", empty: "Sin bayas todavía" },
-    { key: "tms",      label: "MT y MO",     color: "#38bdf8", empty: "Sin MTs ni MOs todavía" },
-    { key: "nuzlocke", label: "Nuzlocke",    color: "#8b5cf6", empty: "Sin objetos Nuzlocke todavía" },
+    { key: "items",    label: "Objetos",     color: "#94a3b8", icon: "🎒", empty: "Sin objetos todavía" },
+    { key: "medicine", label: "Medicinas",   color: "#22c55e", icon: "💊", empty: "Sin medicinas todavía" },
+    { key: "pokeballs",label: "Poké Balls",  color: "#f97316", icon: "🔴", empty: "Sin Poké Balls todavía" },
+    { key: "battle",   label: "Batalla",     color: "#eab308", icon: "⚔️", empty: "Sin objetos de batalla todavía" },
+    { key: "berries",  label: "Bayas",       color: "#ef4444", icon: "🍒", empty: "Sin bayas todavía" },
+    { key: "tms",      label: "MT y MO",     color: "#38bdf8", icon: "💿", empty: "Sin MTs ni MOs todavía" },
+    { key: "nuzlocke", label: "Nuzlocke",    color: "#8b5cf6", icon: "🔒", empty: "Sin objetos Nuzlocke todavía" },
   ];
+
+  const ITEM_SPRITE_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/";
+
+  const ITEM_SPRITE_SLUGS = {
+    amuletcoin: "amulet-coin", heartscale: "heart-scale",
+    venusaurite: "venusaurite", blastoisinite: "blastoisinite", scizorite: "scizorite",
+    heracronite: "heracronite", houndoominite: "houndoominite", charizarditex: "charizardite-x",
+    charizarditey: "charizardite-y", alakazite: "alakazite", gengarite: "gengarite",
+    kangaskhanite: "kangaskhanite", aggronite: "aggronite", pinsirite: "pinsirite",
+    medichamite: "medichamite", banettite: "banettite", absolite: "absolite",
+    gyaradosite: "gyaradosite", aerodactylite: "aerodactylite", garchompite: "garchompite",
+    abomasite: "abomasite", ampharosite: "ampharosite", tyranitarite: "tyranitarite",
+    blazikenite: "blazikenite", gardevoirite: "gardevoirite", mawilite: "mawilite",
+    manectite: "manectite", lucarionite: "lucarionite",
+    ppup: "pp-up", rarecandy_x5: "rare-candy", abilitypatch: "ability-patch",
+    abilitypatch_nerfed: "ability-patch", abilitycapsule: "ability-capsule",
+    abilitycapsule_nerfed: "ability-capsule",
+    lonelymint: "lonely-mint", bravemint: "brave-mint", adamantmint: "adamant-mint",
+    naughtymint: "naughty-mint", boldmint: "bold-mint", relaxedmint: "relaxed-mint",
+    impishmint: "impish-mint", laxmint: "lax-mint", timidmint: "timid-mint",
+    hastymint: "hasty-mint", seriousmint: "serious-mint", jollymint: "jolly-mint",
+    naivemint: "naive-mint", modestmint: "modest-mint", mildmint: "mild-mint",
+    quietmint: "quiet-mint", rashmint: "rash-mint", calmmint: "calm-mint",
+    gentlemint: "gentle-mint", sassymint: "sassy-mint", carefulmint: "careful-mint",
+    masterball: "master-ball", ultraball_x5: "ultra-ball", quickball_x5: "quick-ball",
+    lifeorb_shop: "life-orb", lifeorb: "life-orb", leftovers_shop: "leftovers",
+    leftovers: "leftovers", choicescarf_shop: "choice-scarf", choicescarf: "choice-scarf",
+    focussash_shop: "focus-sash", focussash: "focus-sash",
+    muscleband: "muscle-band", wiseglasses: "wise-glasses", expertbelt: "expert-belt",
+    lightclay: "light-clay", blacksludge: "black-sludge", shellbell: "shell-bell",
+    quickclaw: "quick-claw", scope_lens: "scope-lens", scopelens: "scope-lens",
+    whiteherb: "white-herb", mentalherb: "mental-herb", rockyhelmet: "rocky-helmet",
+    eviolite: "eviolite", airballoon: "air-balloon", flameorb: "flame-orb",
+    toxicorb: "toxic-orb", weaknesspolicy: "weakness-policy", assaultvest: "assault-vest",
+    safetygoggles: "safety-goggles", choiceband: "choice-band", choicespecs: "choice-specs",
+    heavydutyboots: "heavy-duty-boots", loadeddice: "loaded-dice", clearamulet: "clear-amulet",
+    covertcloak: "covert-cloak", boosterenergy: "booster-energy",
+    sitrusberry_x5: "sitrus-berry", sitrusberry: "sitrus-berry",
+    lumberry_x5: "lum-berry", lumberry: "lum-berry",
+    pechaberry_x5: "pecha-berry", pechaberry: "pecha-berry",
+    firestone: "fire-stone", waterstone: "water-stone", thunderstone: "thunder-stone",
+    leafstone: "leaf-stone", moonstone: "moon-stone", sunstone: "sun-stone",
+    shinystone: "shiny-stone", duskstone: "dusk-stone", dawnstone: "dawn-stone",
+    ovalstone: "oval-stone", metalcoat: "metal-coat", kingsrock: "kings-rock",
+    dragonscale: "dragon-scale", upgrade: "up-grade", dubiousdisc: "dubious-disc",
+    protector: "protector", electirizer: "electirizer", magmarizer: "magmarizer",
+    reapercloth: "reaper-cloth", razorclaw: "razor-claw", razorfang: "razor-fang",
+    prismscale: "prism-scale",
+    random_tm_disk: "tm-normal", random_tm: "tm-psychic", bicycle: "bicycle",
+    shinycharm: "shiny-charm", random_mint: "serious-mint", choice_mint: "adamant-mint",
+    random_comp: "expert-belt", choice_comp_common: "muscle-band",
+    choice_comp_rare: "leftovers", choice_comp_leg: "life-orb", choice_evo: "shiny-stone",
+    extra_capture: "premier-ball", revive_mon: "max-revive", random_egg: "mystery-egg",
+    spin_voucher: "coin-case", token_general: "pass-orb", token_direct: "linking-cord",
+    token_mystery: "pal-pad",
+  };
+
+  const BB2_ID_SPRITE_SLUGS = {
+    1: "master-ball", 2: "ultra-ball", 15: "quick-ball", 50: "rare-candy", 51: "pp-up",
+    80: "sun-stone", 81: "moon-stone", 82: "fire-stone", 83: "thunder-stone", 84: "water-stone",
+    85: "leaf-stone", 93: "heart-scale", 107: "shiny-stone", 108: "dusk-stone", 109: "dawn-stone",
+    110: "oval-stone", 151: "pecha-berry", 157: "lum-berry", 158: "sitrus-berry",
+    214: "white-herb", 217: "quick-claw", 219: "mental-herb", 220: "choice-band",
+    221: "kings-rock", 223: "amulet-coin", 232: "scope-lens", 233: "metal-coat",
+    234: "leftovers", 235: "dragon-scale", 252: "up-grade", 253: "shell-bell",
+    266: "muscle-band", 267: "wise-glasses", 268: "expert-belt", 269: "light-clay",
+    270: "life-orb", 272: "toxic-orb", 273: "flame-orb", 275: "focus-sash",
+    281: "black-sludge", 287: "choice-scarf", 297: "choice-specs", 321: "protector",
+    322: "electirizer", 323: "magmarizer", 324: "dubious-disc", 325: "reaper-cloth",
+    326: "razor-claw", 327: "razor-fang", 537: "prism-scale", 538: "eviolite",
+    540: "rocky-helmet", 541: "air-balloon", 632: "shiny-charm", 639: "weakness-policy",
+    640: "assault-vest", 645: "ability-capsule", 650: "safety-goggles",
+  };
+
+  function getItemSpriteUrl(it) {
+    if (!it || typeof it !== "object") return "";
+    if (it.opened && it.revealed && typeof it.revealed === "object") {
+      if (it.revealed.type) return `${ITEM_SPRITE_BASE}tm-${String(it.revealed.type).toLowerCase()}.png`;
+      if (it.revealed.id && ITEM_SPRITE_SLUGS[it.revealed.id]) {
+        return `${ITEM_SPRITE_BASE}${ITEM_SPRITE_SLUGS[it.revealed.id]}.png`;
+      }
+    }
+    if (it.type) return `${ITEM_SPRITE_BASE}tm-${String(it.type).toLowerCase()}.png`;
+    const key = it.itemId || it.shopId || it.id || "";
+    if (key && ITEM_SPRITE_SLUGS[key]) return `${ITEM_SPRITE_BASE}${ITEM_SPRITE_SLUGS[key]}.png`;
+    const bb2Id = Number(it.revealed?.bb2ItemId || it.bb2ItemId || 0);
+    if (bb2Id && BB2_ID_SPRITE_SLUGS[bb2Id]) return `${ITEM_SPRITE_BASE}${BB2_ID_SPRITE_SLUGS[bb2Id]}.png`;
+    return "";
+  }
 
   const RANDOMIZER_TABS = [
     { id: "traits",   label: "Características" },
@@ -775,9 +864,15 @@
                      const sel = S.invSelected.has(it.uid);
                      const badge = it.used ? "✅ Canjeado" : red ? "💾 BB2 listo" : "🌐 En web";
                      const titleLabel = it.opened && it.revealed?.name ? `${it.revealed.name} (${it.name})` : it.name;
+                     const imgUrl = getItemSpriteUrl(it);
+                     const pocketEmoji = p.icon || "📦";
                      return `<label class="inv-item-card ${sel ? "is-selected" : ""} ${it.used ? "is-used" : ""}">
                        <input type="checkbox" data-uid="${esc(it.uid)}" ${sel ? "checked" : ""} ${red ? "" : "disabled"} />
-                       <div>
+                       <span class="inv-item-thumb">
+                         ${imgUrl ? `<img src="${esc(imgUrl)}" alt="" class="inv-item-img" loading="lazy" decoding="async" data-item-img="1" />` : ""}
+                         <span class="inv-item-fallback ${imgUrl ? "hidden" : ""}">${pocketEmoji}</span>
+                       </span>
+                       <div class="inv-item-meta">
                          <div class="inv-item-title">${esc(titleLabel)} ×${it.qty || 1}</div>
                          <div class="inv-item-sub">${badge}</div>
                        </div>
@@ -795,6 +890,24 @@
         })
         .join("")}
     `;
+
+    root.querySelectorAll("img[data-item-img]").forEach((img) => {
+      const onOk = () => {
+        if (img.naturalWidth > 0 && img.naturalWidth <= 40) img.classList.add("is-pixel-art");
+      };
+      const onErr = () => {
+        img.classList.add("hidden");
+        const fb = img.parentElement?.querySelector(".inv-item-fallback");
+        if (fb) fb.classList.remove("hidden");
+      };
+      if (img.complete) {
+        if (img.naturalWidth > 0) onOk();
+        else onErr();
+      } else {
+        img.addEventListener("load", onOk, { once: true });
+        img.addEventListener("error", onErr, { once: true });
+      }
+    });
 
     $("#inv-help")?.addEventListener("click", () => { S.view = "help"; renderActiveView(); });
     $("#inv-history")?.addEventListener("click", openLogsModal);
@@ -1438,6 +1551,13 @@
     renderActiveView();
   }
 
+  function silentCloudRefresh() {
+    if (!(S.state?.session?.dbUrl || "").trim()) return;
+    apiPost("/api/cloud/refresh")
+      .then(() => refreshState())
+      .catch(() => {});
+  }
+
   function init() {
     $("#sidebar-nav").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-view]");
@@ -1445,6 +1565,7 @@
       S.view = btn.dataset.view;
       playUiBeep(520, 0.03);
       renderActiveView();
+      if (S.view === "inventory") silentCloudRefresh();
     });
     $("#btn-topbar-user").addEventListener("click", () => {
       S.view = "settings";
@@ -1456,7 +1577,9 @@
       if (e.target.id === "modal-backdrop") closeModal();
     });
 
-    refreshState().catch((err) => toast(`Error inicializando backend: ${err.message}`, "err"));
+    refreshState()
+      .then(() => silentCloudRefresh())
+      .catch((err) => toast(`Error inicializando backend: ${err.message}`, "err"));
     S.pollTimer = setInterval(() => {
       if (!S.state) return;
       apiGet("/api/state")

@@ -1308,14 +1308,73 @@
 
 .shop-card-head {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
 .shop-card-icon {
   font-size: 1.25rem;
   line-height: 1.1;
   flex-shrink: 0;
+}
+
+.eco-item-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.eco-item-img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.eco-item-img.is-pixel-art {
+  image-rendering: pixelated;
+}
+
+.eco-item-fallback {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.eco-item-thumb.is-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.eco-item-thumb.is-sm .eco-item-img {
+  width: 24px;
+  height: 24px;
+}
+
+.eco-item-thumb.is-sm .eco-item-fallback {
+  font-size: 0.95rem;
+}
+
+.eco-item-thumb.is-roulette {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  margin: 0 auto;
+}
+
+.eco-item-thumb.is-roulette .eco-item-img {
+  width: 34px;
+  height: 34px;
+}
+
+.eco-item-thumb.is-roulette .eco-item-fallback {
+  font-size: 1.1rem;
 }
 
 .shop-card-title-wrap {
@@ -1475,8 +1534,16 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
-  max-height: 210px;
+  max-height: 260px;
   overflow-y: auto;
+}
+
+.eco-choice-grid .mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  text-align: left;
 }
 
 /* Minijuegos */
@@ -1499,7 +1566,7 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-subtle);
-  height: 102px;
+  height: 124px;
   display: flex;
   align-items: center;
   margin-bottom: 10px;
@@ -1531,19 +1598,20 @@
 
 .roulette-card {
   width: 148px;
-  height: 76px;
+  height: 102px;
   flex-shrink: 0;
   border-radius: 9px;
   border: 1px solid var(--border);
   border-top: 4px solid #3b82f6;
   background: var(--bg-elevated);
-  padding: 8px;
+  padding: 7px 8px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   text-align: center;
   gap: 4px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  line-height: 1.18;
 }
 
 .roulette-rarity {

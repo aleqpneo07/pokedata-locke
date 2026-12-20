@@ -11,6 +11,7 @@ import {
   ROULETTE_PRIZES,
   SCRATCH_PRIZES,
   GACHAPON_LETTERS,
+  getEconomyItemSpriteUrl,
 } from "../data/economyCatalog.js";
 import {
   getUtcDayKey,
@@ -57,11 +58,48 @@ function _ecoUiAttachTypeChip(t) {
   return `<span class="type-badge type-sm" style="background:${m.color};color:${m.text}">${_ecoUiEsc(m.es)}</span>`;
 }
 
+function _ecoUiRenderItemThumb(itemOrId, pocket, sizeClass = "") {
+  const esc = _ecoUiEsc;
+  if (
+    itemOrId &&
+    typeof itemOrId === "object" &&
+    itemOrId.action === "open_egg" &&
+    itemOrId.opened &&
+    itemOrId.revealed?.id
+  ) {
+    return `<span class="eco-item-thumb ${sizeClass}"><img data-eco-sp="${esc(itemOrId.revealed.id)}" alt="" class="eco-item-img" /></span>`;
+  }
+  const url = getEconomyItemSpriteUrl(itemOrId);
+  if (!url) {
+    return `<span class="eco-item-thumb ${sizeClass}"><span class="eco-item-fallback">${_ecoUiPocketIcon(pocket)}</span></span>`;
+  }
+  return `<span class="eco-item-thumb ${sizeClass}"><img src="${esc(url)}" alt="" class="eco-item-img" loading="lazy" decoding="async" data-eco-item-img="1" /><span class="eco-item-fallback hidden">${_ecoUiPocketIcon(pocket)}</span></span>`;
+}
+
 function _ecoUiAttachSprites(root, byId, attachSprite) {
   root.querySelectorAll("img[data-eco-sp]").forEach((img) => {
     const sp = byId.get(img.dataset.ecoSp);
     if (sp && attachSprite) {
       attachSprite(img, sp, img.dataset.ecoShiny === "1", false);
+    }
+  });
+  root.querySelectorAll("img[data-eco-item-img]").forEach((img) => {
+    const markPixel = () => {
+      if (img.naturalWidth > 0 && img.naturalWidth <= 40) {
+        img.classList.add("is-pixel-art");
+      }
+    };
+    const showFallback = () => {
+      img.classList.add("hidden");
+      const fb = img.parentElement?.querySelector(".eco-item-fallback");
+      if (fb) fb.classList.remove("hidden");
+    };
+    if (img.complete) {
+      if (img.naturalWidth > 0) markPixel();
+      else showFallback();
+    } else {
+      img.addEventListener("load", markPixel, { once: true });
+      img.addEventListener("error", showFallback, { once: true });
     }
   });
 }
@@ -166,7 +204,7 @@ function _ecoUiRenderShop(ctx) {
             return `
               <article class="shop-card">
                 <div class="shop-card-head">
-                  <span class="shop-card-icon">${_ecoUiPocketIcon(it.pocket)}</span>
+                  ${_ecoUiRenderItemThumb(it, it.pocket)}
                   <div class="shop-card-title-wrap">
                     <strong>${esc(it.name)}</strong>
                     <div class="shop-tags">${tags.join("")}</div>
@@ -325,7 +363,8 @@ function _ecoUiRenderInventory(ctx) {
                   .map(
                     (o) => `
                       <button type="button" class="mini-btn" data-eco-choose-val="${esc(o.id)}" data-eco-choose-label="${esc(o.name)}">
-                        ${esc(o.name)}${o.desc ? ` <span class="dd-sub">(${esc(o.desc)})</span>` : ""}
+                        ${_ecoUiRenderItemThumb(o, item.pocket, "is-sm")}
+                        <span>${esc(o.name)}${o.desc ? ` <span class="dd-sub">(${esc(o.desc)})</span>` : ""}</span>
                       </button>
                     `
                   )
@@ -408,7 +447,7 @@ function _ecoUiRenderInventory(ctx) {
             return `
               <article class="inv-card ${item.used ? "is-used" : ""}">
                 <div class="shop-card-head">
-                  <span class="shop-card-icon">${_ecoUiPocketIcon(item.pocket)}</span>
+                  ${_ecoUiRenderItemThumb(item, item.pocket)}
                   <div class="shop-card-title-wrap">
                     <strong>${esc(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ""}</strong>
                     <div class="dd-sub">${item.used ? `Usado · ${esc(item.usedNote || "")}` : item.revealed ? `Revelado: ${esc(item.revealed.name || item.revealed)}` : _ecoUiFormatTime(item.acquiredAt)}</div>
@@ -472,6 +511,7 @@ function _ecoUiRenderMinigames(ctx) {
       return `
         <div class="roulette-card" style="border-top-color:${rMeta.color}">
           <span class="roulette-rarity" style="color:${rMeta.color}">${rMeta.label}</span>
+          ${_ecoUiRenderItemThumb(p.shopId, "nuzlocke", "is-roulette")}
           <strong>${esc(p.name)}</strong>
         </div>
       `;

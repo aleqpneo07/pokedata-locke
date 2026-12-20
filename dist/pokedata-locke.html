@@ -8054,14 +8054,73 @@ textarea:focus-visible {
 
 .shop-card-head {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
 .shop-card-icon {
   font-size: 1.25rem;
   line-height: 1.1;
   flex-shrink: 0;
+}
+
+.eco-item-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.eco-item-img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.eco-item-img.is-pixel-art {
+  image-rendering: pixelated;
+}
+
+.eco-item-fallback {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.eco-item-thumb.is-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.eco-item-thumb.is-sm .eco-item-img {
+  width: 24px;
+  height: 24px;
+}
+
+.eco-item-thumb.is-sm .eco-item-fallback {
+  font-size: 0.95rem;
+}
+
+.eco-item-thumb.is-roulette {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  margin: 0 auto;
+}
+
+.eco-item-thumb.is-roulette .eco-item-img {
+  width: 34px;
+  height: 34px;
+}
+
+.eco-item-thumb.is-roulette .eco-item-fallback {
+  font-size: 1.1rem;
 }
 
 .shop-card-title-wrap {
@@ -8221,8 +8280,16 @@ textarea:focus-visible {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
-  max-height: 210px;
+  max-height: 260px;
   overflow-y: auto;
+}
+
+.eco-choice-grid .mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  text-align: left;
 }
 
 /* Minijuegos */
@@ -8245,7 +8312,7 @@ textarea:focus-visible {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-subtle);
-  height: 102px;
+  height: 124px;
   display: flex;
   align-items: center;
   margin-bottom: 10px;
@@ -8277,19 +8344,20 @@ textarea:focus-visible {
 
 .roulette-card {
   width: 148px;
-  height: 76px;
+  height: 102px;
   flex-shrink: 0;
   border-radius: 9px;
   border: 1px solid var(--border);
   border-top: 4px solid #3b82f6;
   background: var(--bg-elevated);
-  padding: 8px;
+  padding: 7px 8px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   text-align: center;
   gap: 4px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  line-height: 1.18;
 }
 
 .roulette-rarity {
@@ -14516,6 +14584,251 @@ const AUTO_MISSIONS_CATALOG = [
   },
 ];
 
+// Sprites oficiales de objetos (PokeAPI/sprites — todos verificados HTTP 200)
+const ITEM_SPRITE_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/";
+const ITEM_SPRITE_SLUGS = {
+  // Objetos y Megapiedras
+  amuletcoin: "amulet-coin",
+  heartscale: "heart-scale",
+  venusaurite: "venusaurite",
+  blastoisinite: "blastoisinite",
+  scizorite: "scizorite",
+  heracronite: "heracronite",
+  houndoominite: "houndoominite",
+  charizarditex: "charizardite-x",
+  charizarditey: "charizardite-y",
+  alakazite: "alakazite",
+  gengarite: "gengarite",
+  kangaskhanite: "kangaskhanite",
+  aggronite: "aggronite",
+  pinsirite: "pinsirite",
+  medichamite: "medichamite",
+  banettite: "banettite",
+  absolite: "absolite",
+  gyaradosite: "gyaradosite",
+  aerodactylite: "aerodactylite",
+  garchompite: "garchompite",
+  abomasite: "abomasite",
+  ampharosite: "ampharosite",
+  tyranitarite: "tyranitarite",
+  blazikenite: "blazikenite",
+  gardevoirite: "gardevoirite",
+  mawilite: "mawilite",
+  manectite: "manectite",
+  lucarionite: "lucarionite",
+
+  // Medicinas y 21 Mentas
+  ppup: "pp-up",
+  rarecandy_x5: "rare-candy",
+  abilitypatch: "ability-patch",
+  abilitypatch_nerfed: "ability-patch",
+  abilitycapsule: "ability-capsule",
+  abilitycapsule_nerfed: "ability-capsule",
+  lonelymint: "lonely-mint",
+  bravemint: "brave-mint",
+  adamantmint: "adamant-mint",
+  naughtymint: "naughty-mint",
+  boldmint: "bold-mint",
+  relaxedmint: "relaxed-mint",
+  impishmint: "impish-mint",
+  laxmint: "lax-mint",
+  timidmint: "timid-mint",
+  hastymint: "hasty-mint",
+  seriousmint: "serious-mint",
+  jollymint: "jolly-mint",
+  naivemint: "naive-mint",
+  modestmint: "modest-mint",
+  mildmint: "mild-mint",
+  quietmint: "quiet-mint",
+  rashmint: "rash-mint",
+  calmmint: "calm-mint",
+  gentlemint: "gentle-mint",
+  sassymint: "sassy-mint",
+  carefulmint: "careful-mint",
+
+  // Poké Balls
+  masterball: "master-ball",
+  ultraball_x5: "ultra-ball",
+  quickball_x5: "quick-ball",
+
+  // Batalla y Competitivos
+  lifeorb_shop: "life-orb",
+  lifeorb: "life-orb",
+  leftovers_shop: "leftovers",
+  leftovers: "leftovers",
+  choicescarf_shop: "choice-scarf",
+  choicescarf: "choice-scarf",
+  focussash_shop: "focus-sash",
+  focussash: "focus-sash",
+  muscleband: "muscle-band",
+  wiseglasses: "wise-glasses",
+  expertbelt: "expert-belt",
+  lightclay: "light-clay",
+  blacksludge: "black-sludge",
+  shellbell: "shell-bell",
+  quickclaw: "quick-claw",
+  scope_lens: "scope-lens",
+  scopelens: "scope-lens",
+  whiteherb: "white-herb",
+  mentalherb: "mental-herb",
+  rockyhelmet: "rocky-helmet",
+  eviolite: "eviolite",
+  airballoon: "air-balloon",
+  flameorb: "flame-orb",
+  toxicorb: "toxic-orb",
+  weaknesspolicy: "weakness-policy",
+  assaultvest: "assault-vest",
+  safetygoggles: "safety-goggles",
+  choiceband: "choice-band",
+  choicespecs: "choice-specs",
+  heavydutyboots: "heavy-duty-boots",
+  loadeddice: "loaded-dice",
+  clearamulet: "clear-amulet",
+  covertcloak: "covert-cloak",
+  boosterenergy: "booster-energy",
+
+  // Bayas
+  sitrusberry_x5: "sitrus-berry",
+  sitrusberry: "sitrus-berry",
+  lumberry_x5: "lum-berry",
+  lumberry: "lum-berry",
+  pechaberry_x5: "pecha-berry",
+  pechaberry: "pecha-berry",
+
+  // Evolutivos
+  firestone: "fire-stone",
+  waterstone: "water-stone",
+  thunderstone: "thunder-stone",
+  leafstone: "leaf-stone",
+  moonstone: "moon-stone",
+  sunstone: "sun-stone",
+  shinystone: "shiny-stone",
+  duskstone: "dusk-stone",
+  dawnstone: "dawn-stone",
+  ovalstone: "oval-stone",
+  metalcoat: "metal-coat",
+  kingsrock: "kings-rock",
+  dragonscale: "dragon-scale",
+  upgrade: "up-grade",
+  dubiousdisc: "dubious-disc",
+  protector: "protector",
+  electirizer: "electirizer",
+  magmarizer: "magmarizer",
+  reapercloth: "reaper-cloth",
+  razorclaw: "razor-claw",
+  razorfang: "razor-fang",
+  prismscale: "prism-scale",
+
+  // MTs, Objetos llave y Nuzlocke
+  random_tm_disk: "tm-normal",
+  random_tm: "tm-psychic",
+  bicycle: "bicycle",
+  shinycharm: "shiny-charm",
+  random_mint: "serious-mint",
+  choice_mint: "adamant-mint",
+  random_comp: "expert-belt",
+  choice_comp_common: "muscle-band",
+  choice_comp_rare: "leftovers",
+  choice_comp_leg: "life-orb",
+  choice_evo: "shiny-stone",
+  extra_capture: "premier-ball",
+  revive_mon: "max-revive",
+  random_egg: "mystery-egg",
+  spin_voucher: "coin-case",
+  token_general: "pass-orb",
+  token_direct: "linking-cord",
+  token_mystery: "pal-pad",
+};
+const BB2_ID_TO_SPRITE_SLUG = {
+  1: "master-ball",
+  2: "ultra-ball",
+  15: "quick-ball",
+  50: "rare-candy",
+  51: "pp-up",
+  80: "sun-stone",
+  81: "moon-stone",
+  82: "fire-stone",
+  83: "thunder-stone",
+  84: "water-stone",
+  85: "leaf-stone",
+  93: "heart-scale",
+  107: "shiny-stone",
+  108: "dusk-stone",
+  109: "dawn-stone",
+  110: "oval-stone",
+  151: "pecha-berry",
+  157: "lum-berry",
+  158: "sitrus-berry",
+  214: "white-herb",
+  217: "quick-claw",
+  219: "mental-herb",
+  220: "choice-band",
+  221: "kings-rock",
+  223: "amulet-coin",
+  232: "scope-lens",
+  233: "metal-coat",
+  234: "leftovers",
+  235: "dragon-scale",
+  252: "up-grade",
+  253: "shell-bell",
+  266: "muscle-band",
+  267: "wise-glasses",
+  268: "expert-belt",
+  269: "light-clay",
+  270: "life-orb",
+  272: "toxic-orb",
+  273: "flame-orb",
+  275: "focus-sash",
+  281: "black-sludge",
+  287: "choice-scarf",
+  297: "choice-specs",
+  321: "protector",
+  322: "electirizer",
+  323: "magmarizer",
+  324: "dubious-disc",
+  325: "reaper-cloth",
+  326: "razor-claw",
+  327: "razor-fang",
+  537: "prism-scale",
+  538: "eviolite",
+  540: "rocky-helmet",
+  541: "air-balloon",
+  632: "shiny-charm",
+  639: "weakness-policy",
+  640: "assault-vest",
+  645: "ability-capsule",
+  650: "safety-goggles",
+};
+function getEconomyItemSpriteUrl(itemOrId) {
+  if (!itemOrId) return "";
+  if (typeof itemOrId === "string") {
+    const slug = ITEM_SPRITE_SLUGS[itemOrId];
+    return slug ? `${ITEM_SPRITE_BASE}${slug}.png` : "";
+  }
+  if (typeof itemOrId === "object") {
+    if (itemOrId.opened && itemOrId.revealed && typeof itemOrId.revealed === "object") {
+      if (itemOrId.revealed.type) {
+        return `${ITEM_SPRITE_BASE}tm-${String(itemOrId.revealed.type).toLowerCase()}.png`;
+      }
+      if (itemOrId.revealed.id && ITEM_SPRITE_SLUGS[itemOrId.revealed.id]) {
+        return `${ITEM_SPRITE_BASE}${ITEM_SPRITE_SLUGS[itemOrId.revealed.id]}.png`;
+      }
+    }
+    if (itemOrId.type) {
+      return `${ITEM_SPRITE_BASE}tm-${String(itemOrId.type).toLowerCase()}.png`;
+    }
+    const key = itemOrId.itemId || itemOrId.shopId || itemOrId.id || "";
+    if (key && ITEM_SPRITE_SLUGS[key]) {
+      return `${ITEM_SPRITE_BASE}${ITEM_SPRITE_SLUGS[key]}.png`;
+    }
+    const bb2Id = Number(itemOrId.revealed?.bb2ItemId || itemOrId.bb2ItemId || 0);
+    if (bb2Id && BB2_ID_TO_SPRITE_SLUG[bb2Id]) {
+      return `${ITEM_SPRITE_BASE}${BB2_ID_TO_SPRITE_SLUG[bb2Id]}.png`;
+    }
+  }
+  return "";
+}
+
 
 /* ===== js/services/economyService.js ===== */
 /**
@@ -16065,11 +16378,48 @@ function _ecoUiAttachTypeChip(t) {
   return `<span class="type-badge type-sm" style="background:${m.color};color:${m.text}">${_ecoUiEsc(m.es)}</span>`;
 }
 
+function _ecoUiRenderItemThumb(itemOrId, pocket, sizeClass = "") {
+  const esc = _ecoUiEsc;
+  if (
+    itemOrId &&
+    typeof itemOrId === "object" &&
+    itemOrId.action === "open_egg" &&
+    itemOrId.opened &&
+    itemOrId.revealed?.id
+  ) {
+    return `<span class="eco-item-thumb ${sizeClass}"><img data-eco-sp="${esc(itemOrId.revealed.id)}" alt="" class="eco-item-img" /></span>`;
+  }
+  const url = getEconomyItemSpriteUrl(itemOrId);
+  if (!url) {
+    return `<span class="eco-item-thumb ${sizeClass}"><span class="eco-item-fallback">${_ecoUiPocketIcon(pocket)}</span></span>`;
+  }
+  return `<span class="eco-item-thumb ${sizeClass}"><img src="${esc(url)}" alt="" class="eco-item-img" loading="lazy" decoding="async" data-eco-item-img="1" /><span class="eco-item-fallback hidden">${_ecoUiPocketIcon(pocket)}</span></span>`;
+}
+
 function _ecoUiAttachSprites(root, byId, attachSprite) {
   root.querySelectorAll("img[data-eco-sp]").forEach((img) => {
     const sp = byId.get(img.dataset.ecoSp);
     if (sp && attachSprite) {
       attachSprite(img, sp, img.dataset.ecoShiny === "1", false);
+    }
+  });
+  root.querySelectorAll("img[data-eco-item-img]").forEach((img) => {
+    const markPixel = () => {
+      if (img.naturalWidth > 0 && img.naturalWidth <= 40) {
+        img.classList.add("is-pixel-art");
+      }
+    };
+    const showFallback = () => {
+      img.classList.add("hidden");
+      const fb = img.parentElement?.querySelector(".eco-item-fallback");
+      if (fb) fb.classList.remove("hidden");
+    };
+    if (img.complete) {
+      if (img.naturalWidth > 0) markPixel();
+      else showFallback();
+    } else {
+      img.addEventListener("load", markPixel, { once: true });
+      img.addEventListener("error", showFallback, { once: true });
     }
   });
 }
@@ -16174,7 +16524,7 @@ function _ecoUiRenderShop(ctx) {
             return `
               <article class="shop-card">
                 <div class="shop-card-head">
-                  <span class="shop-card-icon">${_ecoUiPocketIcon(it.pocket)}</span>
+                  ${_ecoUiRenderItemThumb(it, it.pocket)}
                   <div class="shop-card-title-wrap">
                     <strong>${esc(it.name)}</strong>
                     <div class="shop-tags">${tags.join("")}</div>
@@ -16333,7 +16683,8 @@ function _ecoUiRenderInventory(ctx) {
                   .map(
                     (o) => `
                       <button type="button" class="mini-btn" data-eco-choose-val="${esc(o.id)}" data-eco-choose-label="${esc(o.name)}">
-                        ${esc(o.name)}${o.desc ? ` <span class="dd-sub">(${esc(o.desc)})</span>` : ""}
+                        ${_ecoUiRenderItemThumb(o, item.pocket, "is-sm")}
+                        <span>${esc(o.name)}${o.desc ? ` <span class="dd-sub">(${esc(o.desc)})</span>` : ""}</span>
                       </button>
                     `
                   )
@@ -16416,7 +16767,7 @@ function _ecoUiRenderInventory(ctx) {
             return `
               <article class="inv-card ${item.used ? "is-used" : ""}">
                 <div class="shop-card-head">
-                  <span class="shop-card-icon">${_ecoUiPocketIcon(item.pocket)}</span>
+                  ${_ecoUiRenderItemThumb(item, item.pocket)}
                   <div class="shop-card-title-wrap">
                     <strong>${esc(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ""}</strong>
                     <div class="dd-sub">${item.used ? `Usado · ${esc(item.usedNote || "")}` : item.revealed ? `Revelado: ${esc(item.revealed.name || item.revealed)}` : _ecoUiFormatTime(item.acquiredAt)}</div>
@@ -16480,6 +16831,7 @@ function _ecoUiRenderMinigames(ctx) {
       return `
         <div class="roulette-card" style="border-top-color:${rMeta.color}">
           <span class="roulette-rarity" style="color:${rMeta.color}">${rMeta.label}</span>
+          ${_ecoUiRenderItemThumb(p.shopId, "nuzlocke", "is-roulette")}
           <strong>${esc(p.name)}</strong>
         </div>
       `;
