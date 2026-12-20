@@ -325,6 +325,15 @@ def decrypt_gen45_pkm(raw: bytes, offset: int, is_party: bool) -> bytes | None:
     return bytes(out)
 
 
+def level_from_exp_medium_fast(exp: int) -> int:
+    if exp <= 0:
+        return 5
+    lv = 1
+    while lv < 100 and (lv + 1) ** 3 <= exp:
+        lv += 1
+    return max(1, min(100, lv))
+
+
 def build_mon_obj(
     dex_num: int,
     pid: int,
@@ -340,6 +349,7 @@ def build_mon_obj(
     hp_max: int | None = None,
     real_stats: dict[str, int] | None = None,
     box_number: int | None = None,
+    is_shiny: bool = False,
 ) -> dict[str, Any] | None:
     if dex_num <= 0:
         return None
@@ -372,7 +382,7 @@ def build_mon_obj(
         "customTypes": None,
         "customAbility": "",
         "metLocation": "",
-        "isShiny": False,
+        "isShiny": bool(is_shiny),
         "deathCause": "",
         "deathDate": "",
         "deathRoute": "",
@@ -427,12 +437,17 @@ def parse_gen45_mon(
     }
     nature = (dec[0x41] % 25) if gen == 5 else (pid % 25)
 
-    level = 5
+    tid = struct.unpack_from("<H", dec, 0x0C)[0]
+    sid = struct.unpack_from("<H", dec, 0x0E)[0]
+    is_shiny = (tid ^ sid ^ (pid & 0xFFFF) ^ ((pid >> 16) & 0xFFFF)) < 8
+
+    exp_val = struct.unpack_from("<I", dec, 0x10)[0]
+    level = level_from_exp_medium_fast(exp_val)
     hp_cur = None
     hp_max = None
     real_stats = None
     if is_party and len(dec) >= 0x9C:
-        level = dec[0x8C] or 5
+        level = dec[0x8C] or level
         hp_cur = struct.unpack_from("<H", dec, 0x8E)[0]
         hp_max = struct.unpack_from("<H", dec, 0x90)[0]
         real_stats = {
@@ -458,6 +473,7 @@ def parse_gen45_mon(
         hp_cur=hp_cur,
         hp_max=hp_max,
         real_stats=real_stats,
+        is_shiny=is_shiny,
     )
 
 
@@ -717,14 +733,21 @@ def parse_gen3_mon(
         "hp": iv32 & 31, "atk": (iv32 >> 5) & 31, "def": (iv32 >> 10) & 31,
         "spe": (iv32 >> 15) & 31, "spa": (iv32 >> 20) & 31, "spd": (iv32 >> 25) & 31,
     }
+    tid = otid & 0xFFFF
+    sid = (otid >> 16) & 0xFFFF
+    is_shiny = (tid ^ sid ^ (pid & 0xFFFF) ^ ((pid >> 16) & 0xFFFF)) < 8
     nick = decode_gen3_str(buf, offset + 8, 10)
-    level = buf[offset + 84] if is_party else 5
+    if is_party:
+        level = buf[offset + 84] or 5
+    else:
+        exp_val = struct.unpack_from("<I", sub, g_off + 4)[0]
+        level = level_from_exp_medium_fast(exp_val)
     hp_cur = struct.unpack_from("<H", buf, offset + 86)[0] if is_party else None
     hp_max = struct.unpack_from("<H", buf, offset + 88)[0] if is_party else None
     return build_mon_obj(
         dex_num=dex_num, pid=pid, level=level, nickname=nick, nature=pid % 25,
         moves=moves, item_id="none", species_by_num=species_by_num,
-        ivs=ivs, hp_cur=hp_cur, hp_max=hp_max,
+        ivs=ivs, hp_cur=hp_cur, hp_max=hp_max, is_shiny=is_shiny,
     )
 
 
@@ -1004,11 +1027,13 @@ def redeem_pending_bb2_items(
         entry["usedNote"] = "Canjeado por PokeData Launcher"
         entry["usedAt"] = now_ms
 
-        item_label = str(entry.get("name") or f"Objeto #{bb2_id}")
+        item_label = str((entry.get("revealed") or {}).get("name") or entry.get("name") or f"Objeto #{bb2_id}")
+        note_str = f"Canjeado en {save_path.name} ({meta['nameEs']} · +{qty_add}, total {total_qty})"
         history.insert(0, {
             "uid": f"hist_{now_ms:x}_{os.urandom(2).hex()}",
             "name": item_label,
-            "note": f"Canjeado en {save_path.name} ({meta['nameEs']} · +{qty_add}, total {total_qty})",
+            "note": note_str,
+            "text": f"Canjeado por Launcher: {item_label} — {note_str}",
             "at": now_ms,
         })
         redeemed.append({
@@ -1049,6 +1074,7 @@ def create_default_economy_state() -> dict[str, Any]:
         "inventoryHistory": [],
         "purchaseHistory": [],
         "rewardedBadges": [],
+        "leagueRewarded": False,
         "badgeCleanStartDeaths": 0,
         "cleanStreakCount": 0,
         "cleanStreakClaimedCount": 0,
@@ -1108,6 +1134,7 @@ def _merge_economy(raw: Any) -> dict[str, Any]:
         out["inventoryHistory"] = []
     if not isinstance(out.get("rewardedBadges"), list):
         out["rewardedBadges"] = []
+    out["leagueRewarded"] = bool(out.get("leagueRewarded", False))
     if not isinstance(out.get("autoMissionsClaimed"), dict):
         out["autoMissionsClaimed"] = {}
     return out
@@ -1281,6 +1308,8 @@ def sync_to_firebase(
     rewarded = list(eco.get("rewardedBadges") or [])
     new_badges_awarded = 0
     deaths_now = len(parsed["graveyard"])
+    had_existing_player = isinstance(existing, dict) and isinstance(existing.get("economy"), dict)
+    prev_deaths = int(eco.get("badgeCleanStartDeaths", 0))
 
     for idx, has_badge in enumerate(parsed["badges"][:8]):
         if not has_badge:
@@ -1292,8 +1321,9 @@ def sync_to_firebase(
         new_badges_awarded += 1
         eco["coins"] = int(eco.get("coins", 0)) + coins_per_badge
         eco["tokens"]["general"] = int(eco["tokens"].get("general", 0)) + tokens_per_badge
-        if deaths_now <= int(eco.get("badgeCleanStartDeaths", 0)):
+        if deaths_now <= prev_deaths:
             eco["cleanStreakCount"] = int(eco.get("cleanStreakCount", 0)) + 1
+    if new_badges_awarded > 0 or not had_existing_player:
         eco["badgeCleanStartDeaths"] = deaths_now
     eco["rewardedBadges"] = rewarded
 

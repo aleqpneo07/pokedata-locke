@@ -60,6 +60,7 @@ export function createDefaultEconomyState() {
     inventoryHistory: [],
     purchaseHistory: [],
     rewardedBadges: [],
+    leagueRewarded: false,
     badgeCleanStartDeaths: 0,
     cleanStreakCount: 0,
     cleanStreakClaimedCount: 0,
@@ -123,6 +124,7 @@ export function normalizeEconomyState(raw) {
     inventoryHistory: Array.isArray(raw.inventoryHistory) ? raw.inventoryHistory.slice(0, 80) : [],
     purchaseHistory: Array.isArray(raw.purchaseHistory) ? raw.purchaseHistory.slice(0, 100) : [],
     rewardedBadges: Array.isArray(raw.rewardedBadges) ? raw.rewardedBadges : [],
+    leagueRewarded: Boolean(raw.leagueRewarded),
     badgeCleanStartDeaths: Math.max(0, Number(raw.badgeCleanStartDeaths) || 0),
     cleanStreakCount: Math.max(0, Number(raw.cleanStreakCount) || 0),
     cleanStreakClaimedCount: Math.max(0, Number(raw.cleanStreakClaimedCount) || 0),
@@ -313,7 +315,9 @@ export function getEconomyNotificationCount(locke, byId) {
       ? ["classic", "pixel", "pokedex", "silhouette"].filter((k) => dc.modes[k]?.solved).length
       : 0;
   const dailyReady = dc.day === day && solvedCount === 4 && !dc.claimed ? 1 : 0;
-  return missionsReady + dailyReady;
+  const badgeCnt = Array.isArray(locke.tracker?.badges) ? locke.tracker.badges.filter(Boolean).length : 0;
+  const leagueReady = badgeCnt >= 8 && !eco.leagueRewarded && (Number(eco.config?.coinsPerLeague) || 0) > 0 ? 1 : 0;
+  return missionsReady + dailyReady + leagueReady;
 }
 
 function _ecoSvcHash32(str) {

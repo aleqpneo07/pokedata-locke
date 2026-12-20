@@ -126,6 +126,7 @@ import {
   rollScratchTicket,
   rollGachaCapsule,
   getShopItemById,
+  getAvailableTradeTokens,
   consumeTradeToken,
   getMaxGenForGameId,
   rollMysteryTradeMon,
@@ -261,6 +262,9 @@ const state = {
   ecoActiveInvPicker: null,
   ecoLastSharedAt: 0,
   ecoUtcTimer: null,
+  ecoPendingRouletteWinner: null,
+  ecoRouletteTimer: null,
+  ecoUnloadBound: false,
   arena: {
     session: null,
     role: "local", // "local" | "host" | "guest"
@@ -377,8 +381,23 @@ function refreshMetaBadgesUi() {
   const ecoNotify = getEconomyNotificationCount(state.locke, state.byId);
   const ecoDot = $("tab-eco-dot");
   if (ecoDot) ecoDot.classList.toggle("hidden", ecoNotify === 0);
+
+  const mySlug = state.fbClient?.playerSlug || "";
+  const nowMs = Date.now();
+  const isTradeExp = (t) => Boolean(t.expiresAt && Number(t.expiresAt) < nowMs && !(t.fromConfirmed && t.toConfirmed));
+  const incomingTrades = mySlug
+    ? Object.values(state.fbRoomData?.trades || {}).filter(
+        (t) =>
+          t &&
+          ((t.kind === "direct" && t.status === "open" && !isTradeExp(t) && t.toSlug === mySlug) ||
+            (t.kind === "donation" && t.toSlug === mySlug))
+      ).length
+    : 0;
+  const tradesDot = $("tab-trades-dot");
+  if (tradesDot) tradesDot.classList.toggle("hidden", incomingTrades === 0);
+
   const topbarEcoDot = $("topbar-eco-dot");
-  if (topbarEcoDot) topbarEcoDot.classList.toggle("hidden", ecoNotify === 0);
+  if (topbarEcoDot) topbarEcoDot.classList.toggle("hidden", ecoNotify === 0 && incomingTrades === 0);
 
   const mgDot = $("tab-minigames-dot");
   if (mgDot) {
@@ -2315,8 +2334,26 @@ function applyParsedSaveToState(parsed, syncTracker = true) {
   state.locke.graveyard = parsed.graveyard.map((m) => applySavedRandomizerOverride(m, ov));
 
   if (syncTracker && Array.isArray(parsed.badges)) {
+    const eco = state.locke.economy;
+    const prevDeaths = eco ? Number(eco.badgeCleanStartDeaths) || 0 : 0;
+    const hadRewarded = Boolean(eco && eco.rewardedBadges.length > 0);
+    let newlyAwarded = 0;
     state.locke.tracker.badges = parsed.badges.slice(0, 8);
     const tpl = getGameTemplateById(state.locke.tracker.gameId);
+    state.locke.tracker.badges.forEach((hasBadge, idx) => {
+      if (!hasBadge) return;
+      const key = `${tpl.id}_${idx}`;
+      if (eco && !eco.rewardedBadges.includes(key)) {
+        grantBadgeEconomyReward(key, tpl.badges[idx]?.name || `Medalla ${idx + 1}`, {
+          prevDeathsOverride: prevDeaths,
+          skipDeathsUpdate: true,
+        });
+        newlyAwarded += 1;
+      }
+    });
+    if (eco && (newlyAwarded > 0 || !hadRewarded)) {
+      eco.badgeCleanStartDeaths = state.locke.graveyard.length;
+    }
     const nextIdx = state.locke.tracker.badges.findIndex((b) => !b);
     if (nextIdx !== -1 && tpl.badges[nextIdx]) {
       state.locke.tracker.levelCap = tpl.badges[nextIdx].cap;
@@ -2634,7 +2671,7 @@ function addLivingMon(mon) {
   else state.locke.pc.push(mon);
 }
 
-function grantBadgeEconomyReward(badgeKey, badgeName) {
+function grantBadgeEconomyReward(badgeKey, badgeName, opts = {}) {
   const eco = state.locke.economy;
   if (!eco) return;
   if (eco.rewardedBadges.includes(badgeKey)) return;
@@ -2644,10 +2681,13 @@ function grantBadgeEconomyReward(badgeKey, badgeName) {
   if (c > 0) eco.coins += c;
   if (t > 0) eco.tokens.general += t;
 
-  if (state.locke.graveyard.length <= eco.badgeCleanStartDeaths) {
+  const prevDeaths = opts.prevDeathsOverride !== undefined ? Number(opts.prevDeathsOverride) || 0 : Number(eco.badgeCleanStartDeaths) || 0;
+  if (state.locke.graveyard.length <= prevDeaths) {
     eco.cleanStreakCount += 1;
   }
-  eco.badgeCleanStartDeaths = state.locke.graveyard.length;
+  if (!opts.skipDeathsUpdate) {
+    eco.badgeCleanStartDeaths = state.locke.graveyard.length;
+  }
   showUiToast(`🏅 ${badgeName}: +${c} ₽ · +${t} token(s)`, "success", 3400);
 }
 
@@ -2685,13 +2725,27 @@ function handleFirebaseEconomyAndTrades(roomData, mySlug) {
     if (Array.isArray(sh.purchaseHistory)) {
       eco.purchaseHistory = sh.purchaseHistory.slice(0, 100);
     }
-    saveLockeState(state.locke);
+    saveLockeState(state.locke, { bumpTimestamp: false });
   }
 
   // Auto-aplicar donaciones recibidas o intercambios directos confirmados mutuamente
+  const now = Date.now();
   const trades = roomData.trades && typeof roomData.trades === "object" ? Object.values(roomData.trades) : [];
   for (const t of trades) {
     if (!t || !t.id) continue;
+    if (
+      t.kind === "direct" &&
+      t.status === "open" &&
+      t.expiresAt &&
+      Number(t.expiresAt) < now &&
+      !(t.fromConfirmed && t.toConfirmed)
+    ) {
+      if (t.fromSlug === mySlug) {
+        state.fbClient.deleteTrade?.(t.id).catch(() => {});
+      }
+      continue;
+    }
+
     const alreadyDone = eco.tradeHistory.some((h) => h.id === t.id);
     if (alreadyDone) continue;
 
@@ -2704,9 +2758,11 @@ function handleFirebaseEconomyAndTrades(roomData, mySlug) {
       persistAndRefreshMeta();
       showUiToast(`🎁 ${t.fromName} te ha donado ${sp?.name || gifted.speciesId}!`, "success", 4000);
       state.fbClient.deleteTrade?.(t.id).catch(() => {});
-    } else if (t.kind === "direct" && t.status === "open" && t.fromConfirmed && t.toConfirmed) {
+    } else if (t.kind === "direct" && t.fromConfirmed && t.toConfirmed) {
       const isFromMe = t.fromSlug === mySlug;
       if (!isFromMe && t.toSlug !== mySlug) continue;
+      const myApplied = isFromMe ? Boolean(t.fromApplied) : Boolean(t.toApplied);
+      if (myApplied) continue;
       const giveMon = isFromMe ? t.fromMon : t.toMon;
       const recvMon = isFromMe ? t.toMon : t.fromMon;
       if (giveMon) removeLivingMonByUid(giveMon.uid);
@@ -2720,13 +2776,15 @@ function handleFirebaseEconomyAndTrades(roomData, mySlug) {
       pushEcoTradeHistory(`Intercambio directo con ${isFromMe ? t.toName : t.fromName}: ${gaveNm} ↔ ${recvNm}`, t.id);
       persistAndRefreshMeta();
       showUiToast(`🤝 ¡Intercambio directo completado! (${gaveNm} ↔ ${recvNm})`, "success", 4000);
-      if (isFromMe) {
-        state.fbClient.putTrade?.(t.id, { ...t, status: "done" }).catch(() => {});
-      }
+      const patch = isFromMe
+        ? { fromApplied: true, ...(t.toApplied ? { status: "done" } : {}) }
+        : { toApplied: true, ...(t.fromApplied ? { status: "done" } : {}) };
+      state.fbClient.patchTradeFields?.(t.id, patch).catch(() => {});
     }
   }
 
-  if (state.activeTab === "economy") renderEconomyTab();
+  refreshMetaBadgesUi();
+  if (state.activeTab === "economy" && !state.ecoRouletteSpinning) renderEconomyTab();
 }
 
 function attachEcoSpeciesAutocomplete(inputEl, ddEl, excludeIds, onPick) {
@@ -2906,6 +2964,10 @@ function renderEconomyTab() {
     onBuyItem: (shopId) => {
       const it = getShopItemById(shopId);
       if (!it) return;
+      if (it.pocket === "key" && eco.inventory.some((x) => !x.used && x.itemId === it.id)) {
+        showUiToast(`Ya tienes ${it.name} en tu inventario.`, "warn");
+        return;
+      }
       if (eco.coins < it.price) {
         showUiToast("No tienes suficientes ₽.", "warn");
         return;
@@ -3064,11 +3126,27 @@ function renderEconomyTab() {
         if (!mon) return;
         const sp = state.byId.get(mon.speciesId);
         if (entry.action === "mint" && Number.isInteger(entry.natureId)) {
+          if (mon.nature === entry.natureId) {
+            showUiToast("Este Pokémon ya tiene esa naturaleza.", "warn");
+            state.ecoActiveInvPicker = null;
+            renderEconomyTab();
+            return;
+          }
           mon.nature = entry.natureId;
           entry.usedNote = `Naturaleza → ${NATURES[entry.natureId]?.es || ""}`;
         } else if ((entry.action === "ability_capsule" || entry.action === "ability_capsule_blind") && sp?.abilities) {
           const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
-          const next = normals.find((a) => a !== mon.ability) || normals[0] || mon.ability;
+          const otherNormals = normals.filter((a) => a !== mon.ability);
+          if (otherNormals.length === 0) {
+            showUiToast("Esta especie solo tiene una habilidad normal.", "warn");
+            state.ecoActiveInvPicker = null;
+            renderEconomyTab();
+            return;
+          }
+          const next =
+            entry.action === "ability_capsule_blind"
+              ? otherNormals[Math.floor(Math.random() * otherNormals.length)]
+              : otherNormals[0];
           mon.ability = next;
           entry.usedNote = `Habilidad → ${next}`;
         } else if ((entry.action === "ability_patch" || entry.action === "ability_patch_blind") && sp?.abilities) {
@@ -3117,6 +3195,7 @@ function renderEconomyTab() {
       state.ecoRouletteOffsetPx = 0;
       state.ecoRouletteSpinning = true;
       state.ecoLastRouletteResult = "";
+      state.ecoPendingRouletteWinner = winner;
       renderEconomyTab();
 
       requestAnimationFrame(() => {
@@ -3128,14 +3207,9 @@ function renderEconomyTab() {
         if (track) track.style.transform = `translateX(${targetOffset}px)`;
       });
 
-      setTimeout(() => {
-        state.ecoRouletteSpinning = false;
-        state.ecoLastRouletteResult = winner.name;
-        const shopItem = getShopItemById(winner.shopId);
-        if (shopItem) awardShopItemToInventory(shopItem, "Ruleta Diaria");
-        persistAndRefreshMeta();
-        renderEconomyTab();
-        showUiToast(`🎰 ¡Ganaste ${winner.name}!`, "success", 3400);
+      if (state.ecoRouletteTimer) clearTimeout(state.ecoRouletteTimer);
+      state.ecoRouletteTimer = setTimeout(() => {
+        settlePendingRoulette();
       }, 3300);
     },
     onBuyScratch: (qty) => {
@@ -3321,6 +3395,17 @@ function renderEconomyTab() {
       renderEconomyTab();
       showUiToast(`🎁 ¡Reto Diario 4/4 completado! +₽ ${reward}`, "success", 3500);
     },
+    onClaimLeague: () => {
+      const badgeCnt = Array.isArray(state.locke.tracker?.badges) ? state.locke.tracker.badges.filter(Boolean).length : 0;
+      const reward = Number(eco.config.coinsPerLeague) || 0;
+      if (badgeCnt < 8 || eco.leagueRewarded || reward <= 0) return;
+      eco.leagueRewarded = true;
+      eco.coins += reward;
+      recordLockeEvent("badge", "¡Completó las 8 medallas de la Liga Pokémon!", `+₽ ${reward}`);
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🏆 ¡Liga Pokémon reclamada! +₽ ${reward}`, "success", 3800);
+    },
 
     // Intercambios
     onTradeMode: (tm) => {
@@ -3344,6 +3429,8 @@ function renderEconomyTab() {
         toMon: null,
         fromConfirmed: false,
         toConfirmed: false,
+        fromApplied: false,
+        toApplied: false,
         createdAt: Date.now(),
         expiresAt: Date.now() + 15 * 60 * 1000,
       };
@@ -3357,27 +3444,28 @@ function renderEconomyTab() {
       if (!t) return;
       const isFromMe = t.fromSlug === state.fbClient.playerSlug;
       const mon = monUid ? [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid) || null : null;
-      const updated = {
-        ...t,
-        fromMon: isFromMe ? mon : t.fromMon,
-        toMon: isFromMe ? t.toMon : mon,
-        fromConfirmed: false,
-        toConfirmed: false,
-      };
-      await state.fbClient.putTrade?.(tradeId, updated);
+      const fields = isFromMe
+        ? { fromMon: mon, fromConfirmed: false, toConfirmed: false }
+        : { toMon: mon, fromConfirmed: false, toConfirmed: false };
+      await state.fbClient.patchTradeFields?.(tradeId, fields);
       renderEconomyTab();
     },
     onConfirmTrade: async (tradeId) => {
       if (!state.fbClient) return;
       const t = state.fbRoomData?.trades?.[tradeId];
       if (!t) return;
+      if (getAvailableTradeTokens(eco, "direct") <= 0) {
+        showUiToast("No tienes tokens de intercambio directo ni generales.", "warn");
+        return;
+      }
       const isFromMe = t.fromSlug === state.fbClient.playerSlug;
-      const updated = {
-        ...t,
-        fromConfirmed: isFromMe ? true : t.fromConfirmed,
-        toConfirmed: isFromMe ? t.toConfirmed : true,
-      };
-      await state.fbClient.putTrade?.(tradeId, updated);
+      const myOffer = isFromMe ? t.fromMon : t.toMon;
+      if (myOffer && ![...state.locke.team, ...state.locke.pc].some((m) => m.uid === myOffer.uid)) {
+        showUiToast("Tu Pokémon ofrecido ya no está en Equipo ni PC.", "warn");
+        return;
+      }
+      const fields = isFromMe ? { fromConfirmed: true } : { toConfirmed: true };
+      await state.fbClient.patchTradeFields?.(tradeId, fields);
       renderEconomyTab();
     },
     onCancelTrade: async (tradeId) => {
@@ -3440,6 +3528,10 @@ function renderEconomyTab() {
     onDonateMon: async (monUid, targetSlug, isCardFree) => {
       const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
       if (!mon) return;
+      if (state.locke.team.length + state.locke.pc.length <= 1) {
+        showUiToast("No puedes donar tu último Pokémon.", "warn");
+        return;
+      }
       if (!consumeTradeToken(eco, "direct", isCardFree)) {
         showUiToast("No tienes tokens para donar (marca la casilla si cumple carta Generoso/Altruista).", "warn");
         return;
@@ -3473,11 +3565,32 @@ function renderEconomyTab() {
   });
 }
 
+function settlePendingRoulette() {
+  const winner = state.ecoPendingRouletteWinner;
+  if (!winner) return;
+  state.ecoPendingRouletteWinner = null;
+  if (state.ecoRouletteTimer) {
+    clearTimeout(state.ecoRouletteTimer);
+    state.ecoRouletteTimer = null;
+  }
+  state.ecoRouletteSpinning = false;
+  state.ecoLastRouletteResult = winner.name;
+  const shopItem = getShopItemById(winner.shopId);
+  if (shopItem) awardShopItemToInventory(shopItem, "Ruleta Diaria");
+  persistAndRefreshMeta();
+  if (state.activeTab === "economy") renderEconomyTab();
+  showUiToast(`🎰 ¡Ganaste ${winner.name}!`, "success", 3400);
+}
+
 function initEconomyTimers() {
   $("btn-team-goto-trades")?.addEventListener("click", () => {
     state.ecoSubtab = "trades";
     switchTab("economy");
   });
+  if (!state.ecoUnloadBound) {
+    state.ecoUnloadBound = true;
+    window.addEventListener("beforeunload", settlePendingRoulette);
+  }
   if (state.ecoUtcTimer) clearInterval(state.ecoUtcTimer);
   state.ecoUtcTimer = setInterval(() => {
     if (state.activeTab === "economy") {
@@ -5331,9 +5444,9 @@ function applyRemoteSelfPlayerState(remotePl) {
 
   const base = createDefaultLockeState();
   state.locke.localUpdatedAt = remoteTs;
-  if (Array.isArray(remotePl.team)) state.locke.team = remotePl.team.slice(0, 6);
-  if (Array.isArray(remotePl.pc)) state.locke.pc = remotePl.pc;
-  if (Array.isArray(remotePl.graveyard)) state.locke.graveyard = remotePl.graveyard;
+  if (remotePl.team !== undefined) state.locke.team = toArraySafe(remotePl.team).slice(0, 6);
+  if (remotePl.pc !== undefined) state.locke.pc = toArraySafe(remotePl.pc);
+  if (remotePl.graveyard !== undefined) state.locke.graveyard = toArraySafe(remotePl.graveyard);
   if (remotePl.tracker && typeof remotePl.tracker === "object") {
     const rt = remotePl.tracker;
     state.locke.tracker = {
@@ -5356,6 +5469,11 @@ function applyRemoteSelfPlayerState(remotePl) {
         ? rt.routes
         : state.locke.tracker.routes,
     };
+    const tpl = getGameTemplateById(state.locke.tracker.gameId);
+    const nextIdx = state.locke.tracker.badges.findIndex((b) => !b);
+    if (nextIdx !== -1 && tpl.badges[nextIdx]) {
+      state.locke.tracker.levelCap = tpl.badges[nextIdx].cap;
+    }
   }
   if (remotePl.economy && typeof remotePl.economy === "object") {
     state.locke.economy = normalizeEconomyState(remotePl.economy);
@@ -5363,11 +5481,12 @@ function applyRemoteSelfPlayerState(remotePl) {
   saveLockeState(state.locke, { bumpTimestamp: false });
   refreshMetaBadgesUi();
 
-  if (state.activeTab === "dashboard") renderDashboardTab();
+  if (state.activeTab === "home") renderHomeTab();
+  else if (state.activeTab === "dashboard") renderDashboardTab();
   else if (state.activeTab === "team") renderTeamTab();
   else if (state.activeTab === "tracker") renderTrackerTab();
   else if (state.activeTab === "guide") renderGuideTab();
-  else if (state.activeTab === "economy") renderEconomyTab();
+  else if (state.activeTab === "economy" && !state.ecoRouletteSpinning) renderEconomyTab();
   else if (state.activeTab === "social") renderSocialTab();
   else if (state.activeTab === "arena") renderArenaTeambuilder();
 
@@ -5539,13 +5658,16 @@ function initFirebaseRoomControls() {
     }
   });
 
-  if (saved.autoReconnect && urlDb && urlRoom && saved.playerName && !params.get("room")) {
+  if (saved.autoReconnect && urlDb && urlRoom && saved.playerName) {
     setTimeout(() => {
       if (!state.fbClient) {
         state.fbAutoConnecting = true;
         $("btn-fb-connect")?.click();
       }
     }, 150);
+  } else if (params.get("room")) {
+    switchTab("social");
+    showUiToast("Invitación de sala detectada: escribe tu nombre, elige avatar y pulsa Conectar.", "info", 4200);
   }
 
   $("btn-fb-sync-now").addEventListener("click", async () => {
@@ -5573,11 +5695,6 @@ function initFirebaseRoomControls() {
       $("fb-status-msg").textContent = `Copia este enlace: ${invite}`;
     }
   });
-
-  if (params.get("room")) {
-    switchTab("social");
-    showUiToast("Invitación de sala detectada: escribe tu nombre, elige avatar y pulsa Conectar.", "info", 4200);
-  }
 }
 
 /* =========================================================

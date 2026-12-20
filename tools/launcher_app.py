@@ -12,6 +12,7 @@ Código 100% original — no copia binarios ni assets propietarios.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import mimetypes
 import os
@@ -396,6 +397,17 @@ class LauncherBackend:
             return sorted(self.library, key=lambda x: int(x.get("lastPlayedAt") or 0), reverse=True)[0]
         return None
 
+    def _resolve_room(self, game: dict[str, Any] | None = None) -> str:
+        fallback_game = self._find_game(None) if game is None else game
+        return sw.normalize_room_code(
+            str(
+                (game or {}).get("roomCode")
+                or self.session.get("roomCode")
+                or (fallback_game or {}).get("roomCode")
+                or ""
+            )
+        )
+
     def sync_once(self, game: dict[str, Any], force: bool = True) -> dict[str, Any]:
         save_str = str(game.get("savePath") or "").strip()
         if not save_str or not Path(save_str).exists():
@@ -411,12 +423,24 @@ class LauncherBackend:
         self.hashes[str(save_path)] = sha
         _write_json(self.hashes_path, self.hashes)
         db = (self.session.get("dbUrl") or "").strip()
-        room = (game.get("roomCode") or self.session.get("roomCode") or "").strip()
+        room = self._resolve_room(game)
         if not db or not room:
+            now_ms = int(time.time() * 1000)
+            self.last_sync = {
+                "at": 0,
+                "localAt": now_ms,
+                "syncedToCloud": False,
+                "partyCount": len(parsed["party"]),
+                "pcCount": len(parsed["pc"]),
+                "badges": parsed["badgeCount"],
+                "graveyardCount": len(parsed["graveyard"]),
+                "room": room or "LOCAL",
+                "sha": sha[:10],
+            }
             msg = f"Leído local ({len(parsed['party'])} eq · {parsed['badgeCount']}/8 med.). Configura Firebase para subir."
             self.watcher_status = msg
             self._log_watcher(msg)
-            return {"message": msg}
+            return {"message": msg, "lastSync": self.last_sync}
         res = sw.sync_to_firebase(
             db_url=db, room_code=room,
             player_name=self.session.get("playerName") or "Entrenador",
@@ -427,8 +451,11 @@ class LauncherBackend:
         now_ms = int(time.time() * 1000)
         self.remote_player = res["player"]
         self.last_sync = {
-            "at": now_ms, "partyCount": len(parsed["party"]),
+            "at": now_ms, "syncedToCloud": True,
+            "partyCount": len(parsed["party"]),
+            "pcCount": len(parsed["pc"]),
             "badges": parsed["badgeCount"], "graveyardCount": len(parsed["graveyard"]),
+            "room": room,
             "coinsAwarded": res.get("coinsAwarded", 0), "sha": sha[:10],
         }
         self.watcher_status = f"Sincronizado ({time.strftime('%H:%M:%S')})"
@@ -487,7 +514,7 @@ class LauncherBackend:
 
     def refresh_cloud(self) -> dict[str, Any]:
         db = (self.session.get("dbUrl") or "").strip()
-        room = (self.session.get("roomCode") or "").strip()
+        room = self._resolve_room()
         if not db or not room:
             raise ValueError("Configura la URL de Firebase y el código de sala en Ajustes.")
         pl = sw.fetch_player_from_firebase(db, room, self.session.get("playerName") or "Entrenador")
@@ -503,7 +530,7 @@ class LauncherBackend:
         if not save_str or not Path(save_str).exists():
             raise ValueError("Vincula un save de Boundless Black 2 (.dsv/.sav) en Biblioteca.")
         db = (self.session.get("dbUrl") or "").strip()
-        room = (self.session.get("roomCode") or "").strip()
+        room = self._resolve_room()
         player_name = self.session.get("playerName") or "Entrenador"
         if not db or not room:
             raise ValueError("Configura Firebase en Ajustes antes de canjear.")
@@ -516,6 +543,9 @@ class LauncherBackend:
         redeemed = sw.redeem_pending_bb2_items(save_path, eco, selected_uids=uids_set)
         if not redeemed:
             raise ValueError("Ninguno de los objetos seleccionados tiene ID BB2 pendiente.")
+        new_sha = hashlib.sha256(save_path.read_bytes()).hexdigest()
+        self.hashes[str(save_path.resolve())] = new_sha
+        _write_json(self.hashes_path, self.hashes)
         updated = sw.push_player_economy_to_firebase(db, room, player_name, eco, avatar=self.session.get("avatar") or "darkrai")
         self.remote_player = updated
         self._log_redeem([f"{r['name']} (+{r['qty']} → total {r['totalQty']} en {r['pocket']}) [{save_path.name}]" for r in redeemed])
@@ -727,7 +757,7 @@ def make_handler(backend: LauncherBackend):
                     return self._send_json(backend.run_randomizer(body))
                 if p == "/api/randomizer/publish":
                     db = (backend.session.get("dbUrl") or "").strip()
-                    room = (backend.session.get("roomCode") or "").strip()
+                    room = backend._resolve_room()
                     res = sw.push_randomizer_config_to_firebase(db, room, backend.session.get("playerName") or "Entrenador", body.get("config") or {})
                     return self._send_json({"ok": True, "published": res})
                 if p == "/api/randomizer/export":
@@ -743,7 +773,7 @@ def make_handler(backend: LauncherBackend):
                     return self._send_json({"config": None})
                 if p == "/api/open-web":
                     base = (backend.session.get("webUrl") or DEFAULT_WEB_URL).strip()
-                    room = sw.normalize_room_code(backend.session.get("roomCode") or "")
+                    room = backend._resolve_room()
                     db = (backend.session.get("dbUrl") or "").strip()
                     url = f"{base}{'&' if '?' in base else '?'}room={urllib.parse.quote(room)}&db={urllib.parse.quote(db)}" if room and db else base
                     webbrowser.open(url)

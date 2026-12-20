@@ -317,7 +317,8 @@
     const badges = Array.isArray(pl?.tracker?.badges) ? pl.tracker.badges.filter(Boolean).length : ls.badges ?? 0;
     const partyCnt = Array.isArray(pl?.team) ? pl.team.length : ls.partyCount ?? 0;
     const gyCnt = Array.isArray(pl?.graveyard) ? pl.graveyard.length : ls.graveyardCount ?? 0;
-    const room = S.state.session?.roomCode || "LOCAL";
+    const room = game?.roomCode || S.state.session?.roomCode || ls.room || "LOCAL";
+    const hasFirebase = Boolean((S.state.session?.dbUrl || "").trim());
     const coins = Number(eco.coins ?? 0);
 
     const contHtml = game
@@ -364,13 +365,14 @@
             <div class="sync-row-info">
               <div style="font-weight:700;display:flex;align-items:center;gap:7px">
                 <span class="status-dot ${w.active || ls.at ? "is-ok" : "is-warn"}"></span>
-                <span>${ls.at ? `Última subida: ${formatTs(ls.at)}` : w.statusText || "Sin subidas recientes"}</span>
+                <span>${ls.at && ls.syncedToCloud !== false ? `Última subida: ${formatTs(ls.at)}` : (w.statusText || "Sin subidas recientes")}</span>
               </div>
               <div class="muted" style="font-size:12px">
                 ${partyCnt} Pokémon · ${badges} medallas · ${gyCnt} bajas · sala ${esc(room)}
               </div>
             </div>
             <div class="row-wrap">
+              ${!hasFirebase ? `<button type="button" class="btn btn-accent" id="home-btn-cfg-fb">⚙ Configurar Firebase</button>` : ""}
               <button type="button" class="btn" id="home-btn-why">¿Por qué no sube?</button>
               <button type="button" class="btn" id="home-btn-log">Abrir registro</button>
               <button type="button" class="btn" id="home-btn-sync">↻ Sincronizar ahora</button>
@@ -406,6 +408,11 @@
     `;
 
     $("#home-btn-add")?.addEventListener("click", () => openRomModal(null));
+    $("#home-btn-cfg-fb")?.addEventListener("click", () => {
+      S.view = "settings";
+      S.openAccordions.add("conn");
+      renderActiveView();
+    });
     $("#home-cont-card")?.addEventListener("click", () => game && openGameActionsModal(game));
     $("#home-btn-play")?.addEventListener("click", async () => {
       if (!game) return;
@@ -693,7 +700,7 @@
 
   function renderInventory() {
     const root = $("#view-inventory");
-    const room = S.state.session?.roomCode || "LOCAL";
+    const room = S.state.session?.roomCode || getContinueGame()?.roomCode || "LOCAL";
     const inv = Array.isArray(S.state.remotePlayer?.economy?.inventory)
       ? S.state.remotePlayer.economy.inventory
       : [];
@@ -703,12 +710,19 @@
     POCKETS.forEach((p) => (byPocket[p.key] = []));
     inv.forEach((item) => {
       if (!item || typeof item !== "object") return;
-      if (q && !String(item.name || "").toLowerCase().includes(q)) return;
+      if (q && !String(item.name || "").toLowerCase().includes(q) && !String(item.revealed?.name || "").toLowerCase().includes(q)) return;
       const k = byPocket[item.pocket] ? item.pocket : "items";
       byPocket[k].push(item);
     });
 
-    const isRedeemable = (it) => !it.used && !it.webOnly && Number(it.bb2ItemId || it.revealed?.bb2ItemId || 0) > 0;
+    const isRedeemable = (it) => {
+      if (!it || it.used || it.webOnly) return false;
+      const act = String(it.action || "bag");
+      if (["choose", "open_random", "open_tm", "open_egg"].includes(act)) {
+        return Boolean(it.opened) && Number(it.revealed?.bb2ItemId || 0) > 0;
+      }
+      return Number(it.bb2ItemId || 0) > 0;
+    };
     const visiblePockets = S.invPocket === "all" ? POCKETS : POCKETS.filter((p) => p.key === S.invPocket);
     const selectableUids = visiblePockets.flatMap((p) => byPocket[p.key].filter(isRedeemable).map((it) => it.uid));
 
@@ -760,10 +774,11 @@
                      const red = isRedeemable(it);
                      const sel = S.invSelected.has(it.uid);
                      const badge = it.used ? "✅ Canjeado" : red ? "💾 BB2 listo" : "🌐 En web";
+                     const titleLabel = it.opened && it.revealed?.name ? `${it.revealed.name} (${it.name})` : it.name;
                      return `<label class="inv-item-card ${sel ? "is-selected" : ""} ${it.used ? "is-used" : ""}">
                        <input type="checkbox" data-uid="${esc(it.uid)}" ${sel ? "checked" : ""} ${red ? "" : "disabled"} />
                        <div>
-                         <div class="inv-item-title">${esc(it.name)} ×${it.qty || 1}</div>
+                         <div class="inv-item-title">${esc(titleLabel)} ×${it.qty || 1}</div>
                          <div class="inv-item-sub">${badge}</div>
                        </div>
                      </label>`;
@@ -1179,6 +1194,13 @@
         "conn",
         "Conexión & Sala Firebase",
         `<div class="form-grid-2">
+          <div class="form-field" style="grid-column:1 / -1">
+            <label>Acceso rápido · Pegar enlace de invitación de la web</label>
+            <div class="row-wrap">
+              <input class="input" style="flex:1" id="st-invite-paste" placeholder="Pega el enlace de «Copiar invitación» de la web (?room=...&db=...)" />
+              <button type="button" class="btn" id="st-invite-apply">Rellenar</button>
+            </div>
+          </div>
           <div class="form-field" style="grid-column:1 / -1"><label>URL Firebase RTDB</label><input class="input" id="st-db" value="${esc(sess.dbUrl || "")}" placeholder="https://tu-proyecto-default-rtdb.europe-west1.firebasedatabase.app" /></div>
           <div class="form-field"><label>Código de sala</label><input class="input" id="st-room" value="${esc(sess.roomCode || "")}" placeholder="LOCKE-XXXX" /></div>
           <div class="form-field"><label>Tu nombre</label><input class="input" id="st-name" value="${esc(sess.playerName || "Entrenador")}" /></div>
@@ -1258,6 +1280,29 @@
         btn.closest(".accordion")?.classList.toggle("open");
       })
     );
+    $("#st-invite-apply")?.addEventListener("click", () => {
+      const raw = ($("#st-invite-paste")?.value || "").trim();
+      if (!raw) return toast("Pega primero el enlace de invitación o URL de Firebase.", "warn");
+      try {
+        const u = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+        const dbParam = u.searchParams.get("db");
+        const roomParam = u.searchParams.get("room");
+        if (dbParam || roomParam) {
+          if (dbParam) $("#st-db").value = dbParam.trim();
+          if (roomParam) $("#st-room").value = roomParam.trim().toUpperCase();
+          toast("URL y sala rellenadas. Revisa tu nombre y pulsa Guardar conexión.");
+          return;
+        }
+        if (u.hostname.includes("firebasedatabase.app") || u.hostname.includes("firebaseio.com")) {
+          $("#st-db").value = u.origin;
+          toast("URL de Firebase rellenada. Revisa tu sala y pulsa Guardar conexión.");
+          return;
+        }
+        toast("El enlace no contiene parámetros ?db= / ?room= ni una URL .firebasedatabase.app.", "warn");
+      } catch {
+        toast("Formato de enlace no válido.", "err");
+      }
+    });
     $("#st-save-conn")?.addEventListener("click", async () => {
       await apiPost("/api/session", {
         dbUrl: $("#st-db").value.trim(),

@@ -76,7 +76,9 @@ function _ecoUiRenderWalletAndTabs(ctx, missionsRows, incomingTradesCount) {
       ? ["classic", "pixel", "pokedex", "silhouette"].filter((k) => eco.dailyChallenge.modes[k]?.solved).length
       : 0;
   const dailyReady = eco.dailyChallenge.day === day && dcSolved === 4 && !eco.dailyChallenge.claimed;
-  const missionsBadge = claimableMissions + (dailyReady ? 1 : 0);
+  const badgeCnt = Array.isArray(ctx.locke.tracker?.badges) ? ctx.locke.tracker.badges.filter(Boolean).length : 0;
+  const leagueReady = badgeCnt >= 8 && !eco.leagueRewarded && (Number(eco.config?.coinsPerLeague) || 0) > 0;
+  const missionsBadge = claimableMissions + (dailyReady ? 1 : 0) + (leagueReady ? 1 : 0);
 
   const subtabs = [
     { id: "shop", label: "🏪 Tienda", badge: "" },
@@ -153,6 +155,7 @@ function _ecoUiRenderShop(ctx) {
       : filtered
           .map((it) => {
             const canAfford = eco.coins >= it.price;
+            const alreadyOwnedKey = it.pocket === "key" && eco.inventory.some((x) => !x.used && x.itemId === it.id);
             const tags = [];
             if (it.bb2ItemId) tags.push(`<span class="eco-tag is-bb2">Canjeable BB2</span>`);
             if (it.directEffect) tags.push(`<span class="eco-tag is-direct">Efecto directo</span>`);
@@ -181,9 +184,9 @@ function _ecoUiRenderShop(ctx) {
                     type="button"
                     class="btn btn-primary btn-sm"
                     data-eco-buy="${esc(it.id)}"
-                    ${canAfford ? "" : "disabled"}
+                    ${canAfford && !alreadyOwnedKey ? "" : "disabled"}
                   >
-                    ${canAfford ? "Comprar" : "Sin ₽"}
+                    ${alreadyOwnedKey ? "Ya obtenido" : canAfford ? "Comprar" : "Sin ₽"}
                   </button>
                 </div>
               </article>
@@ -388,19 +391,17 @@ function _ecoUiRenderInventory(ctx) {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="revive" data-inv-uid="${esc(item.uid)}">✨ Revivir Pokémon</button>`);
               } else if (["mint", "ability_capsule", "ability_capsule_blind", "ability_patch", "ability_patch_blind"].includes(item.action)) {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="apply_mon" data-inv-uid="${esc(item.uid)}">✨ Aplicar a Pokémon</button>`);
+                if (item.bb2ItemId && ctx.hasBb2Save) {
+                  buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
+                }
               } else if (item.action === "extra_capture") {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar como usada</button>`);
               } else {
-                if (item.bb2ItemId && ctx.hasBb2Save) {
+                const effBb2 = Number(item.revealed?.bb2ItemId || item.bb2ItemId || 0);
+                if (effBb2 > 0 && ctx.hasBb2Save) {
                   buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
                 }
                 buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar canjeado</button>`);
-              }
-              if (item.opened && !item.used && item.revealed?.bb2ItemId && ctx.hasBb2Save) {
-                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
-              }
-              if (item.opened && !item.used) {
-                buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar usado</button>`);
               }
             }
 
@@ -440,7 +441,7 @@ function _ecoUiRenderInventory(ctx) {
              <span class="block-label">🕘 Historial personal (${eco.inventoryHistory.length})</span>
              <div class="eco-log-list">${eco.inventoryHistory
                .slice(0, 20)
-               .map((h) => `<div class="eco-log-row"><span>${esc(h.text)}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
+               .map((h) => `<div class="eco-log-row"><span>${esc(h.text || [h.name, h.note].filter(Boolean).join(" — "))}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
                .join("")}</div>`
           : ""
       }
@@ -777,6 +778,35 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
           })
           .join("");
 
+  const badgeCount = Array.isArray(ctx.locke.tracker?.badges) ? ctx.locke.tracker.badges.filter(Boolean).length : 0;
+  const leagueCoins = Number(eco.config.coinsPerLeague) || 0;
+  const leaguePct = Math.min(100, Math.round((Math.min(badgeCount, 8) / 8) * 100));
+  const leagueClaimable = badgeCount >= 8 && !eco.leagueRewarded && leagueCoins > 0;
+  const leagueHtml = `
+    <div class="auto-mission-row ${leagueClaimable ? "is-claimable" : eco.leagueRewarded ? "is-claimed" : ""}" style="margin-bottom:10px">
+      <div class="auto-mission-body">
+        <div class="auto-mission-head">
+          <strong>🏆 Liga Pokémon (8/8 medallas)</strong>
+          <span class="mission-pts-pill">🎁 +₽ ${leagueCoins}</span>
+        </div>
+        <div class="dd-sub">Completa los 8 gimnasios para desbloquear el premio económico de la Liga.</div>
+        <div class="dash-bar-track" style="margin-top:6px;max-width:340px">
+          <div class="dash-bar-fill ${badgeCount >= 8 ? "is-ok" : "is-accent"}" style="width:${leaguePct}%"></div>
+        </div>
+        <small class="dd-sub">${badgeCount} / 8 medallas</small>
+      </div>
+      <div>
+        ${
+          eco.leagueRewarded
+            ? `<span class="meta-pill guide-active-pill">✓ Liga reclamada</span>`
+            : leagueClaimable
+            ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-claim-league">🏆 Reclamar +₽ ${leagueCoins}</button>`
+            : `<span class="meta-pill">Faltan ${Math.max(0, 8 - badgeCount)} medalla(s)</span>`
+        }
+      </div>
+    </div>
+  `;
+
   return `
     <div class="eco-minigames-stack">
       <!-- Reto Diario -->
@@ -831,6 +861,7 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
             Mostrar completadas
           </label>
         </div>
+        ${leagueHtml}
         <div class="auto-missions-list">${missionsHtml}</div>
       </section>
     </div>
@@ -863,9 +894,11 @@ function _ecoUiRenderTrades(ctx) {
 
   // Incoming & active Firebase trades
   const mySlug = ctx.mySlug || "";
+  const now = Date.now();
+  const isExpired = (t) => Boolean(t.expiresAt && Number(t.expiresAt) < now && !(t.fromConfirmed && t.toConfirmed));
   const allOnlineTrades = Object.values(ctx.roomTrades || {});
   const pendingDirect = allOnlineTrades.filter(
-    (t) => t && t.kind === "direct" && t.status === "open" && (t.fromSlug === mySlug || t.toSlug === mySlug)
+    (t) => t && t.kind === "direct" && t.status === "open" && !isExpired(t) && (t.fromSlug === mySlug || t.toSlug === mySlug)
   );
   const peers = Object.values(ctx.roomPlayers || {}).filter((p) => p && p.slug !== mySlug);
 
@@ -878,10 +911,11 @@ function _ecoUiRenderTrades(ctx) {
       const otherConf = isFromMe ? t.toConfirmed : t.fromConfirmed;
       const otherName = isFromMe ? t.toName : t.fromName;
       const warnOneSided = (Boolean(myOffer) !== Boolean(otherOffer)) && (myOffer || otherOffer);
+      const minsLeft = t.expiresAt ? Math.max(1, Math.ceil((Number(t.expiresAt) - now) / 60000)) : 15;
       return `
         <div class="trade-active-box">
           <div class="trade-active-head">
-            <strong>🤝 Intercambio activo con ${esc(otherName)}</strong>
+            <strong>🤝 Intercambio activo con ${esc(otherName)} <span class="dd-sub" style="font-weight:400">· Expira en ${minsLeft} min</span></strong>
             <button type="button" class="mini-btn" data-trade-cancel="${esc(t.id)}">✕ Cancelar</button>
           </div>
           <div class="trade-neg-grid">
@@ -919,9 +953,9 @@ function _ecoUiRenderTrades(ctx) {
               type="button"
               class="btn btn-primary btn-sm"
               data-trade-confirm="${esc(t.id)}"
-              ${(!myOffer && !otherOffer) || myConf ? "disabled" : ""}
+              ${(!myOffer && !otherOffer) || myConf || dirTok <= 0 ? "disabled" : ""}
             >
-              ${myConf ? "Esperando confirmación rival…" : "✅ Confirmar intercambio"}
+              ${myConf ? "Esperando confirmación rival…" : dirTok <= 0 ? "Sin tokens" : "✅ Confirmar intercambio"}
             </button>
           </div>
         </div>
@@ -1044,7 +1078,7 @@ function _ecoUiRenderTrades(ctx) {
              <span class="block-label">🕘 Historial de intercambios (${eco.tradeHistory.length})</span>
              <div class="eco-log-list">${eco.tradeHistory
                .slice(0, 20)
-               .map((h) => `<div class="eco-log-row"><span>${esc(h.text)}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
+               .map((h) => `<div class="eco-log-row"><span>${esc(h.text || [h.name, h.note].filter(Boolean).join(" — "))}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
                .join("")}</div>`
           : ""
       }
@@ -1056,8 +1090,13 @@ export function renderEconomyHub(container, ctx) {
   if (!container || !ctx) return;
   const missionsRows = evaluateAutoMissions(ctx.locke, ctx.byId);
   const mySlug = ctx.mySlug || "";
+  const now = Date.now();
+  const isExpired = (t) => Boolean(t.expiresAt && Number(t.expiresAt) < now && !(t.fromConfirmed && t.toConfirmed));
   const incomingTradesCount = Object.values(ctx.roomTrades || {}).filter(
-    (t) => t && t.kind === "direct" && t.status === "open" && t.toSlug === mySlug
+    (t) =>
+      t &&
+      ((t.kind === "direct" && t.status === "open" && !isExpired(t) && t.toSlug === mySlug) ||
+        (t.kind === "donation" && t.toSlug === mySlug))
   ).length;
 
   let bodyHtml = "";
@@ -1143,6 +1182,7 @@ export function renderEconomyHub(container, ctx) {
   });
   container.querySelector("#chk-eco-pixel-color")?.addEventListener("change", (e) => ctx.onPixelColorToggle?.(e.target.checked));
   container.querySelector("#btn-eco-claim-daily")?.addEventListener("click", () => ctx.onClaimDaily?.());
+  container.querySelector("#btn-eco-claim-league")?.addEventListener("click", () => ctx.onClaimLeague?.());
 
   const dailyInput = container.querySelector("#eco-daily-input");
   const dailyDd = container.querySelector("#eco-daily-dd");

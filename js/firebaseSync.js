@@ -370,6 +370,21 @@ export function createFirebaseRoomClient({
     }
   }
 
+  async function patchTradeFields(tradeId, fieldsObj) {
+    const url = `${cleanUrl}/rooms/${encodeURIComponent(cleanRoom)}/trades/${encodeURIComponent(tradeId)}.json`;
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fieldsObj),
+    });
+    if (res.ok && fieldsObj && typeof fieldsObj === "object") {
+      for (const [k, v] of Object.entries(fieldsObj)) {
+        applyPatch(`/trades/${tradeId}/${k}`, v);
+      }
+    }
+    return res.ok;
+  }
+
   async function deleteTrade(tradeId) {
     const url = `${cleanUrl}/rooms/${encodeURIComponent(cleanRoom)}/trades/${encodeURIComponent(tradeId)}.json`;
     await fetch(url, { method: "DELETE" });
@@ -389,6 +404,7 @@ export function createFirebaseRoomClient({
     pushRoomEvent,
     pushEconomyShared,
     putTrade,
+    patchTradeFields,
     deleteTrade,
     schedulePush,
     fetchFullRoom,
