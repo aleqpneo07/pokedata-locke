@@ -1058,7 +1058,8 @@ def redeem_pending_bb2_items(
 
 def create_default_economy_state() -> dict[str, Any]:
     return {
-        "coins": 100,
+        "coins": 200,
+        "starterGrant200Applied": True,
         "tokens": {"general": 2, "direct": 1, "mystery": 1},
         "bonusSpins": 0,
         "scratchTickets": 0,
@@ -1078,6 +1079,7 @@ def create_default_economy_state() -> dict[str, Any]:
         "badgeCleanStartDeaths": 0,
         "cleanStreakCount": 0,
         "cleanStreakClaimedCount": 0,
+        "dailyCompletedCount": 0,
         "autoMissionsClaimed": {},
         "tradeStats": {
             "directCompleted": 0,
@@ -1097,7 +1099,7 @@ def create_default_economy_state() -> dict[str, Any]:
             "claimed": False,
         },
         "config": {
-            "initialCoins": 100,
+            "initialCoins": 200,
             "coinsPerBadge": 25,
             "coinsPerLeague": 100,
             "coinsPerDaily": 10,
@@ -1105,7 +1107,7 @@ def create_default_economy_state() -> dict[str, Any]:
             "tokensPerBadge": 1,
             "tradesUseTokens": True,
             "mysteryPoolMode": "any",
-            "rouletteExtraCost": 30,
+            "rouletteExtraCost": 0,
             "scratchCost": 20,
             "scratchFreePerDay": 0,
             "gachaCost": 20,

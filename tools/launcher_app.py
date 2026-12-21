@@ -88,18 +88,41 @@ EMULATOR_DEFS = [
 ]
 
 AUTO_MISSIONS_DEF: list[dict[str, Any]] = [
+    {"id": "am_team_full", "title": "Escuadrón Completo (6/6)", "target": 6},
+    {"id": "am_badge_1", "title": "Primera Medalla", "target": 1},
+    {"id": "am_badge_2", "title": "Segunda Medalla", "target": 2},
+    {"id": "am_badge_3", "title": "Tercera Medalla (Vale Batalla)", "target": 3},
+    {"id": "am_badge_4", "title": "Mitad de la Región (4 Medallas)", "target": 4},
+    {"id": "am_badge_6", "title": "Camino a la Élite (6 Medallas)", "target": 6},
+    {"id": "am_badge_8", "title": "Retador de la Liga (8 Medallas)", "target": 8},
+    {"id": "am_clean_streak", "title": "Racha limpia", "target": 1},
+    {"id": "am_level_20", "title": "Primer Salto (Nv. 20)", "target": 20},
+    {"id": "am_level_35", "title": "Nivel alcanzado (35)", "target": 35},
+    {"id": "am_level_50", "title": "Entrenador Veterano (Nv. 50)", "target": 50},
+    {"id": "am_level_65", "title": "Fuerza de Élite (Nv. 65)", "target": 65},
+    {"id": "am_level_80", "title": "Maestro de Combate (Nv. 80)", "target": 80},
+    {"id": "am_team_lv40", "title": "Escuadrón Equilibrado (6 a Nv. 40+)", "target": 6},
+    {"id": "am_bst_550", "title": "Titán en el Equipo (BST 550+)", "target": 1},
     {"id": "am_coll_10", "title": "Coleccionista (10)", "target": 10},
     {"id": "am_coll_20", "title": "Coleccionista (20)", "target": 20},
+    {"id": "am_coll_30", "title": "Coleccionista (30)", "target": 30},
     {"id": "am_coll_40", "title": "Coleccionista (40)", "target": 40},
-    {"id": "am_monotype", "title": "Equipo monotipo", "target": 6},
-    {"id": "am_shiny_coins", "title": "Caza Shiny (Monedas)", "target": 1},
-    {"id": "am_level_35", "title": "Nivel alcanzado (35)", "target": 35},
-    {"id": "am_direct_trade", "title": "Intercambia con un compañero", "target": 1},
-    {"id": "am_clean_streak", "title": "Racha limpia", "target": 1},
-    {"id": "am_mystery_trade", "title": "Primer Intercambio Misterioso", "target": 1},
+    {"id": "am_coll_55", "title": "Arca Completa (55)", "target": 55},
     {"id": "am_nickname", "title": "Ponle un mote", "target": 1},
+    {"id": "am_team_nicknames", "title": "Vínculo Total (6 Motes)", "target": 6},
+    {"id": "am_team_items", "title": "Equipados para la Guerra", "target": 6},
+    {"id": "am_team_diversity", "title": "Cobertura Total (8 tipos)", "target": 8},
+    {"id": "am_monotype", "title": "Equipo monotipo", "target": 6},
     {"id": "am_final_evos", "title": "Solo evoluciones finales", "target": 6},
+    {"id": "am_shiny_coins", "title": "Caza Shiny (Monedas)", "target": 1},
     {"id": "am_shiny_revive", "title": "Caza Shiny (Revivir)", "target": 1},
+    {"id": "am_first_shop", "title": "Primera compra en la Tienda", "target": 1},
+    {"id": "am_shop_battle", "title": "Compra un objeto de Batalla", "target": 1},
+    {"id": "am_shop_3", "title": "Arsenal en Marcha (3 compras)", "target": 3},
+    {"id": "am_direct_trade", "title": "Intercambia con un compañero", "target": 1},
+    {"id": "am_mystery_trade", "title": "Primer Intercambio Misterioso", "target": 1},
+    {"id": "am_donate_mon", "title": "Espíritu Generoso", "target": 1},
+    {"id": "am_daily_first", "title": "Mente Maestra (Reto Diario)", "target": 1},
 ]
 
 
@@ -206,17 +229,30 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
     team = pl.get("team") if isinstance(pl.get("team"), list) else []
     pc = pl.get("pc") if isinstance(pl.get("pc"), list) else []
     living = list(team) + list(pc)
+    tracker = pl.get("tracker") if isinstance(pl.get("tracker"), dict) else {}
+    badges_cnt = sum(1 for b in (tracker.get("badges") or []) if b)
+
+    def _is_nick(m: dict[str, Any]) -> bool:
+        nick = str(m.get("nickname") or "").strip()
+        if not nick:
+            return False
+        sp = species_by_id.get(str(m.get("speciesId") or ""))
+        return (not sp) or nick.lower() != str(sp.get("name") or "").lower()
 
     max_lvl = max((int(m.get("level") or 0) for m in living if isinstance(m, dict)), default=0)
+    team_lv40 = sum(1 for m in team if isinstance(m, dict) and int(m.get("level") or 0) >= 40)
+    has_bst550 = any(
+        isinstance(m, dict) and (sp := species_by_id.get(str(m.get("speciesId") or ""))) and int(sp.get("bst") or 0) >= 550
+        for m in team
+    )
     has_shiny = any(bool(m.get("isShiny")) for m in living if isinstance(m, dict))
-    has_nick = any(
-        bool(str(m.get("nickname") or "").strip()) and (
-            not species_by_id.get(str(m.get("speciesId") or "")) or
-            str(m.get("nickname")).strip().lower() != str(species_by_id[str(m.get("speciesId"))].get("name") or "").lower()
-        )
-        for m in living if isinstance(m, dict)
+    has_nick = any(_is_nick(m) for m in living if isinstance(m, dict))
+    team_nicks = sum(1 for m in team if isinstance(m, dict) and _is_nick(m))
+    team_items = sum(
+        1 for m in team if isinstance(m, dict) and str(m.get("item") or "").strip().lower() not in ("", "none", "ninguno", "0")
     )
     best_shared = 0
+    all_types: set[str] = set()
     counts: dict[str, int] = {}
     for m in team:
         if not isinstance(m, dict):
@@ -224,11 +260,23 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
         sp = species_by_id.get(str(m.get("speciesId") or ""))
         types = m.get("customTypes") or (sp.get("types") if sp else [])
         for t in set(types or []):
-            counts[str(t)] = counts.get(str(t), 0) + 1
-            best_shared = max(best_shared, counts[str(t)])
+            if not t:
+                continue
+            ts = str(t)
+            all_types.add(ts)
+            counts[ts] = counts.get(ts, 0) + 1
+            best_shared = max(best_shared, counts[ts])
     final_evo_cnt = sum(
         1 for m in team if isinstance(m, dict) and (sp := species_by_id.get(str(m.get("speciesId") or ""))) and not (sp.get("evos") or [])
     )
+    purchases = eco.get("purchaseHistory") if isinstance(eco.get("purchaseHistory"), list) else []
+    battle_names = {"vidasfera", "restos", "pañuelo elección", "banda focus"}
+    bought_battle = any(
+        isinstance(h, dict) and (h.get("pocket") == "battle" or str(h.get("itemName") or "").lower() in battle_names)
+        for h in purchases
+    )
+    daily_chal = eco.get("dailyChallenge") if isinstance(eco.get("dailyChallenge"), dict) else {}
+    daily_done = max(int(eco.get("dailyCompletedCount") or 0), 1 if daily_chal.get("claimed") else 0)
     claimed = eco.get("autoMissionsClaimed") if isinstance(eco.get("autoMissionsClaimed"), dict) else {}
     tstats = eco.get("tradeStats") if isinstance(eco.get("tradeStats"), dict) else {}
     clean_avail = max(0, int(eco.get("cleanStreakCount") or 0) - int(eco.get("cleanStreakClaimedCount") or 0))
@@ -239,16 +287,38 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
         cur, met = 0, False
         if mid.startswith("am_coll_"):
             cur, met = len(living), len(living) >= m["target"]
+        elif mid == "am_team_full":
+            cur, met = len(team), len(team) >= 6
+        elif mid.startswith("am_badge_"):
+            cur, met = badges_cnt, badges_cnt >= m["target"]
+        elif mid in ("am_level_20", "am_level_35", "am_level_50", "am_level_65", "am_level_80"):
+            cur, met = max_lvl, max_lvl >= m["target"]
+        elif mid == "am_team_lv40":
+            cur, met = team_lv40, team_lv40 >= 6
+        elif mid == "am_bst_550":
+            cur, met = (1 if has_bst550 else 0), has_bst550
         elif mid == "am_monotype":
             cur, met = best_shared, len(team) == 6 and best_shared >= 6
+        elif mid == "am_team_diversity":
+            cur, met = len(all_types), len(all_types) >= 8
+        elif mid == "am_team_items":
+            cur, met = team_items, len(team) == 6 and team_items >= 6
+        elif mid == "am_team_nicknames":
+            cur, met = team_nicks, len(team) == 6 and team_nicks >= 6
         elif mid in ("am_shiny_coins", "am_shiny_revive"):
             cur, met = (1 if has_shiny else 0), has_shiny
-        elif mid == "am_level_35":
-            cur, met = max_lvl, max_lvl >= 35
+        elif mid in ("am_first_shop", "am_shop_3"):
+            cur, met = len(purchases), len(purchases) >= m["target"]
+        elif mid == "am_shop_battle":
+            cur, met = (1 if bought_battle else 0), bought_battle
         elif mid == "am_direct_trade":
             cur, met = int(tstats.get("directCompleted") or 0), int(tstats.get("directCompleted") or 0) >= 1
         elif mid == "am_mystery_trade":
             cur, met = int(tstats.get("mysteryCompleted") or 0), int(tstats.get("mysteryCompleted") or 0) >= 1
+        elif mid == "am_donate_mon":
+            cur, met = int(tstats.get("donationsSent") or 0), int(tstats.get("donationsSent") or 0) >= 1
+        elif mid == "am_daily_first":
+            cur, met = daily_done, daily_done >= 1
         elif mid == "am_nickname":
             cur, met = (1 if has_nick else 0), has_nick
         elif mid == "am_final_evos":

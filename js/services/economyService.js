@@ -22,7 +22,7 @@ import { cachedFetchJson } from "./cacheService.js";
 
 export function createDefaultEconomyConfig() {
   return {
-    initialCoins: 100,
+    initialCoins: 200,
     coinsPerBadge: 25,
     coinsPerLeague: 100,
     coinsPerDaily: 10,
@@ -30,7 +30,7 @@ export function createDefaultEconomyConfig() {
     tokensPerBadge: 1,
     tradesUseTokens: true,
     mysteryPoolMode: "any", // "any" | "similar_bst" | "base_only"
-    rouletteExtraCost: 30,
+    rouletteExtraCost: 0, // Tiradas solo gratis (1/día) o por misión
     scratchCost: 20,
     scratchFreePerDay: 0,
     gachaCost: 20,
@@ -45,6 +45,7 @@ export function createDefaultEconomyState() {
   const cfg = createDefaultEconomyConfig();
   return {
     coins: cfg.initialCoins,
+    starterGrant200Applied: true,
     tokens: { general: 2, direct: 1, mystery: 1 },
     bonusSpins: 0,
     scratchTickets: 0,
@@ -64,6 +65,7 @@ export function createDefaultEconomyState() {
     badgeCleanStartDeaths: 0,
     cleanStreakCount: 0,
     cleanStreakClaimedCount: 0,
+    dailyCompletedCount: 0,
     autoMissionsClaimed: {},
     tradeStats: {
       directCompleted: 0,
@@ -90,10 +92,22 @@ export function normalizeEconomyState(raw) {
   const base = createDefaultEconomyState();
   if (!raw || typeof raw !== "object") return base;
   const cfg = { ...base.config, ...(raw.config && typeof raw.config === "object" ? raw.config : {}) };
+  const rawHasCoins = raw.coins !== undefined && raw.coins !== null && Number.isFinite(Number(raw.coins));
+  const prevInit = Number(raw.config?.initialCoins);
+  const prevInitLow = !Number.isFinite(prevInit) || prevInit <= 100;
+  const needsStarterGrant = !raw.starterGrant200Applied;
+  let finalCoins = Math.max(0, rawHasCoins ? Number(raw.coins) : base.coins);
+  if (needsStarterGrant && rawHasCoins && prevInitLow) {
+    finalCoins += 100;
+  }
+  if (needsStarterGrant && prevInitLow) {
+    cfg.initialCoins = 200;
+  }
   const totalCaps = Math.max(10, Math.min(999, Number(raw.gachaPool?.total) || cfg.gachaTotalCapsules || 200));
   const remCaps = Math.max(0, Math.min(totalCaps, raw.gachaPool?.remaining ?? totalCaps));
   return {
-    coins: Math.max(0, Number.isFinite(Number(raw.coins)) ? Number(raw.coins) : base.coins),
+    coins: finalCoins,
+    starterGrant200Applied: true,
     tokens: {
       general: Math.max(0, Number(raw.tokens?.general) ?? base.tokens.general),
       direct: Math.max(0, Number(raw.tokens?.direct) ?? base.tokens.direct),
@@ -128,6 +142,14 @@ export function normalizeEconomyState(raw) {
     badgeCleanStartDeaths: Math.max(0, Number(raw.badgeCleanStartDeaths) || 0),
     cleanStreakCount: Math.max(0, Number(raw.cleanStreakCount) || 0),
     cleanStreakClaimedCount: Math.max(0, Number(raw.cleanStreakClaimedCount) || 0),
+    dailyCompletedCount: Math.max(
+      0,
+      Number.isFinite(Number(raw.dailyCompletedCount))
+        ? Number(raw.dailyCompletedCount)
+        : raw.dailyChallenge?.claimed
+        ? 1
+        : 0
+    ),
     autoMissionsClaimed:
       raw.autoMissionsClaimed && typeof raw.autoMissionsClaimed === "object"
         ? { ...raw.autoMissionsClaimed }
@@ -166,11 +188,14 @@ export function normalizeEconomyState(raw) {
 }
 
 export function getUtcDayKey(now = new Date()) {
-  return now.toISOString().slice(0, 10);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 export function getUtcResetCountdown(now = new Date()) {
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0));
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
   const diffSec = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
   const h = String(Math.floor(diffSec / 3600)).padStart(2, "0");
   const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
@@ -218,41 +243,71 @@ export function isFinalEvolution(sp) {
   return !Array.isArray(sp.evos) || sp.evos.length === 0;
 }
 
+function _isCustomNick(mon, byId) {
+  const nick = String(mon?.nickname || "").trim();
+  if (!nick) return false;
+  const sp = byId.get(mon.speciesId);
+  return !sp || nick.toLowerCase() !== String(sp.name || "").toLowerCase();
+}
+
 export function evaluateAutoMissions(locke, byId) {
   const eco = locke.economy || createDefaultEconomyState();
   const team = Array.isArray(locke.team) ? locke.team : [];
   const pc = Array.isArray(locke.pc) ? locke.pc : [];
   const living = [...team, ...pc];
+  const badgesCount = Array.isArray(locke.tracker?.badges) ? locke.tracker.badges.filter(Boolean).length : 0;
 
   const maxLevel = living.reduce((m, mon) => Math.max(m, Number(mon.level) || 0), 0);
-  const hasShiny = living.some((mon) => Boolean(mon.isShiny));
-  const hasNick = living.some((mon) => {
-    const nick = String(mon.nickname || "").trim();
-    if (!nick) return false;
+  const teamLv40Count = team.filter((mon) => (Number(mon.level) || 0) >= 40).length;
+  const hasBst550 = team.some((mon) => {
     const sp = byId.get(mon.speciesId);
-    return !sp || nick.toLowerCase() !== String(sp.name || "").toLowerCase();
+    return sp && (Number(sp.bst) || 0) >= 550;
   });
+  const hasShiny = living.some((mon) => Boolean(mon.isShiny));
+  const hasNick = living.some((mon) => _isCustomNick(mon, byId));
+  const teamNickCount = team.filter((mon) => _isCustomNick(mon, byId)).length;
+  const teamItemsCount = team.filter((mon) => {
+    const it = String(mon.item || "").trim().toLowerCase();
+    return Boolean(it && it !== "none" && it !== "ninguno" && it !== "0");
+  }).length;
 
-  // Equipo monotipo (máx Pokémon compartiendo 1 tipo)
+  // Tipos compartidos (monotipo) y diversidad de tipos en equipo activo
   let bestSharedType = 0;
+  const allTeamTypes = new Set();
   if (team.length > 0) {
     const typeCounts = new Map();
     for (const mon of team) {
       const sp = byId.get(mon.speciesId);
       const types = Array.isArray(mon.customTypes) && mon.customTypes.length > 0 ? mon.customTypes : sp?.types || [];
       for (const t of new Set(types)) {
+        if (!t) continue;
+        allTeamTypes.add(t);
         const c = (typeCounts.get(t) || 0) + 1;
         typeCounts.set(t, c);
         if (c > bestSharedType) bestSharedType = c;
       }
     }
   }
+  const teamDistinctTypes = allTeamTypes.size;
 
   // Solo evoluciones finales (cuenta cuántos del equipo activo son evolución final)
   const finalEvoCount = team.reduce((acc, mon) => {
     const sp = byId.get(mon.speciesId);
     return acc + (sp && isFinalEvolution(sp) ? 1 : 0);
   }, 0);
+
+  // Compras en Tienda (incluye bolsillo "battle")
+  const purchases = Array.isArray(eco.purchaseHistory) ? eco.purchaseHistory : [];
+  const battleNames = new Set(
+    SHOP_CATALOG.filter((it) => it.pocket === "battle").map((it) => String(it.name || "").toLowerCase())
+  );
+  const boughtBattleItem = purchases.some(
+    (h) => h && (h.pocket === "battle" || battleNames.has(String(h.itemName || "").toLowerCase()))
+  );
+  const dailyDoneCount = Math.max(
+    Number(eco.dailyCompletedCount) || 0,
+    eco.dailyChallenge?.claimed ? 1 : 0
+  );
 
   return AUTO_MISSIONS_CATALOG.map((mission) => {
     let current = 0;
@@ -263,21 +318,54 @@ export function evaluateAutoMissions(locke, byId) {
     if (mission.id.startsWith("am_coll_")) {
       current = living.length;
       met = current >= mission.target;
+    } else if (mission.id === "am_team_full") {
+      current = team.length;
+      met = team.length >= 6;
+    } else if (mission.id.startsWith("am_badge_")) {
+      current = badgesCount;
+      met = badgesCount >= mission.target;
+    } else if (mission.id === "am_level_20" || mission.id === "am_level_35" || mission.id === "am_level_50" || mission.id === "am_level_65" || mission.id === "am_level_80") {
+      current = maxLevel;
+      met = maxLevel >= mission.target;
+    } else if (mission.id === "am_team_lv40") {
+      current = teamLv40Count;
+      met = teamLv40Count >= 6;
+    } else if (mission.id === "am_bst_550") {
+      current = hasBst550 ? 1 : 0;
+      met = hasBst550;
     } else if (mission.id === "am_monotype") {
       current = bestSharedType;
       met = team.length === 6 && bestSharedType >= 6;
+    } else if (mission.id === "am_team_diversity") {
+      current = teamDistinctTypes;
+      met = teamDistinctTypes >= 8;
+    } else if (mission.id === "am_team_items") {
+      current = teamItemsCount;
+      met = team.length === 6 && teamItemsCount >= 6;
+    } else if (mission.id === "am_team_nicknames") {
+      current = teamNickCount;
+      met = team.length === 6 && teamNickCount >= 6;
     } else if (mission.id === "am_shiny_coins" || mission.id === "am_shiny_revive") {
       current = hasShiny ? 1 : 0;
       met = hasShiny;
-    } else if (mission.id === "am_level_35") {
-      current = maxLevel;
-      met = maxLevel >= 35;
+    } else if (mission.id === "am_first_shop" || mission.id === "am_shop_3") {
+      current = purchases.length;
+      met = purchases.length >= mission.target;
+    } else if (mission.id === "am_shop_battle") {
+      current = boughtBattleItem ? 1 : 0;
+      met = boughtBattleItem;
     } else if (mission.id === "am_direct_trade") {
       current = eco.tradeStats.directCompleted;
       met = current >= 1;
     } else if (mission.id === "am_mystery_trade") {
       current = eco.tradeStats.mysteryCompleted;
       met = current >= 1;
+    } else if (mission.id === "am_donate_mon") {
+      current = eco.tradeStats.donationsSent;
+      met = current >= 1;
+    } else if (mission.id === "am_daily_first") {
+      current = dailyDoneCount;
+      met = dailyDoneCount >= 1;
     } else if (mission.id === "am_nickname") {
       current = hasNick ? 1 : 0;
       met = hasNick;
@@ -302,6 +390,201 @@ export function evaluateAutoMissions(locke, byId) {
       claimedCount: mission.id === "am_clean_streak" ? eco.cleanStreakClaimedCount : claimed ? 1 : 0,
     };
   });
+}
+
+export function buildRedemptionGuide(kind, payload = {}) {
+  const item = payload.item || null;
+  const itemName = item?.name || payload.itemName || "tu recompensa";
+  const amount = Number(payload.amount) || 0;
+  const source = payload.source || "";
+
+  if (kind === "mission_coins" || kind === "daily_coins" || kind === "league_coins") {
+    const target = payload.shopTarget || null;
+    return {
+      title: `💰 +${amount} ₽ añadidos a tu monedero`,
+      subtitle: payload.title || "Ya están listos para gastar.",
+      steps: [
+        "Tus monedas se han sumado automáticamente al saldo de tu barra superior.",
+        target
+          ? "Pulsa el botón de abajo para ir directo a la sección recomendada de la Tienda."
+          : "Entra en Locke → Tienda para comprar objetos competitivos, mentas, caramelos o megapiedras.",
+      ],
+      actions: [
+        target
+          ? {
+              label: target.label || "🏪 Ver en Tienda",
+              nav: { subtab: "shop", pocket: target.pocket || "all", highlightId: target.highlightId || "" },
+            }
+          : { label: "🏪 Ir a la Tienda", nav: { subtab: "shop", pocket: "all" } },
+      ],
+    };
+  }
+
+  if (kind === "mission_spins" || kind === "instant_spin") {
+    return {
+      title: `🎰 +${amount || 1} tirada(s) bonus de Ruleta`,
+      subtitle: "No caduca y se consume antes que la tirada gratis diaria.",
+      steps: [
+        "Ve a Locke → Minijuegos → Ruleta Diaria.",
+        "Pulsa «Girar Ruleta» para usar tu tirada dorada (recuerda que las tiradas no se compran; se resetea 1 gratis cada día a las 00:00).",
+      ],
+      actions: [{ label: "🎰 Ir a la Ruleta", nav: { subtab: "minigames" } }],
+    };
+  }
+
+  if (kind === "instant_item" || item?.action === "instant") {
+    if (item?.instant === "bonus_spin") {
+      return buildRedemptionGuide("instant_spin", { amount: 1 });
+    }
+    return {
+      title: `🎟️ ${itemName} activado`,
+      subtitle: source ? `Obtenido desde ${source}.` : "Ya sumado a tus tokens.",
+      steps: [
+        "Tu token se ha añadido automáticamente al contador de Intercambios.",
+        "Ve a Locke → Intercambios y elige Directo, Misterioso o Donar para gastarlo.",
+      ],
+      actions: [{ label: "🔄 Ir a Intercambios", nav: { subtab: "trades", tradeMode: "direct" } }],
+    };
+  }
+
+  if (kind === "shop_item" && item) {
+    const act = item.action || "bag";
+    if (act === "open_egg") {
+      return {
+        title: `🥚 ${itemName} guardado en tu Inventario`,
+        subtitle: "Eclosiónalo en la web cuando quieras.",
+        steps: [
+          "Abre Locke → Inventario.",
+          "Pulsa «Abrir» en el Huevo y dale 3 toques para revelar tu Pokémon legendario o singular sorpresa (Nv. 15).",
+          "Si juegas en Boundless Black 2, puedes añadir ese mismo Pokémon a tu partida desde Locke → Save → Editor BB2.",
+        ],
+        actions: [{ label: "🥚 Abrir en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "open_random" || act === "choose" || act === "open_tm") {
+      return {
+        title: `🎁 ${itemName} guardado en tu Inventario`,
+        subtitle: act === "choose" ? "Primero elige el objeto exacto que quieres." : "Primero ábrelo para revelar qué te ha tocado.",
+        steps: [
+          "Abre Locke → Inventario.",
+          act === "choose"
+            ? "Pulsa «Elegir» en el objeto y selecciona el premio que prefieras."
+            : "Pulsa «Abrir» en el objeto para revelar el premio aleatorio.",
+          "Después podrás inyectarlo en Boundless Black 2 (Launcher o Locke → Save) o aplicarlo en tu equipo.",
+        ],
+        actions: [{ label: "🎒 Abrir en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "mint" || act === "ability_capsule" || act === "ability_capsule_blind" || act === "ability_patch" || act === "ability_patch_blind") {
+      return {
+        title: `✨ ${itemName} listo en tu Inventario`,
+        subtitle: "Efecto directo sobre un Pokémon de tu Equipo o PC.",
+        steps: [
+          "Abre Locke → Inventario y pulsa «Aplicar» en el objeto.",
+          "Elige el Pokémon al que quieres cambiar la naturaleza o habilidad.",
+          item.bb2ItemId
+            ? "Si además lo quieres dentro de la mochila del juego BB2, ciérralo y usa PokéData Launcher → Inventario o Locke → Save → Inyectar en BB2."
+            : "Si juegas en emulador, recuerda aplicar ese mismo cambio en tu partida o en Locke → Save → Editor BB2.",
+        ],
+        actions: [{ label: "🎒 Aplicar en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "revive") {
+      return {
+        title: `💊 ${itemName} listo en tu Inventario`,
+        subtitle: "Rescata un Pokémon caído de tu Cementerio.",
+        steps: [
+          "Abre Locke → Inventario y pulsa «Revivir».",
+          "Elige el Pokémon del Cementerio para devolverlo a tu Equipo o PC.",
+          "Si juegas en emulador, sácalo también de tu caja de muertos del juego.",
+        ],
+        actions: [{ label: "🎒 Revivir en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "extra_capture") {
+      return {
+        title: `📍 ${itemName} guardada en tu Inventario`,
+        subtitle: "Permiso extra para capturar en cualquier ruta.",
+        steps: [
+          "Realiza tu captura extra en el juego respetando las normas de tu Locke.",
+          "Cuando la hagas, abre Locke → Inventario y pulsa «Marcar usada» para dejar constancia de la ruta y el Pokémon.",
+        ],
+        actions: [{ label: "🎒 Ver en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (item.bb2ItemId) {
+      return {
+        title: `💾 ${itemName} guardado en tu Inventario`,
+        subtitle: "Cómo meterlo dentro de tu partida de Boundless Black 2:",
+        steps: [
+          "Opción rápida (Launcher): cierra el emulador, abre PokéData Launcher → Inventario, márcalo y pulsa «Canjear seleccionados».",
+          "Opción web: ve a Locke → Save, carga tu .sav/.dsv de 1 MB, vuelve a Locke → Inventario y pulsa «💾 Inyectar en BB2» (luego descarga el SAV re-sellado).",
+        ],
+        actions: [
+          { label: "🎒 Ir a Inventario", nav: { subtab: "inventory" } },
+          { label: "💾 Ir a Save", nav: { tab: "save" } },
+        ],
+      };
+    }
+    return {
+      title: `🎒 ${itemName} guardado en tu Inventario`,
+      subtitle: "Disponible para usar o marcar cuando lo canjees en tu partida.",
+      steps: [
+        "Abre Locke → Inventario para ver el objeto y su historial.",
+        "Aplícalo en tu emulador/partida y márcalo como usado cuando termines.",
+      ],
+      actions: [{ label: "🎒 Ir a Inventario", nav: { subtab: "inventory" } }],
+    };
+  }
+
+  if (kind === "inv_injected_bb2") {
+    return {
+      title: `💾 ${itemName} inyectado en tu save BB2`,
+      subtitle: "Solo falta guardar y reemplazar el archivo en tu emulador.",
+      steps: [
+        "Ve a Locke → Save → Editor Boundless Black 2 y pulsa «Archivo → Exportar SAV re-sellado».",
+        "Cierra DeSmuME / melonDS antes de copiar el nuevo .sav/.dsv en la carpeta Battery (conserva tu copia .bak).",
+      ],
+      actions: [{ label: "💾 Ir a Save (Exportar)", nav: { tab: "save" } }],
+    };
+  }
+
+  if (kind === "inv_opened" || kind === "inv_chosen") {
+    const canBb2 = Boolean(payload.bb2ItemId);
+    return {
+      title: `🎉 Premio listo: ${itemName}`,
+      subtitle: "Ya aparece revelado en tu Inventario.",
+      steps: canBb2
+        ? [
+            "Para pasarlo a Boundless Black 2: cierra el emulador y canjéalo desde PokéData Launcher → Inventario (o carga tu save en Locke → Save y pulsa «💾 Inyectar en BB2»).",
+            "Después vuelve a abrir el juego y lo tendrás en la mochila.",
+          ]
+        : [
+            "Si es una Menta o efecto directo, pulsa «Aplicar» en el propio objeto dentro de Inventario.",
+            "En cualquier otro caso, úsalo en tu partida y márcalo como usado al terminar.",
+          ],
+      actions: canBb2
+        ? [
+            { label: "🎒 Ver en Inventario", nav: { subtab: "inventory" } },
+            { label: "💾 Ir a Save", nav: { tab: "save" } },
+          ]
+        : [{ label: "🎒 Ver en Inventario", nav: { subtab: "inventory" } }],
+    };
+  }
+
+  if (kind === "inv_applied_mon" || kind === "inv_revived" || kind === "inv_egg") {
+    return {
+      title: `✅ ${payload.title || "Cambio aplicado"}`,
+      subtitle: payload.subtitle || "Actualizado en tu Equipo / PC.",
+      steps: [
+        "El cambio ya está reflejado en tu Equipo / PC de la web.",
+        "Si juegas en Boundless Black 2 o emulador, recuerda reflejar el mismo cambio en tu partida (o usando Locke → Save → Editor BB2).",
+      ],
+      actions: [{ label: "💾 Ir a Save", nav: { tab: "save" } }],
+    };
+  }
+
+  return null;
 }
 
 export function getEconomyNotificationCount(locke, byId) {

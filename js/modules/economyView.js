@@ -145,8 +145,8 @@ function _ecoUiRenderWalletAndTabs(ctx, missionsRows) {
       <div class="eco-wallet-right">
         ${
           showCountdown
-            ? `<span class="meta-pill" title="Las tiradas gratis y el Reto Diario se reinician a las 00:00 UTC">
-                🕒 Reset UTC: <span id="eco-utc-countdown">${getUtcResetCountdown()}</span>
+            ? `<span class="meta-pill" title="La tirada gratis diaria de la Ruleta y el Reto Diario se reinician a las 00:00 (hora local)">
+                🕒 Reset 00:00: <span id="eco-utc-countdown">${getUtcResetCountdown()}</span>
               </span>`
             : ""
         }
@@ -158,12 +158,46 @@ function _ecoUiRenderWalletAndTabs(ctx, missionsRows) {
   `;
 }
 
+function _ecoUiRenderRedeemGuide(guide) {
+  if (!guide || !guide.title) return "";
+  const esc = _ecoUiEsc;
+  const steps = Array.isArray(guide.steps) ? guide.steps : [];
+  const actions = Array.isArray(guide.actions) ? guide.actions : [];
+  return `
+    <div class="eco-redeem-guide-card" role="status" aria-live="polite">
+      <div class="eco-redeem-guide-head">
+        <div>
+          <strong>${esc(guide.title)}</strong>
+          ${guide.subtitle ? `<div class="dd-sub">${esc(guide.subtitle)}</div>` : ""}
+        </div>
+        <button type="button" class="mini-btn" id="btn-eco-close-guide" aria-label="Cerrar guía de canje">✕ Entendido</button>
+      </div>
+      ${
+        steps.length > 0
+          ? `<ol class="eco-redeem-guide-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
+          : ""
+      }
+      ${
+        actions.length > 0
+          ? `<div class="eco-redeem-guide-actions">${actions
+              .map(
+                (a, idx) =>
+                  `<button type="button" class="btn ${idx === 0 ? "btn-primary" : "btn-ghost"} btn-sm" data-eco-guide-nav="${idx}">${esc(a.label)}</button>`
+              )
+              .join("")}</div>`
+          : ""
+      }
+    </div>
+  `;
+}
+
 function _ecoUiRenderShop(ctx) {
   const esc = _ecoUiEsc;
   const eco = ctx.locke.economy;
   const cfg = eco.config;
   const q = (ctx.shopQuery || "").trim().toLowerCase();
   const filtered = SHOP_CATALOG.filter((it) => {
+    if (it.hiddenInShop) return false;
     const matchPocket = ctx.shopPocket === "all" || it.pocket === ctx.shopPocket;
     const matchQ = !q || it.name.toLowerCase().includes(q) || (it.desc || "").toLowerCase().includes(q);
     return matchPocket && matchQ;
@@ -191,8 +225,9 @@ function _ecoUiRenderShop(ctx) {
             if (it.webOnly) tags.push(`<span class="eco-tag is-web">Solo Web</span>`);
             const showEye = Boolean(it.previewPool) && it.id !== "random_egg";
 
+            const isHi = Boolean(ctx.shopHighlightId && ctx.shopHighlightId === it.id);
             return `
-              <article class="shop-card">
+              <article class="shop-card${isHi ? " is-shop-highlight" : ""}" data-shop-card="${esc(it.id)}">
                 <div class="shop-card-head">
                   ${_ecoUiRenderItemThumb(it, it.pocket)}
                   <div class="shop-card-title-wrap">
@@ -259,7 +294,6 @@ function _ecoUiRenderShop(ctx) {
           <label class="ib-field"><span>₽ Reto Diario (4/4)</span><input type="number" class="text-input" data-eco-cfg="coinsPerDaily" min="0" max="500" value="${cfg.coinsPerDaily}" /></label>
           <label class="ib-field"><span>₽ por tirar carta</span><input type="number" class="text-input" data-eco-cfg="coinsPerCard" min="0" max="200" value="${cfg.coinsPerCard}" /></label>
           <label class="ib-field"><span>Tokens por medalla</span><input type="number" class="text-input" data-eco-cfg="tokensPerBadge" min="0" max="10" value="${cfg.tokensPerBadge}" /></label>
-          <label class="ib-field"><span>Coste tirada extra Ruleta</span><input type="number" class="text-input" data-eco-cfg="rouletteExtraCost" min="0" max="500" value="${cfg.rouletteExtraCost}" /></label>
           <label class="ib-field"><span>Coste Rasca y Gana</span><input type="number" class="text-input" data-eco-cfg="scratchCost" min="0" max="500" value="${cfg.scratchCost}" /></label>
           <label class="ib-field"><span>Coste Gachapón</span><input type="number" class="text-input" data-eco-cfg="gachaCost" min="0" max="500" value="${cfg.gachaCost}" /></label>
           <label class="ib-field"><span>Letras para fusionar (N→1)</span><input type="number" class="text-input" data-eco-cfg="gachaFusionRatio" min="2" max="10" value="${cfg.gachaFusionRatio}" /></label>
@@ -485,14 +519,13 @@ function _ecoUiRenderMinigames(ctx) {
   const day = getUtcDayKey();
 
   const hasFreeSpin = eco.daily.lastFreeSpinDay !== day;
+  const canSpin = eco.bonusSpins > 0 || hasFreeSpin;
   const spinStatus =
     eco.bonusSpins > 0
-      ? { cls: "is-bonus", text: `🟡 Tirada bonus (${eco.bonusSpins}) — se consume antes que la gratis` }
+      ? { cls: "is-bonus", text: `🟡 ${eco.bonusSpins} tirada(s) bonus${hasFreeSpin ? " + 1 gratis hoy" : ""}` }
       : hasFreeSpin
-      ? { cls: "is-free", text: "🟢 Tirada gratis diaria disponible" }
-      : eco.coins >= cfg.rouletteExtraCost
-      ? { cls: "is-paid", text: `🟡 Tirada extra: ₽ ${cfg.rouletteExtraCost}` }
-      : { cls: "is-empty", text: `⚪ Sin tiradas hoy (extra cuesta ₽ ${cfg.rouletteExtraCost})` };
+      ? { cls: "is-free", text: "🟢 1 tirada gratis hoy (reset 00:00)" }
+      : { cls: "is-empty", text: "⏳ Sin tiradas hoy · Reset a las 00:00" };
 
   const reelItems = ctx.rouletteReel || ROULETTE_PRIZES;
   const reelHtml = reelItems
@@ -564,7 +597,7 @@ function _ecoUiRenderMinigames(ctx) {
         <div class="card-header">
           <div>
             <h2 class="card-title">🎰 Ruleta Diaria (Estilo CS:GO)</h2>
-            <p class="card-desc">1 tirada gratis diaria por sala + tiradas bonus doradas. Reseteo a las 00:00 UTC.</p>
+            <p class="card-desc">1 tirada gratis cada día (reset a las 00:00) + tiradas bonus de Misiones. No se pueden comprar tiradas.</p>
           </div>
           <span class="meta-pill eco-spin-dot ${spinStatus.cls}">${spinStatus.text}</span>
         </div>
@@ -575,9 +608,14 @@ function _ecoUiRenderMinigames(ctx) {
           </div>
         </div>
         <div class="eco-mg-actions">
-          <button type="button" class="btn btn-primary" id="btn-eco-spin-roulette" ${ctx.rouletteSpinning ? "disabled" : ""}>
-            ${ctx.rouletteSpinning ? "Girando…" : "🎰 Girar Ruleta"}
+          <button type="button" class="btn btn-primary" id="btn-eco-spin-roulette" ${ctx.rouletteSpinning || !canSpin ? "disabled" : ""}>
+            ${ctx.rouletteSpinning ? "Girando…" : canSpin ? "🎰 Girar Ruleta" : "⏳ Sin tiradas hoy (00:00)"}
           </button>
+          ${
+            !canSpin && !ctx.rouletteSpinning
+              ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-eco-goto-missions">🎯 Ganar tiradas en Misiones</button>`
+              : ""
+          }
           ${ctx.lastRouletteResult ? `<span class="eco-result-banner is-win">🎉 Premio: <strong>${esc(ctx.lastRouletteResult)}</strong></span>` : ""}
         </div>
         <details class="fb-guide" style="margin-top:10px">
@@ -812,7 +850,11 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
                     <strong>${esc(m.title)}</strong>
                     ${m.repeatable ? `<span class="eco-tag">Repetible</span>` : ""}
                   </div>
-                  <span class="mission-pts-pill">🎁 ${esc(m.reward.label)}</span>
+                  ${
+                    m.reward.shopId
+                      ? `<button type="button" class="mission-pts-pill is-clickable" data-eco-mission-shop="${esc(m.reward.shopId)}" title="Ver este objeto en la Tienda">🎁 ${esc(m.reward.label)} ↗</button>`
+                      : `<span class="mission-pts-pill">🎁 ${esc(m.reward.label)}</span>`
+                  }
                 </div>
                 <p class="auto-mission-desc">${esc(m.desc)}</p>
                 <div class="auto-mission-foot">
@@ -828,6 +870,8 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
                         ? `<button type="button" class="btn btn-primary btn-sm" data-eco-claim-mission="${esc(m.id)}">🎁 Canjear</button>`
                         : r.claimed
                         ? `<span class="meta-pill guide-active-pill">✓ Hecha</span>`
+                        : m.ctaAction
+                        ? `<button type="button" class="mini-btn" data-eco-mission-cta="${esc(m.id)}">${esc(m.ctaAction.label)}</button>`
                         : ""
                     }
                   </div>
@@ -1249,8 +1293,21 @@ export function renderEconomyHub(container, ctx) {
   else if (ctx.subtab === "missions") bodyHtml = _ecoUiRenderMissionsAndDaily(ctx, missionsRows);
   else if (ctx.subtab === "trades") bodyHtml = _ecoUiRenderTrades(ctx);
 
-  container.innerHTML = _ecoUiRenderWalletAndTabs(ctx, missionsRows) + bodyHtml;
+  container.innerHTML =
+    _ecoUiRenderWalletAndTabs(ctx, missionsRows) +
+    _ecoUiRenderRedeemGuide(ctx.redeemGuide) +
+    bodyHtml;
   _ecoUiAttachSprites(container, ctx.byId, ctx.attachSprite);
+
+  // Redeem guide handlers
+  container.querySelector("#btn-eco-close-guide")?.addEventListener("click", () => ctx.onCloseRedeemGuide?.());
+  container.querySelectorAll("[data-eco-guide-nav]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.ecoGuideNav);
+      const act = ctx.redeemGuide?.actions?.[idx];
+      if (act?.nav) ctx.onGuideNavigate?.(act.nav);
+    });
+  });
 
   // Shop handlers
   container.querySelectorAll("[data-eco-pocket]").forEach((btn) => {
@@ -1292,6 +1349,9 @@ export function renderEconomyHub(container, ctx) {
 
   // Minigames handlers
   container.querySelector("#btn-eco-spin-roulette")?.addEventListener("click", () => ctx.onSpinRoulette?.());
+  container.querySelector("#btn-eco-goto-missions")?.addEventListener("click", () => {
+    ctx.onGuideNavigate?.({ subtab: "missions", missionsView: "missions", missionsFilter: "pending" });
+  });
   container.querySelector("#btn-eco-buy-scratch")?.addEventListener("click", () => {
     const qty = Math.max(1, Math.min(99, Number(container.querySelector("#eco-scratch-qty")?.value) || 1));
     ctx.onBuyScratch?.(qty);
@@ -1320,6 +1380,15 @@ export function renderEconomyHub(container, ctx) {
   container.querySelector("#chk-eco-show-completed")?.addEventListener("change", (e) => ctx.onToggleCompletedMissions?.(e.target.checked));
   container.querySelectorAll("[data-eco-claim-mission]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onClaimMission?.(btn.dataset.ecoClaimMission));
+  });
+  container.querySelectorAll("[data-eco-mission-cta]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const row = missionsRows.find((r) => r.mission.id === btn.dataset.ecoMissionCta);
+      if (row?.mission?.ctaAction) ctx.onGuideNavigate?.(row.mission.ctaAction);
+    });
+  });
+  container.querySelectorAll("[data-eco-mission-shop]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onJumpToShopItem?.(btn.dataset.ecoMissionShop));
   });
   container.querySelectorAll("[data-eco-daily-mode]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onDailyMode?.(btn.dataset.ecoDailyMode));

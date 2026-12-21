@@ -10063,6 +10063,99 @@ textarea:focus-visible {
   }
 }
 
+/* =========================================================
+ * GUÍA DE CANJEO, RESALTE DE TIENDA Y AVISO MISIONES EN SAVE
+ * ========================================================= */
+.eco-redeem-guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(59, 130, 246, 0.55);
+  background: color-mix(in srgb, rgba(59, 130, 246, 0.12) 100%, var(--bg-elevated));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .eco-redeem-guide-card {
+  background: #eff6ff;
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.eco-redeem-guide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.eco-redeem-guide-head strong {
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.eco-redeem-guide-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.eco-redeem-guide-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mission-pts-pill.is-clickable {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.mission-pts-pill.is-clickable:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+@keyframes shopCardPulse {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 20%, transparent); }
+}
+
+.shop-card.is-shop-highlight {
+  border-color: var(--accent) !important;
+  animation: shopCardPulse 1.1s ease-in-out 3;
+}
+
+.save-missions-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.12);
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+[data-theme="light"] .save-missions-banner {
+  background: #f0fdf4;
+  border-color: rgba(22, 163, 74, 0.4);
+  color: #14532d;
+}
+
 </style>
   
 </head>
@@ -15061,7 +15154,7 @@ const SHOP_CATALOG = [
   { id: "random_tm", name: "MT Aleatoria", pocket: "nuzlocke", price: 100, action: "open_tm", previewPool: "tms", desc: "Abre una MT aleatoria (revela el movimiento en la web)." },
   { id: "choice_comp_leg", name: "Objeto competitivo legendario a elección", pocket: "nuzlocke", price: 200, action: "choose", previewPool: "compLegendary", desc: "Elige 1 objeto top (Vidasfera, Cinta/Gafas/Pañuelo Elección, Botas Gruesas…)." },
   { id: "random_egg", name: "Huevo aleatorio", pocket: "nuzlocke", price: 250, action: "open_egg", desc: "Eclosiona un Pokémon legendario o singular sorpresa (sin vista previa)." },
-  { id: "spin_voucher", name: "Tirada de Ruleta", pocket: "nuzlocke", price: 30, action: "instant", instant: "bonus_spin", desc: "Se añade al instante como tirada bonus dorada en la Ruleta." },
+  { id: "spin_voucher", name: "Tirada de Ruleta", pocket: "nuzlocke", price: 30, action: "instant", instant: "bonus_spin", hiddenInShop: true, desc: "Se añade al instante como tirada bonus dorada en la Ruleta (solo obtenible en Misiones o premios)." },
   { id: "token_general", name: "Token general", pocket: "nuzlocke", price: 35, action: "instant", instant: "token_general", desc: "Sirve para intercambio directo, misterioso o donación." },
   { id: "token_direct", name: "Token de intercambio", pocket: "nuzlocke", price: 25, action: "instant", instant: "token_direct", desc: "Sirve para intercambio directo o donación." },
   { id: "token_mystery", name: "Token de Intercambio Misterioso", pocket: "nuzlocke", price: 25, action: "instant", instant: "token_mystery", desc: "Sirve para hacer un Intercambio Misterioso instantáneo." },
@@ -15107,8 +15200,120 @@ const GACHAPON_LETTERS = [
   { letter: "S", coins: 120, weight: 1.5, color: "#f59e0b", label: "Master Ball" },
 ];
 
-// 12 misiones autoverificadas exactas de PokéLocke sala #4562
+// 35 misiones autoverificadas (12 clásicas PokéLocke + 23 ampliadas para runs exigentes)
 const AUTO_MISSIONS_CATALOG = [
+  // --- Aventura y Medallas ---
+  {
+    id: "am_team_full",
+    title: "Escuadrón Completo (6/6)",
+    desc: "Lleva un equipo activo completo de 6 Pokémon.",
+    target: 6,
+    reward: { kind: "coins", amount: 40, label: "40 ₽" },
+  },
+  {
+    id: "am_badge_1",
+    title: "Primera Medalla",
+    desc: "Consigue tu 1.ª medalla de gimnasio.",
+    target: 1,
+    reward: { kind: "shop", shopId: "rarecandy_x5", amount: 1, label: "1× Caramelo Raro ×5" },
+  },
+  {
+    id: "am_badge_2",
+    title: "Segunda Medalla",
+    desc: "Consigue tu 2.ª medalla de gimnasio.",
+    target: 2,
+    reward: { kind: "shop", shopId: "choice_mint", amount: 1, label: "1× Menta a elección" },
+  },
+  {
+    id: "am_badge_3",
+    title: "Tercera Medalla (Vale Batalla)",
+    desc: "Consigue tu 3.ª medalla y recibe ₽ para equiparte en Tienda → Batalla.",
+    target: 3,
+    reward: { kind: "coins", amount: 55, label: "55 ₽" },
+    shopTarget: { pocket: "battle", highlightId: "lifeorb_shop", label: "⚔️ Ver objetos de Batalla" },
+  },
+  {
+    id: "am_badge_4",
+    title: "Mitad de la Región (4 Medallas)",
+    desc: "Consigue 4 medallas de gimnasio.",
+    target: 4,
+    reward: { kind: "shop", shopId: "choice_comp_rare", amount: 1, label: "1× Obj. competitivo raro a elección" },
+  },
+  {
+    id: "am_badge_6",
+    title: "Camino a la Élite (6 Medallas)",
+    desc: "Consigue 6 medallas de gimnasio.",
+    target: 6,
+    reward: { kind: "shop", shopId: "abilitycapsule", amount: 1, label: "1× Cápsula Habilidad" },
+  },
+  {
+    id: "am_badge_8",
+    title: "Retador de la Liga (8 Medallas)",
+    desc: "Consigue las 8 medallas de gimnasio.",
+    target: 8,
+    reward: { kind: "shop", shopId: "masterball", amount: 1, label: "1× Master Ball" },
+  },
+  {
+    id: "am_clean_streak",
+    title: "Racha limpia",
+    desc: "Supera 1 gimnasio seguido sin perder ningún Pokémon.",
+    target: 1,
+    repeatable: true,
+    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
+  },
+
+  // --- Niveles y Poder ---
+  {
+    id: "am_level_20",
+    title: "Primer Salto (Nv. 20)",
+    desc: "Lleva al menos un Pokémon a nivel 20.",
+    target: 20,
+    reward: { kind: "shop", shopId: "quickball_x5", amount: 1, label: "1× Veloz Ball ×5" },
+  },
+  {
+    id: "am_level_35",
+    title: "Nivel alcanzado (35)",
+    desc: "Consigue que un Pokémon llegue al menos a nivel 35.",
+    target: 35,
+    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
+  },
+  {
+    id: "am_level_50",
+    title: "Entrenador Veterano (Nv. 50)",
+    desc: "Consigue que un Pokémon llegue al menos a nivel 50.",
+    target: 50,
+    reward: { kind: "shop", shopId: "abilitypatch", amount: 1, label: "1× Parche Habilidad" },
+  },
+  {
+    id: "am_level_65",
+    title: "Fuerza de Élite (Nv. 65)",
+    desc: "Consigue que un Pokémon llegue al menos a nivel 65.",
+    target: 65,
+    reward: { kind: "shop", shopId: "choice_comp_rare", amount: 1, label: "1× Obj. competitivo raro a elección" },
+  },
+  {
+    id: "am_level_80",
+    title: "Maestro de Combate (Nv. 80)",
+    desc: "Consigue que un Pokémon llegue al menos a nivel 80.",
+    target: 80,
+    reward: { kind: "spins", amount: 2, label: "2 tiradas de ruleta" },
+  },
+  {
+    id: "am_team_lv40",
+    title: "Escuadrón Equilibrado (6 a Nv. 40+)",
+    desc: "Ten 6 Pokémon en tu equipo activo al nivel 40 o más.",
+    target: 6,
+    reward: { kind: "coins", amount: 80, label: "80 ₽" },
+  },
+  {
+    id: "am_bst_550",
+    title: "Titán en el Equipo (BST 550+)",
+    desc: "Incluye en tu equipo un Pokémon con 550 o más de stats base.",
+    target: 1,
+    reward: { kind: "shop", shopId: "choice_comp_common", amount: 1, label: "1× Obj. comp. común a elección" },
+  },
+
+  // --- Colección, Motes y Sinergias ---
   {
     id: "am_coll_10",
     title: "Coleccionista (10)",
@@ -15124,11 +15329,53 @@ const AUTO_MISSIONS_CATALOG = [
     reward: { kind: "shop", shopId: "random_egg", amount: 1, label: "1× Huevo aleatorio" },
   },
   {
+    id: "am_coll_30",
+    title: "Coleccionista (30)",
+    desc: "Ten al menos 30 Pokémon vivos entre tu equipo y tus cajas.",
+    target: 30,
+    reward: { kind: "shop", shopId: "revive_mon", amount: 1, label: "1× Revivir un Pokémon" },
+  },
+  {
     id: "am_coll_40",
     title: "Coleccionista (40)",
     desc: "Ten al menos 40 Pokémon vivos entre tu equipo y tus cajas.",
     target: 40,
     reward: { kind: "shop", shopId: "choice_comp_leg", amount: 1, label: "1× Obj. comp. legendario a elección" },
+  },
+  {
+    id: "am_coll_55",
+    title: "Arca Completa (55)",
+    desc: "Reúne al menos 55 Pokémon vivos entre tu equipo y tus cajas.",
+    target: 55,
+    reward: { kind: "coins", amount: 150, label: "150 ₽" },
+  },
+  {
+    id: "am_nickname",
+    title: "Ponle un mote",
+    desc: "Pon un apodo a un Pokémon de tu equipo o cajas.",
+    target: 1,
+    reward: { kind: "coins", amount: 25, label: "25 ₽" },
+  },
+  {
+    id: "am_team_nicknames",
+    title: "Vínculo Total (6 Motes)",
+    desc: "Pon mote personalizado a los 6 miembros de tu equipo activo.",
+    target: 6,
+    reward: { kind: "shop", shopId: "sitrusberry_x5", amount: 1, label: "1× Baya Zidra ×5" },
+  },
+  {
+    id: "am_team_items",
+    title: "Equipados para la Guerra",
+    desc: "Lleva 6 Pokémon en tu equipo activo con objeto equipado.",
+    target: 6,
+    reward: { kind: "shop", shopId: "random_comp", amount: 1, label: "1× Obj. competitivo aleatorio" },
+  },
+  {
+    id: "am_team_diversity",
+    title: "Cobertura Total (8 tipos)",
+    desc: "Junta 8 o más tipos distintos entre los Pokémon de tu equipo activo.",
+    target: 8,
+    reward: { kind: "shop", shopId: "choice_evo", amount: 1, label: "1× Obj. evolutivo a elección" },
   },
   {
     id: "am_monotype",
@@ -15138,49 +15385,6 @@ const AUTO_MISSIONS_CATALOG = [
     reward: { kind: "shop", shopId: "random_comp", amount: 1, label: "1× Obj. competitivo aleatorio" },
   },
   {
-    id: "am_shiny_coins",
-    title: "Caza Shiny (Monedas)",
-    desc: "Consigue un Pokémon shiny en tu equipo o cajas.",
-    target: 1,
-    reward: { kind: "coins", amount: 50, label: "50 ₽" },
-  },
-  {
-    id: "am_level_35",
-    title: "Nivel alcanzado (35)",
-    desc: "Consigue que un Pokémon llegue al menos a nivel 35.",
-    target: 35,
-    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
-  },
-  {
-    id: "am_direct_trade",
-    title: "Intercambia con un compañero",
-    desc: "Completa un intercambio directo con otro miembro de la sala.",
-    target: 1,
-    reward: { kind: "shop", shopId: "extra_capture", amount: 1, label: "1× Captura extra" },
-  },
-  {
-    id: "am_clean_streak",
-    title: "Racha limpia",
-    desc: "Supera 1 gimnasio seguido sin perder ningún Pokémon.",
-    target: 1,
-    repeatable: true,
-    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
-  },
-  {
-    id: "am_mystery_trade",
-    title: "Primer Intercambio Misterioso",
-    desc: "Completa tu primer Intercambio Misterioso.",
-    target: 1,
-    reward: { kind: "coins", amount: 30, label: "30 ₽" },
-  },
-  {
-    id: "am_nickname",
-    title: "Ponle un mote",
-    desc: "Pon un apodo a un Pokémon de tu equipo o cajas.",
-    target: 1,
-    reward: { kind: "coins", amount: 10, label: "10 ₽" },
-  },
-  {
     id: "am_final_evos",
     title: "Solo evoluciones finales",
     desc: "Ten un equipo activo de 6 formado solo por últimas evoluciones.",
@@ -15188,11 +15392,76 @@ const AUTO_MISSIONS_CATALOG = [
     reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
   },
   {
+    id: "am_shiny_coins",
+    title: "Caza Shiny (Monedas)",
+    desc: "Consigue un Pokémon shiny en tu equipo o cajas.",
+    target: 1,
+    reward: { kind: "coins", amount: 100, label: "100 ₽" },
+  },
+  {
     id: "am_shiny_revive",
     title: "Caza Shiny (Revivir)",
     desc: "Consigue un Pokémon shiny en tu equipo o cajas.",
     target: 1,
     reward: { kind: "shop", shopId: "revive_mon", amount: 1, label: "1× Revivir un Pokémon" },
+  },
+
+  // --- Tienda, Intercambios y Reto Diario ---
+  {
+    id: "am_first_shop",
+    title: "Primera compra en la Tienda",
+    desc: "Compra cualquier objeto en la Tienda de la sala.",
+    target: 1,
+    reward: { kind: "coins", amount: 50, label: "50 ₽" },
+    ctaAction: { subtab: "shop", pocket: "all", label: "🏪 Ir a la Tienda" },
+  },
+  {
+    id: "am_shop_battle",
+    title: "Compra un objeto de Batalla",
+    desc: "Compra un objeto competitivo en Tienda → Batalla (Restos, Vidasfera, Banda Focus o Pañuelo Elección).",
+    target: 1,
+    reward: { kind: "shop", shopId: "rarecandy_x5", amount: 1, label: "1× Caramelo Raro ×5" },
+    ctaAction: { subtab: "shop", pocket: "battle", highlightId: "leftovers_shop", label: "⚔️ Ver en Tienda" },
+  },
+  {
+    id: "am_shop_3",
+    title: "Arsenal en Marcha (3 compras)",
+    desc: "Realiza 3 compras en la Tienda para preparar tu equipo.",
+    target: 3,
+    reward: { kind: "shop", shopId: "leftovers_shop", amount: 1, label: "1× Restos" },
+    ctaAction: { subtab: "shop", pocket: "all", label: "🏪 Ir a la Tienda" },
+  },
+  {
+    id: "am_direct_trade",
+    title: "Intercambia con un compañero",
+    desc: "Completa un intercambio directo con otro miembro de la sala.",
+    target: 1,
+    reward: { kind: "shop", shopId: "extra_capture", amount: 1, label: "1× Captura extra" },
+    ctaAction: { subtab: "trades", tradeMode: "direct", label: "🤝 Ir a Intercambios" },
+  },
+  {
+    id: "am_mystery_trade",
+    title: "Primer Intercambio Misterioso",
+    desc: "Completa tu primer Intercambio Misterioso.",
+    target: 1,
+    reward: { kind: "coins", amount: 45, label: "45 ₽" },
+    ctaAction: { subtab: "trades", tradeMode: "mystery", label: "🎲 Ir a Misterioso" },
+  },
+  {
+    id: "am_donate_mon",
+    title: "Espíritu Generoso",
+    desc: "Dona un Pokémon a un compañero desde Intercambios → Donar.",
+    target: 1,
+    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
+    ctaAction: { subtab: "trades", tradeMode: "donate", label: "🎁 Ir a Donar" },
+  },
+  {
+    id: "am_daily_first",
+    title: "Mente Maestra (Reto Diario)",
+    desc: "Completa los 4 modos del Reto Diario (4/4) y reclama el premio.",
+    target: 1,
+    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
+    ctaAction: { subtab: "missions", missionsView: "daily", label: "🧩 Ir al Reto Diario" },
   },
 ];
 
@@ -15449,7 +15718,7 @@ function getEconomyItemSpriteUrl(itemOrId) {
  */
 function createDefaultEconomyConfig() {
   return {
-    initialCoins: 100,
+    initialCoins: 200,
     coinsPerBadge: 25,
     coinsPerLeague: 100,
     coinsPerDaily: 10,
@@ -15457,7 +15726,7 @@ function createDefaultEconomyConfig() {
     tokensPerBadge: 1,
     tradesUseTokens: true,
     mysteryPoolMode: "any", // "any" | "similar_bst" | "base_only"
-    rouletteExtraCost: 30,
+    rouletteExtraCost: 0, // Tiradas solo gratis (1/día) o por misión
     scratchCost: 20,
     scratchFreePerDay: 0,
     gachaCost: 20,
@@ -15471,6 +15740,7 @@ function createDefaultEconomyState() {
   const cfg = createDefaultEconomyConfig();
   return {
     coins: cfg.initialCoins,
+    starterGrant200Applied: true,
     tokens: { general: 2, direct: 1, mystery: 1 },
     bonusSpins: 0,
     scratchTickets: 0,
@@ -15490,6 +15760,7 @@ function createDefaultEconomyState() {
     badgeCleanStartDeaths: 0,
     cleanStreakCount: 0,
     cleanStreakClaimedCount: 0,
+    dailyCompletedCount: 0,
     autoMissionsClaimed: {},
     tradeStats: {
       directCompleted: 0,
@@ -15515,10 +15786,22 @@ function normalizeEconomyState(raw) {
   const base = createDefaultEconomyState();
   if (!raw || typeof raw !== "object") return base;
   const cfg = { ...base.config, ...(raw.config && typeof raw.config === "object" ? raw.config : {}) };
+  const rawHasCoins = raw.coins !== undefined && raw.coins !== null && Number.isFinite(Number(raw.coins));
+  const prevInit = Number(raw.config?.initialCoins);
+  const prevInitLow = !Number.isFinite(prevInit) || prevInit <= 100;
+  const needsStarterGrant = !raw.starterGrant200Applied;
+  let finalCoins = Math.max(0, rawHasCoins ? Number(raw.coins) : base.coins);
+  if (needsStarterGrant && rawHasCoins && prevInitLow) {
+    finalCoins += 100;
+  }
+  if (needsStarterGrant && prevInitLow) {
+    cfg.initialCoins = 200;
+  }
   const totalCaps = Math.max(10, Math.min(999, Number(raw.gachaPool?.total) || cfg.gachaTotalCapsules || 200));
   const remCaps = Math.max(0, Math.min(totalCaps, raw.gachaPool?.remaining ?? totalCaps));
   return {
-    coins: Math.max(0, Number.isFinite(Number(raw.coins)) ? Number(raw.coins) : base.coins),
+    coins: finalCoins,
+    starterGrant200Applied: true,
     tokens: {
       general: Math.max(0, Number(raw.tokens?.general) ?? base.tokens.general),
       direct: Math.max(0, Number(raw.tokens?.direct) ?? base.tokens.direct),
@@ -15553,6 +15836,14 @@ function normalizeEconomyState(raw) {
     badgeCleanStartDeaths: Math.max(0, Number(raw.badgeCleanStartDeaths) || 0),
     cleanStreakCount: Math.max(0, Number(raw.cleanStreakCount) || 0),
     cleanStreakClaimedCount: Math.max(0, Number(raw.cleanStreakClaimedCount) || 0),
+    dailyCompletedCount: Math.max(
+      0,
+      Number.isFinite(Number(raw.dailyCompletedCount))
+        ? Number(raw.dailyCompletedCount)
+        : raw.dailyChallenge?.claimed
+        ? 1
+        : 0
+    ),
     autoMissionsClaimed:
       raw.autoMissionsClaimed && typeof raw.autoMissionsClaimed === "object"
         ? { ...raw.autoMissionsClaimed }
@@ -15590,10 +15881,13 @@ function normalizeEconomyState(raw) {
   };
 }
 function getUtcDayKey(now = new Date()) {
-  return now.toISOString().slice(0, 10);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 function getUtcResetCountdown(now = new Date()) {
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0));
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
   const diffSec = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
   const h = String(Math.floor(diffSec / 3600)).padStart(2, "0");
   const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
@@ -15637,41 +15931,71 @@ function isFinalEvolution(sp) {
   if (!sp) return false;
   return !Array.isArray(sp.evos) || sp.evos.length === 0;
 }
+
+function _isCustomNick(mon, byId) {
+  const nick = String(mon?.nickname || "").trim();
+  if (!nick) return false;
+  const sp = byId.get(mon.speciesId);
+  return !sp || nick.toLowerCase() !== String(sp.name || "").toLowerCase();
+}
 function evaluateAutoMissions(locke, byId) {
   const eco = locke.economy || createDefaultEconomyState();
   const team = Array.isArray(locke.team) ? locke.team : [];
   const pc = Array.isArray(locke.pc) ? locke.pc : [];
   const living = [...team, ...pc];
+  const badgesCount = Array.isArray(locke.tracker?.badges) ? locke.tracker.badges.filter(Boolean).length : 0;
 
   const maxLevel = living.reduce((m, mon) => Math.max(m, Number(mon.level) || 0), 0);
-  const hasShiny = living.some((mon) => Boolean(mon.isShiny));
-  const hasNick = living.some((mon) => {
-    const nick = String(mon.nickname || "").trim();
-    if (!nick) return false;
+  const teamLv40Count = team.filter((mon) => (Number(mon.level) || 0) >= 40).length;
+  const hasBst550 = team.some((mon) => {
     const sp = byId.get(mon.speciesId);
-    return !sp || nick.toLowerCase() !== String(sp.name || "").toLowerCase();
+    return sp && (Number(sp.bst) || 0) >= 550;
   });
+  const hasShiny = living.some((mon) => Boolean(mon.isShiny));
+  const hasNick = living.some((mon) => _isCustomNick(mon, byId));
+  const teamNickCount = team.filter((mon) => _isCustomNick(mon, byId)).length;
+  const teamItemsCount = team.filter((mon) => {
+    const it = String(mon.item || "").trim().toLowerCase();
+    return Boolean(it && it !== "none" && it !== "ninguno" && it !== "0");
+  }).length;
 
-  // Equipo monotipo (máx Pokémon compartiendo 1 tipo)
+  // Tipos compartidos (monotipo) y diversidad de tipos en equipo activo
   let bestSharedType = 0;
+  const allTeamTypes = new Set();
   if (team.length > 0) {
     const typeCounts = new Map();
     for (const mon of team) {
       const sp = byId.get(mon.speciesId);
       const types = Array.isArray(mon.customTypes) && mon.customTypes.length > 0 ? mon.customTypes : sp?.types || [];
       for (const t of new Set(types)) {
+        if (!t) continue;
+        allTeamTypes.add(t);
         const c = (typeCounts.get(t) || 0) + 1;
         typeCounts.set(t, c);
         if (c > bestSharedType) bestSharedType = c;
       }
     }
   }
+  const teamDistinctTypes = allTeamTypes.size;
 
   // Solo evoluciones finales (cuenta cuántos del equipo activo son evolución final)
   const finalEvoCount = team.reduce((acc, mon) => {
     const sp = byId.get(mon.speciesId);
     return acc + (sp && isFinalEvolution(sp) ? 1 : 0);
   }, 0);
+
+  // Compras en Tienda (incluye bolsillo "battle")
+  const purchases = Array.isArray(eco.purchaseHistory) ? eco.purchaseHistory : [];
+  const battleNames = new Set(
+    SHOP_CATALOG.filter((it) => it.pocket === "battle").map((it) => String(it.name || "").toLowerCase())
+  );
+  const boughtBattleItem = purchases.some(
+    (h) => h && (h.pocket === "battle" || battleNames.has(String(h.itemName || "").toLowerCase()))
+  );
+  const dailyDoneCount = Math.max(
+    Number(eco.dailyCompletedCount) || 0,
+    eco.dailyChallenge?.claimed ? 1 : 0
+  );
 
   return AUTO_MISSIONS_CATALOG.map((mission) => {
     let current = 0;
@@ -15682,21 +16006,54 @@ function evaluateAutoMissions(locke, byId) {
     if (mission.id.startsWith("am_coll_")) {
       current = living.length;
       met = current >= mission.target;
+    } else if (mission.id === "am_team_full") {
+      current = team.length;
+      met = team.length >= 6;
+    } else if (mission.id.startsWith("am_badge_")) {
+      current = badgesCount;
+      met = badgesCount >= mission.target;
+    } else if (mission.id === "am_level_20" || mission.id === "am_level_35" || mission.id === "am_level_50" || mission.id === "am_level_65" || mission.id === "am_level_80") {
+      current = maxLevel;
+      met = maxLevel >= mission.target;
+    } else if (mission.id === "am_team_lv40") {
+      current = teamLv40Count;
+      met = teamLv40Count >= 6;
+    } else if (mission.id === "am_bst_550") {
+      current = hasBst550 ? 1 : 0;
+      met = hasBst550;
     } else if (mission.id === "am_monotype") {
       current = bestSharedType;
       met = team.length === 6 && bestSharedType >= 6;
+    } else if (mission.id === "am_team_diversity") {
+      current = teamDistinctTypes;
+      met = teamDistinctTypes >= 8;
+    } else if (mission.id === "am_team_items") {
+      current = teamItemsCount;
+      met = team.length === 6 && teamItemsCount >= 6;
+    } else if (mission.id === "am_team_nicknames") {
+      current = teamNickCount;
+      met = team.length === 6 && teamNickCount >= 6;
     } else if (mission.id === "am_shiny_coins" || mission.id === "am_shiny_revive") {
       current = hasShiny ? 1 : 0;
       met = hasShiny;
-    } else if (mission.id === "am_level_35") {
-      current = maxLevel;
-      met = maxLevel >= 35;
+    } else if (mission.id === "am_first_shop" || mission.id === "am_shop_3") {
+      current = purchases.length;
+      met = purchases.length >= mission.target;
+    } else if (mission.id === "am_shop_battle") {
+      current = boughtBattleItem ? 1 : 0;
+      met = boughtBattleItem;
     } else if (mission.id === "am_direct_trade") {
       current = eco.tradeStats.directCompleted;
       met = current >= 1;
     } else if (mission.id === "am_mystery_trade") {
       current = eco.tradeStats.mysteryCompleted;
       met = current >= 1;
+    } else if (mission.id === "am_donate_mon") {
+      current = eco.tradeStats.donationsSent;
+      met = current >= 1;
+    } else if (mission.id === "am_daily_first") {
+      current = dailyDoneCount;
+      met = dailyDoneCount >= 1;
     } else if (mission.id === "am_nickname") {
       current = hasNick ? 1 : 0;
       met = hasNick;
@@ -15721,6 +16078,200 @@ function evaluateAutoMissions(locke, byId) {
       claimedCount: mission.id === "am_clean_streak" ? eco.cleanStreakClaimedCount : claimed ? 1 : 0,
     };
   });
+}
+function buildRedemptionGuide(kind, payload = {}) {
+  const item = payload.item || null;
+  const itemName = item?.name || payload.itemName || "tu recompensa";
+  const amount = Number(payload.amount) || 0;
+  const source = payload.source || "";
+
+  if (kind === "mission_coins" || kind === "daily_coins" || kind === "league_coins") {
+    const target = payload.shopTarget || null;
+    return {
+      title: `💰 +${amount} ₽ añadidos a tu monedero`,
+      subtitle: payload.title || "Ya están listos para gastar.",
+      steps: [
+        "Tus monedas se han sumado automáticamente al saldo de tu barra superior.",
+        target
+          ? "Pulsa el botón de abajo para ir directo a la sección recomendada de la Tienda."
+          : "Entra en Locke → Tienda para comprar objetos competitivos, mentas, caramelos o megapiedras.",
+      ],
+      actions: [
+        target
+          ? {
+              label: target.label || "🏪 Ver en Tienda",
+              nav: { subtab: "shop", pocket: target.pocket || "all", highlightId: target.highlightId || "" },
+            }
+          : { label: "🏪 Ir a la Tienda", nav: { subtab: "shop", pocket: "all" } },
+      ],
+    };
+  }
+
+  if (kind === "mission_spins" || kind === "instant_spin") {
+    return {
+      title: `🎰 +${amount || 1} tirada(s) bonus de Ruleta`,
+      subtitle: "No caduca y se consume antes que la tirada gratis diaria.",
+      steps: [
+        "Ve a Locke → Minijuegos → Ruleta Diaria.",
+        "Pulsa «Girar Ruleta» para usar tu tirada dorada (recuerda que las tiradas no se compran; se resetea 1 gratis cada día a las 00:00).",
+      ],
+      actions: [{ label: "🎰 Ir a la Ruleta", nav: { subtab: "minigames" } }],
+    };
+  }
+
+  if (kind === "instant_item" || item?.action === "instant") {
+    if (item?.instant === "bonus_spin") {
+      return buildRedemptionGuide("instant_spin", { amount: 1 });
+    }
+    return {
+      title: `🎟️ ${itemName} activado`,
+      subtitle: source ? `Obtenido desde ${source}.` : "Ya sumado a tus tokens.",
+      steps: [
+        "Tu token se ha añadido automáticamente al contador de Intercambios.",
+        "Ve a Locke → Intercambios y elige Directo, Misterioso o Donar para gastarlo.",
+      ],
+      actions: [{ label: "🔄 Ir a Intercambios", nav: { subtab: "trades", tradeMode: "direct" } }],
+    };
+  }
+
+  if (kind === "shop_item" && item) {
+    const act = item.action || "bag";
+    if (act === "open_egg") {
+      return {
+        title: `🥚 ${itemName} guardado en tu Inventario`,
+        subtitle: "Eclosiónalo en la web cuando quieras.",
+        steps: [
+          "Abre Locke → Inventario.",
+          "Pulsa «Abrir» en el Huevo y dale 3 toques para revelar tu Pokémon legendario o singular sorpresa (Nv. 15).",
+          "Si juegas en Boundless Black 2, puedes añadir ese mismo Pokémon a tu partida desde Locke → Save → Editor BB2.",
+        ],
+        actions: [{ label: "🥚 Abrir en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "open_random" || act === "choose" || act === "open_tm") {
+      return {
+        title: `🎁 ${itemName} guardado en tu Inventario`,
+        subtitle: act === "choose" ? "Primero elige el objeto exacto que quieres." : "Primero ábrelo para revelar qué te ha tocado.",
+        steps: [
+          "Abre Locke → Inventario.",
+          act === "choose"
+            ? "Pulsa «Elegir» en el objeto y selecciona el premio que prefieras."
+            : "Pulsa «Abrir» en el objeto para revelar el premio aleatorio.",
+          "Después podrás inyectarlo en Boundless Black 2 (Launcher o Locke → Save) o aplicarlo en tu equipo.",
+        ],
+        actions: [{ label: "🎒 Abrir en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "mint" || act === "ability_capsule" || act === "ability_capsule_blind" || act === "ability_patch" || act === "ability_patch_blind") {
+      return {
+        title: `✨ ${itemName} listo en tu Inventario`,
+        subtitle: "Efecto directo sobre un Pokémon de tu Equipo o PC.",
+        steps: [
+          "Abre Locke → Inventario y pulsa «Aplicar» en el objeto.",
+          "Elige el Pokémon al que quieres cambiar la naturaleza o habilidad.",
+          item.bb2ItemId
+            ? "Si además lo quieres dentro de la mochila del juego BB2, ciérralo y usa PokéData Launcher → Inventario o Locke → Save → Inyectar en BB2."
+            : "Si juegas en emulador, recuerda aplicar ese mismo cambio en tu partida o en Locke → Save → Editor BB2.",
+        ],
+        actions: [{ label: "🎒 Aplicar en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "revive") {
+      return {
+        title: `💊 ${itemName} listo en tu Inventario`,
+        subtitle: "Rescata un Pokémon caído de tu Cementerio.",
+        steps: [
+          "Abre Locke → Inventario y pulsa «Revivir».",
+          "Elige el Pokémon del Cementerio para devolverlo a tu Equipo o PC.",
+          "Si juegas en emulador, sácalo también de tu caja de muertos del juego.",
+        ],
+        actions: [{ label: "🎒 Revivir en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (act === "extra_capture") {
+      return {
+        title: `📍 ${itemName} guardada en tu Inventario`,
+        subtitle: "Permiso extra para capturar en cualquier ruta.",
+        steps: [
+          "Realiza tu captura extra en el juego respetando las normas de tu Locke.",
+          "Cuando la hagas, abre Locke → Inventario y pulsa «Marcar usada» para dejar constancia de la ruta y el Pokémon.",
+        ],
+        actions: [{ label: "🎒 Ver en Inventario", nav: { subtab: "inventory" } }],
+      };
+    }
+    if (item.bb2ItemId) {
+      return {
+        title: `💾 ${itemName} guardado en tu Inventario`,
+        subtitle: "Cómo meterlo dentro de tu partida de Boundless Black 2:",
+        steps: [
+          "Opción rápida (Launcher): cierra el emulador, abre PokéData Launcher → Inventario, márcalo y pulsa «Canjear seleccionados».",
+          "Opción web: ve a Locke → Save, carga tu .sav/.dsv de 1 MB, vuelve a Locke → Inventario y pulsa «💾 Inyectar en BB2» (luego descarga el SAV re-sellado).",
+        ],
+        actions: [
+          { label: "🎒 Ir a Inventario", nav: { subtab: "inventory" } },
+          { label: "💾 Ir a Save", nav: { tab: "save" } },
+        ],
+      };
+    }
+    return {
+      title: `🎒 ${itemName} guardado en tu Inventario`,
+      subtitle: "Disponible para usar o marcar cuando lo canjees en tu partida.",
+      steps: [
+        "Abre Locke → Inventario para ver el objeto y su historial.",
+        "Aplícalo en tu emulador/partida y márcalo como usado cuando termines.",
+      ],
+      actions: [{ label: "🎒 Ir a Inventario", nav: { subtab: "inventory" } }],
+    };
+  }
+
+  if (kind === "inv_injected_bb2") {
+    return {
+      title: `💾 ${itemName} inyectado en tu save BB2`,
+      subtitle: "Solo falta guardar y reemplazar el archivo en tu emulador.",
+      steps: [
+        "Ve a Locke → Save → Editor Boundless Black 2 y pulsa «Archivo → Exportar SAV re-sellado».",
+        "Cierra DeSmuME / melonDS antes de copiar el nuevo .sav/.dsv en la carpeta Battery (conserva tu copia .bak).",
+      ],
+      actions: [{ label: "💾 Ir a Save (Exportar)", nav: { tab: "save" } }],
+    };
+  }
+
+  if (kind === "inv_opened" || kind === "inv_chosen") {
+    const canBb2 = Boolean(payload.bb2ItemId);
+    return {
+      title: `🎉 Premio listo: ${itemName}`,
+      subtitle: "Ya aparece revelado en tu Inventario.",
+      steps: canBb2
+        ? [
+            "Para pasarlo a Boundless Black 2: cierra el emulador y canjéalo desde PokéData Launcher → Inventario (o carga tu save en Locke → Save y pulsa «💾 Inyectar en BB2»).",
+            "Después vuelve a abrir el juego y lo tendrás en la mochila.",
+          ]
+        : [
+            "Si es una Menta o efecto directo, pulsa «Aplicar» en el propio objeto dentro de Inventario.",
+            "En cualquier otro caso, úsalo en tu partida y márcalo como usado al terminar.",
+          ],
+      actions: canBb2
+        ? [
+            { label: "🎒 Ver en Inventario", nav: { subtab: "inventory" } },
+            { label: "💾 Ir a Save", nav: { tab: "save" } },
+          ]
+        : [{ label: "🎒 Ver en Inventario", nav: { subtab: "inventory" } }],
+    };
+  }
+
+  if (kind === "inv_applied_mon" || kind === "inv_revived" || kind === "inv_egg") {
+    return {
+      title: `✅ ${payload.title || "Cambio aplicado"}`,
+      subtitle: payload.subtitle || "Actualizado en tu Equipo / PC.",
+      steps: [
+        "El cambio ya está reflejado en tu Equipo / PC de la web.",
+        "Si juegas en Boundless Black 2 o emulador, recuerda reflejar el mismo cambio en tu partida (o usando Locke → Save → Editor BB2).",
+      ],
+      actions: [{ label: "💾 Ir a Save", nav: { tab: "save" } }],
+    };
+  }
+
+  return null;
 }
 function getEconomyNotificationCount(locke, byId) {
   const eco = locke.economy;
@@ -17077,8 +17628,8 @@ function _ecoUiRenderWalletAndTabs(ctx, missionsRows) {
       <div class="eco-wallet-right">
         ${
           showCountdown
-            ? `<span class="meta-pill" title="Las tiradas gratis y el Reto Diario se reinician a las 00:00 UTC">
-                🕒 Reset UTC: <span id="eco-utc-countdown">${getUtcResetCountdown()}</span>
+            ? `<span class="meta-pill" title="La tirada gratis diaria de la Ruleta y el Reto Diario se reinician a las 00:00 (hora local)">
+                🕒 Reset 00:00: <span id="eco-utc-countdown">${getUtcResetCountdown()}</span>
               </span>`
             : ""
         }
@@ -17090,12 +17641,46 @@ function _ecoUiRenderWalletAndTabs(ctx, missionsRows) {
   `;
 }
 
+function _ecoUiRenderRedeemGuide(guide) {
+  if (!guide || !guide.title) return "";
+  const esc = _ecoUiEsc;
+  const steps = Array.isArray(guide.steps) ? guide.steps : [];
+  const actions = Array.isArray(guide.actions) ? guide.actions : [];
+  return `
+    <div class="eco-redeem-guide-card" role="status" aria-live="polite">
+      <div class="eco-redeem-guide-head">
+        <div>
+          <strong>${esc(guide.title)}</strong>
+          ${guide.subtitle ? `<div class="dd-sub">${esc(guide.subtitle)}</div>` : ""}
+        </div>
+        <button type="button" class="mini-btn" id="btn-eco-close-guide" aria-label="Cerrar guía de canje">✕ Entendido</button>
+      </div>
+      ${
+        steps.length > 0
+          ? `<ol class="eco-redeem-guide-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
+          : ""
+      }
+      ${
+        actions.length > 0
+          ? `<div class="eco-redeem-guide-actions">${actions
+              .map(
+                (a, idx) =>
+                  `<button type="button" class="btn ${idx === 0 ? "btn-primary" : "btn-ghost"} btn-sm" data-eco-guide-nav="${idx}">${esc(a.label)}</button>`
+              )
+              .join("")}</div>`
+          : ""
+      }
+    </div>
+  `;
+}
+
 function _ecoUiRenderShop(ctx) {
   const esc = _ecoUiEsc;
   const eco = ctx.locke.economy;
   const cfg = eco.config;
   const q = (ctx.shopQuery || "").trim().toLowerCase();
   const filtered = SHOP_CATALOG.filter((it) => {
+    if (it.hiddenInShop) return false;
     const matchPocket = ctx.shopPocket === "all" || it.pocket === ctx.shopPocket;
     const matchQ = !q || it.name.toLowerCase().includes(q) || (it.desc || "").toLowerCase().includes(q);
     return matchPocket && matchQ;
@@ -17123,8 +17708,9 @@ function _ecoUiRenderShop(ctx) {
             if (it.webOnly) tags.push(`<span class="eco-tag is-web">Solo Web</span>`);
             const showEye = Boolean(it.previewPool) && it.id !== "random_egg";
 
+            const isHi = Boolean(ctx.shopHighlightId && ctx.shopHighlightId === it.id);
             return `
-              <article class="shop-card">
+              <article class="shop-card${isHi ? " is-shop-highlight" : ""}" data-shop-card="${esc(it.id)}">
                 <div class="shop-card-head">
                   ${_ecoUiRenderItemThumb(it, it.pocket)}
                   <div class="shop-card-title-wrap">
@@ -17191,7 +17777,6 @@ function _ecoUiRenderShop(ctx) {
           <label class="ib-field"><span>₽ Reto Diario (4/4)</span><input type="number" class="text-input" data-eco-cfg="coinsPerDaily" min="0" max="500" value="${cfg.coinsPerDaily}" /></label>
           <label class="ib-field"><span>₽ por tirar carta</span><input type="number" class="text-input" data-eco-cfg="coinsPerCard" min="0" max="200" value="${cfg.coinsPerCard}" /></label>
           <label class="ib-field"><span>Tokens por medalla</span><input type="number" class="text-input" data-eco-cfg="tokensPerBadge" min="0" max="10" value="${cfg.tokensPerBadge}" /></label>
-          <label class="ib-field"><span>Coste tirada extra Ruleta</span><input type="number" class="text-input" data-eco-cfg="rouletteExtraCost" min="0" max="500" value="${cfg.rouletteExtraCost}" /></label>
           <label class="ib-field"><span>Coste Rasca y Gana</span><input type="number" class="text-input" data-eco-cfg="scratchCost" min="0" max="500" value="${cfg.scratchCost}" /></label>
           <label class="ib-field"><span>Coste Gachapón</span><input type="number" class="text-input" data-eco-cfg="gachaCost" min="0" max="500" value="${cfg.gachaCost}" /></label>
           <label class="ib-field"><span>Letras para fusionar (N→1)</span><input type="number" class="text-input" data-eco-cfg="gachaFusionRatio" min="2" max="10" value="${cfg.gachaFusionRatio}" /></label>
@@ -17417,14 +18002,13 @@ function _ecoUiRenderMinigames(ctx) {
   const day = getUtcDayKey();
 
   const hasFreeSpin = eco.daily.lastFreeSpinDay !== day;
+  const canSpin = eco.bonusSpins > 0 || hasFreeSpin;
   const spinStatus =
     eco.bonusSpins > 0
-      ? { cls: "is-bonus", text: `🟡 Tirada bonus (${eco.bonusSpins}) — se consume antes que la gratis` }
+      ? { cls: "is-bonus", text: `🟡 ${eco.bonusSpins} tirada(s) bonus${hasFreeSpin ? " + 1 gratis hoy" : ""}` }
       : hasFreeSpin
-      ? { cls: "is-free", text: "🟢 Tirada gratis diaria disponible" }
-      : eco.coins >= cfg.rouletteExtraCost
-      ? { cls: "is-paid", text: `🟡 Tirada extra: ₽ ${cfg.rouletteExtraCost}` }
-      : { cls: "is-empty", text: `⚪ Sin tiradas hoy (extra cuesta ₽ ${cfg.rouletteExtraCost})` };
+      ? { cls: "is-free", text: "🟢 1 tirada gratis hoy (reset 00:00)" }
+      : { cls: "is-empty", text: "⏳ Sin tiradas hoy · Reset a las 00:00" };
 
   const reelItems = ctx.rouletteReel || ROULETTE_PRIZES;
   const reelHtml = reelItems
@@ -17496,7 +18080,7 @@ function _ecoUiRenderMinigames(ctx) {
         <div class="card-header">
           <div>
             <h2 class="card-title">🎰 Ruleta Diaria (Estilo CS:GO)</h2>
-            <p class="card-desc">1 tirada gratis diaria por sala + tiradas bonus doradas. Reseteo a las 00:00 UTC.</p>
+            <p class="card-desc">1 tirada gratis cada día (reset a las 00:00) + tiradas bonus de Misiones. No se pueden comprar tiradas.</p>
           </div>
           <span class="meta-pill eco-spin-dot ${spinStatus.cls}">${spinStatus.text}</span>
         </div>
@@ -17507,9 +18091,14 @@ function _ecoUiRenderMinigames(ctx) {
           </div>
         </div>
         <div class="eco-mg-actions">
-          <button type="button" class="btn btn-primary" id="btn-eco-spin-roulette" ${ctx.rouletteSpinning ? "disabled" : ""}>
-            ${ctx.rouletteSpinning ? "Girando…" : "🎰 Girar Ruleta"}
+          <button type="button" class="btn btn-primary" id="btn-eco-spin-roulette" ${ctx.rouletteSpinning || !canSpin ? "disabled" : ""}>
+            ${ctx.rouletteSpinning ? "Girando…" : canSpin ? "🎰 Girar Ruleta" : "⏳ Sin tiradas hoy (00:00)"}
           </button>
+          ${
+            !canSpin && !ctx.rouletteSpinning
+              ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-eco-goto-missions">🎯 Ganar tiradas en Misiones</button>`
+              : ""
+          }
           ${ctx.lastRouletteResult ? `<span class="eco-result-banner is-win">🎉 Premio: <strong>${esc(ctx.lastRouletteResult)}</strong></span>` : ""}
         </div>
         <details class="fb-guide" style="margin-top:10px">
@@ -17744,7 +18333,11 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
                     <strong>${esc(m.title)}</strong>
                     ${m.repeatable ? `<span class="eco-tag">Repetible</span>` : ""}
                   </div>
-                  <span class="mission-pts-pill">🎁 ${esc(m.reward.label)}</span>
+                  ${
+                    m.reward.shopId
+                      ? `<button type="button" class="mission-pts-pill is-clickable" data-eco-mission-shop="${esc(m.reward.shopId)}" title="Ver este objeto en la Tienda">🎁 ${esc(m.reward.label)} ↗</button>`
+                      : `<span class="mission-pts-pill">🎁 ${esc(m.reward.label)}</span>`
+                  }
                 </div>
                 <p class="auto-mission-desc">${esc(m.desc)}</p>
                 <div class="auto-mission-foot">
@@ -17760,6 +18353,8 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
                         ? `<button type="button" class="btn btn-primary btn-sm" data-eco-claim-mission="${esc(m.id)}">🎁 Canjear</button>`
                         : r.claimed
                         ? `<span class="meta-pill guide-active-pill">✓ Hecha</span>`
+                        : m.ctaAction
+                        ? `<button type="button" class="mini-btn" data-eco-mission-cta="${esc(m.id)}">${esc(m.ctaAction.label)}</button>`
                         : ""
                     }
                   </div>
@@ -18180,8 +18775,21 @@ function renderEconomyHub(container, ctx) {
   else if (ctx.subtab === "missions") bodyHtml = _ecoUiRenderMissionsAndDaily(ctx, missionsRows);
   else if (ctx.subtab === "trades") bodyHtml = _ecoUiRenderTrades(ctx);
 
-  container.innerHTML = _ecoUiRenderWalletAndTabs(ctx, missionsRows) + bodyHtml;
+  container.innerHTML =
+    _ecoUiRenderWalletAndTabs(ctx, missionsRows) +
+    _ecoUiRenderRedeemGuide(ctx.redeemGuide) +
+    bodyHtml;
   _ecoUiAttachSprites(container, ctx.byId, ctx.attachSprite);
+
+  // Redeem guide handlers
+  container.querySelector("#btn-eco-close-guide")?.addEventListener("click", () => ctx.onCloseRedeemGuide?.());
+  container.querySelectorAll("[data-eco-guide-nav]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.ecoGuideNav);
+      const act = ctx.redeemGuide?.actions?.[idx];
+      if (act?.nav) ctx.onGuideNavigate?.(act.nav);
+    });
+  });
 
   // Shop handlers
   container.querySelectorAll("[data-eco-pocket]").forEach((btn) => {
@@ -18223,6 +18831,9 @@ function renderEconomyHub(container, ctx) {
 
   // Minigames handlers
   container.querySelector("#btn-eco-spin-roulette")?.addEventListener("click", () => ctx.onSpinRoulette?.());
+  container.querySelector("#btn-eco-goto-missions")?.addEventListener("click", () => {
+    ctx.onGuideNavigate?.({ subtab: "missions", missionsView: "missions", missionsFilter: "pending" });
+  });
   container.querySelector("#btn-eco-buy-scratch")?.addEventListener("click", () => {
     const qty = Math.max(1, Math.min(99, Number(container.querySelector("#eco-scratch-qty")?.value) || 1));
     ctx.onBuyScratch?.(qty);
@@ -18251,6 +18862,15 @@ function renderEconomyHub(container, ctx) {
   container.querySelector("#chk-eco-show-completed")?.addEventListener("change", (e) => ctx.onToggleCompletedMissions?.(e.target.checked));
   container.querySelectorAll("[data-eco-claim-mission]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onClaimMission?.(btn.dataset.ecoClaimMission));
+  });
+  container.querySelectorAll("[data-eco-mission-cta]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const row = missionsRows.find((r) => r.mission.id === btn.dataset.ecoMissionCta);
+      if (row?.mission?.ctaAction) ctx.onGuideNavigate?.(row.mission.ctaAction);
+    });
+  });
+  container.querySelectorAll("[data-eco-mission-shop]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onJumpToShopItem?.(btn.dataset.ecoMissionShop));
   });
   container.querySelectorAll("[data-eco-daily-mode]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onDailyMode?.(btn.dataset.ecoDailyMode));
@@ -23800,6 +24420,9 @@ const state = {
   ecoShowCompletedMissions: false,
   ecoMissionsView: "missions",
   ecoMissionsFilter: "pending",
+  ecoRedeemGuide: null,
+  ecoShopHighlightId: "",
+  ecoShopHighlightTimer: null,
   ecoDailyMode: "classic",
   ecoPixelColor: true,
   ecoDailyPokedexClue: "",
@@ -25937,9 +26560,17 @@ function handleSaveBuffer(arrayBuffer, fileName = "save.sav", isAutoSync = false
   try {
     const rawU8 = new Uint8Array(arrayBuffer);
     const isBb2 = isBoundlessBlack2Buffer(rawU8);
+    const prevReadyIds = new Set(
+      evaluateAutoMissions(state.locke, state.byId).filter((r) => r.claimable).map((r) => r.mission.id)
+    );
     const parsed = parseSaveBinary(arrayBuffer, getSaveParserContext());
     state.lastParsedSave = parsed;
     applyParsedSaveToState(parsed, true);
+
+    const afterMissionRows = evaluateAutoMissions(state.locke, state.byId);
+    const readyMissionRows = afterMissionRows.filter((r) => r.claimable);
+    const newlyUnlockedCount = readyMissionRows.filter((r) => !prevReadyIds.has(r.mission.id)).length;
+    const completedMissionCount = afterMissionRows.filter((r) => r.claimed || r.claimable).length;
 
     if (isBb2) {
       state.bb2.save = new Bb2SaveFile(rawU8, fileName);
@@ -25976,6 +26607,10 @@ function handleSaveBuffer(arrayBuffer, fileName = "save.sav", isAutoSync = false
       <div><strong>✅ Save cargado:</strong> ${escapeHtml(fileName)} · <strong>${escapeHtml(parsed.gameName)}</strong> ${isBb2 ? (parsed.sealOk ? '<span class="meta-pill bb2-pill-ok">✅ Sello SHA-256</span>' : '<span class="meta-pill bb2-pill-warn">⚠️ Sello SHA-256</span>') : ""}</div>
       <div class="dd-sub">Entrenador: <strong>${escapeHtml(parsed.trainerName)}</strong> · Medallas: <strong>${parsed.badgeCount}/8</strong>${isBb2 ? ` · Dinero: <strong>${Number(parsed.money || 0).toLocaleString("es-ES")} ₽</strong> · PB: <strong>${parsed.bp || 0}</strong>` : ""}</div>
       <div class="dd-sub">Importados: <strong>${parsed.party.length}</strong> en Equipo · <strong>${parsed.pc.length}</strong> en PC · <strong>${parsed.graveyard.length}</strong> en Cementerio (overrides de Randomizer conservados).</div>
+      <div class="save-missions-banner">
+        <span>🎯 <strong>Misiones actualizadas automáticamente:</strong> ${readyMissionRows.length} lista(s) para canjear · ${completedMissionCount}/${afterMissionRows.length} completadas</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-save-goto-missions">🎯 ${readyMissionRows.length > 0 ? `Canjear (${readyMissionRows.length})` : "Ver Misiones"}</button>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         ${isBb2 ? '<button type="button" class="btn btn-primary btn-sm" id="btn-save-goto-bb2">🛠️ Abrir Editor Boundless Black 2</button>' : ""}
         <button type="button" class="btn btn-primary btn-sm" id="btn-save-export-txt">📄 Generar .txt (Showdown)</button>
@@ -25992,6 +26627,16 @@ function handleSaveBuffer(arrayBuffer, fileName = "save.sav", isAutoSync = false
     $("btn-save-goto-bb2")?.addEventListener("click", () => {
       $("bb2-editor-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+    $("btn-save-goto-missions")?.addEventListener("click", () => {
+      navigateEconomyAction({
+        subtab: "missions",
+        missionsView: "missions",
+        missionsFilter: readyMissionRows.length > 0 ? "ready" : "pending",
+      });
+    });
+    if (newlyUnlockedCount > 0) {
+      showUiToast(`🎯 ¡${newlyUnlockedCount} misión(es) nueva(s) lista(s) para canjear!`, "success", 3800);
+    }
 
     $("btn-save-export-txt").addEventListener("click", () => {
       exportTeamTxtAction({
@@ -26146,6 +26791,7 @@ function bindSaveAutoSyncControls() {
         if (state.activeTab === "dashboard") renderDashboardTab();
         else if (state.activeTab === "team") renderTeamTab();
         else if (state.activeTab === "tracker") renderTrackerTab();
+        else if (state.activeTab === "economy" && !state.ecoRouletteSpinning) renderEconomyTab();
         showUiToast(`🔄 Save sincronizado (${fileName})`, "success");
       },
       onStateChange: (info) => {
@@ -26409,6 +27055,54 @@ function awardShopItemToInventory(shopItem, sourceLabel = "Tienda") {
   eco.inventory.push(createInventoryEntryFromShopItem(shopItem));
 }
 
+function navigateEconomyAction(nav) {
+  if (!nav) return;
+  if (nav.tab === "save") {
+    switchTab("save");
+    return;
+  }
+  if (nav.subtab) {
+    state.ecoSubtab = nav.subtab;
+  }
+  if (nav.missionsView) {
+    state.ecoMissionsView = nav.missionsView;
+  }
+  if (nav.missionsFilter) {
+    state.ecoMissionsFilter = nav.missionsFilter;
+    state.ecoShowCompletedMissions = nav.missionsFilter === "all";
+  }
+  if (nav.tradeMode) {
+    state.ecoTradeMode = nav.tradeMode;
+  }
+  if (nav.subtab === "shop") {
+    state.ecoShopPocket = nav.pocket || "all";
+    if (nav.query !== undefined) state.ecoShopQuery = nav.query;
+    state.ecoShopHighlightId = nav.highlightId || "";
+    if (state.ecoShopHighlightTimer) clearTimeout(state.ecoShopHighlightTimer);
+    if (state.ecoShopHighlightId) {
+      state.ecoShopHighlightTimer = setTimeout(() => {
+        state.ecoShopHighlightId = "";
+        document.querySelectorAll(".shop-card.is-shop-highlight").forEach((el) => {
+          el.classList.remove("is-shop-highlight");
+        });
+      }, 3600);
+    }
+  }
+  state.ecoActiveInvPicker = null;
+  if (state.activeTab !== "economy") {
+    switchTab("economy");
+  } else {
+    syncSubnavActiveState();
+    renderEconomyTab();
+  }
+  if (nav.subtab === "shop" && nav.highlightId) {
+    requestAnimationFrame(() => {
+      const targetEl = document.querySelector(`[data-shop-card="${nav.highlightId}"]`);
+      if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+}
+
 function renderEconomyTab() {
   const root = $("economy-root");
   if (!root) return;
@@ -26456,6 +27150,8 @@ function renderEconomyTab() {
     subtab: state.ecoSubtab,
     shopPocket: state.ecoShopPocket,
     shopQuery: state.ecoShopQuery,
+    shopHighlightId: state.ecoShopHighlightId,
+    redeemGuide: state.ecoRedeemGuide,
     showHistory: state.ecoShowHistory,
     showConfig: state.ecoShowConfig,
     showUsedInv: state.ecoShowUsedInv,
@@ -26478,6 +27174,21 @@ function renderEconomyTab() {
     activeInvPicker: state.ecoActiveInvPicker,
     attachSpeciesPicker: attachEcoSpeciesAutocomplete,
 
+    onCloseRedeemGuide: () => {
+      state.ecoRedeemGuide = null;
+      renderEconomyTab();
+    },
+    onGuideNavigate: (nav) => {
+      navigateEconomyAction(nav);
+    },
+    onJumpToShopItem: (shopId) => {
+      const it = getShopItemById(shopId);
+      if (!it || it.hiddenInShop) {
+        navigateEconomyAction({ subtab: "shop", pocket: "all" });
+        return;
+      }
+      navigateEconomyAction({ subtab: "shop", pocket: it.pocket || "all", query: "", highlightId: it.id });
+    },
     onSubtab: (st) => {
       state.ecoSubtab = st;
       state.ecoActiveInvPicker = null;
@@ -26536,7 +27247,7 @@ function renderEconomyTab() {
     },
     onBuyItem: (shopId) => {
       const it = getShopItemById(shopId);
-      if (!it) return;
+      if (!it || it.hiddenInShop) return;
       if (it.pocket === "key" && eco.inventory.some((x) => !x.used && x.itemId === it.id)) {
         showUiToast(`Ya tienes ${it.name} en tu inventario.`, "warn");
         return;
@@ -26546,9 +27257,20 @@ function renderEconomyTab() {
         return;
       }
       eco.coins -= it.price;
-      eco.purchaseHistory.unshift({ player: myActor, itemName: it.name, price: it.price, at: Date.now() });
+      eco.purchaseHistory.unshift({
+        player: myActor,
+        itemId: it.id,
+        pocket: it.pocket,
+        itemName: it.name,
+        price: it.price,
+        at: Date.now(),
+      });
       if (eco.purchaseHistory.length > 100) eco.purchaseHistory = eco.purchaseHistory.slice(0, 100);
       awardShopItemToInventory(it, "Tienda");
+      state.ecoRedeemGuide = buildRedemptionGuide(it.instant ? "instant_item" : "shop_item", {
+        item: it,
+        source: "Tienda",
+      });
       persistAndRefreshMeta();
       syncEconomySharedToRoom();
       renderEconomyTab();
@@ -26582,6 +27304,10 @@ function renderEconomyTab() {
           entry.natureId = picked.natureId;
         }
         pushEcoInvHistory(`Abriste ${entry.name}: salió ${picked.name}.`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_opened", {
+          itemName: picked.name,
+          bb2ItemId: picked.bb2ItemId || null,
+        });
         persistAndRefreshMeta();
         renderEconomyTab();
         showUiToast(`🎉 ¡Salió ${picked.name}!`, "success");
@@ -26607,6 +27333,7 @@ function renderEconomyTab() {
           entry.usedNote = "Inyectado en BB2";
           pushEcoInvHistory(`Canjeado en Save BB2: ${entry.name} (×${entry.qty || 1}).`);
           bb2PushChange?.(`Tienda → +${entry.qty || 1} ${entry.name}`);
+          state.ecoRedeemGuide = buildRedemptionGuide("inv_injected_bb2", { itemName: entry.name });
           persistAndRefreshMeta();
           renderEconomyTab();
           showUiToast(`💾 ${entry.name} añadido a la mochila BB2 (recuerda descargar el save re-sellado).`, "success", 3800);
@@ -26651,6 +27378,10 @@ function renderEconomyTab() {
         entry.usedNote = `Eclosionó ${st.species.name}`;
       }
       pushEcoInvHistory(`Huevo aleatorio eclosionó en ${st.species.name}.`);
+      state.ecoRedeemGuide = buildRedemptionGuide("inv_egg", {
+        title: `🐣 ¡Eclosionó ${st.species.name}!`,
+        subtitle: "Añadido a tu Equipo / PC (Nv. 15).",
+      });
       state.ecoEggCrackState = null;
       persistAndRefreshMeta();
       renderEconomyTab();
@@ -26670,6 +27401,10 @@ function renderEconomyTab() {
           entry.natureId = found.natureId;
         }
         pushEcoInvHistory(`Elegiste ${valLabel} en ${entry.name}.`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_chosen", {
+          itemName: valLabel,
+          bb2ItemId: found?.bb2ItemId || null,
+        });
       }
       state.ecoActiveInvPicker = null;
       persistAndRefreshMeta();
@@ -26693,6 +27428,10 @@ function renderEconomyTab() {
         entry.used = true;
         entry.usedNote = `Revivió a ${sp?.name || mon.speciesId}`;
         pushEcoInvHistory(`Reviviste a ${mon.nickname || sp?.name || mon.speciesId}.`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_revived", {
+          title: `✨ ${mon.nickname || sp?.name || mon.speciesId} revivido`,
+          subtitle: "Ha vuelto del Cementerio a tu Equipo / PC.",
+        });
         showUiToast(`✨ ¡${mon.nickname || sp?.name || mon.speciesId} volvió del Cementerio!`, "success");
       } else {
         const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
@@ -26736,6 +27475,10 @@ function renderEconomyTab() {
         }
         entry.used = true;
         pushEcoInvHistory(`Aplicaste ${entry.name} a ${mon.nickname || sp?.name || mon.speciesId} (${entry.usedNote}).`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_applied_mon", {
+          title: `✨ ${entry.name} aplicado a ${mon.nickname || sp?.name || mon.speciesId}`,
+          subtitle: entry.usedNote,
+        });
         showUiToast(`✨ ${entry.usedNote}`, "success");
       }
       state.ecoActiveInvPicker = null;
@@ -26751,10 +27494,8 @@ function renderEconomyTab() {
         eco.bonusSpins -= 1;
       } else if (eco.daily.lastFreeSpinDay !== curDay) {
         eco.daily.lastFreeSpinDay = curDay;
-      } else if (eco.coins >= eco.config.rouletteExtraCost) {
-        eco.coins -= eco.config.rouletteExtraCost;
       } else {
-        showUiToast("No tienes tiradas ni suficientes ₽.", "warn");
+        showUiToast("Sin tiradas hoy. Se resetea 1 gratis a las 00:00 o gana más en Misiones.", "warn", 3400);
         return;
       }
       const winner = rollRoulettePrize();
@@ -26928,12 +27669,26 @@ function renderEconomyTab() {
       const row = evaluateAutoMissions(state.locke, state.byId).find((r) => r.mission.id === missionId);
       if (!row || !row.claimable) return;
       const rw = row.mission.reward;
-      if (rw.kind === "coins") eco.coins += rw.amount;
-      else if (rw.kind === "spins") eco.bonusSpins += rw.amount;
-      else if (rw.kind === "shop") {
+      if (rw.kind === "coins") {
+        eco.coins += rw.amount;
+        state.ecoRedeemGuide = buildRedemptionGuide("mission_coins", {
+          amount: rw.amount,
+          title: `Misión completada: ${row.mission.title}`,
+          shopTarget: row.mission.shopTarget || null,
+        });
+      } else if (rw.kind === "spins") {
+        eco.bonusSpins += rw.amount;
+        state.ecoRedeemGuide = buildRedemptionGuide("mission_spins", {
+          amount: rw.amount,
+        });
+      } else if (rw.kind === "shop") {
         const it = getShopItemById(rw.shopId);
         if (it) {
           for (let i = 0; i < (rw.amount || 1); i++) awardShopItemToInventory(it, `Misión: ${row.mission.title}`);
+          state.ecoRedeemGuide = buildRedemptionGuide(it.instant ? "instant_item" : "shop_item", {
+            item: it,
+            source: `Misión: ${row.mission.title}`,
+          });
         }
       }
       if (missionId === "am_clean_streak") {
@@ -26971,8 +27726,13 @@ function renderEconomyTab() {
       const allSolved = ["classic", "pixel", "pokedex", "silhouette"].every((k) => dc.modes[k]?.solved);
       if (!allSolved || dc.claimed) return;
       dc.claimed = true;
+      eco.dailyCompletedCount = (Number(eco.dailyCompletedCount) || 0) + 1;
       const reward = Number(eco.config.coinsPerDaily) || 10;
       eco.coins += reward;
+      state.ecoRedeemGuide = buildRedemptionGuide("daily_coins", {
+        amount: reward,
+        title: "Reto Diario 4/4 completado",
+      });
       recordLockeEvent("mission", "Completó el Reto Diario (4/4)", `+₽ ${reward}`);
       persistAndRefreshMeta();
       renderEconomyTab();
@@ -26984,6 +27744,10 @@ function renderEconomyTab() {
       if (badgeCnt < 8 || eco.leagueRewarded || reward <= 0) return;
       eco.leagueRewarded = true;
       eco.coins += reward;
+      state.ecoRedeemGuide = buildRedemptionGuide("league_coins", {
+        amount: reward,
+        title: "¡Liga Pokémon completada (8/8 medallas)!",
+      });
       recordLockeEvent("badge", "¡Completó las 8 medallas de la Liga Pokémon!", `+₽ ${reward}`);
       persistAndRefreshMeta();
       renderEconomyTab();
@@ -27159,7 +27923,13 @@ function settlePendingRoulette() {
   state.ecoRouletteSpinning = false;
   state.ecoLastRouletteResult = winner.name;
   const shopItem = getShopItemById(winner.shopId);
-  if (shopItem) awardShopItemToInventory(shopItem, "Ruleta Diaria");
+  if (shopItem) {
+    awardShopItemToInventory(shopItem, "Ruleta Diaria");
+    state.ecoRedeemGuide = buildRedemptionGuide(shopItem.instant ? "instant_item" : "shop_item", {
+      item: shopItem,
+      source: "Ruleta Diaria",
+    });
+  }
   persistAndRefreshMeta();
   if (state.activeTab === "economy") renderEconomyTab();
   showUiToast(`🎰 ¡Ganaste ${winner.name}!`, "success", 3400);
@@ -29080,6 +29850,7 @@ function applyRemoteSelfPlayerState(remotePl) {
   if (remotePl.economy && typeof remotePl.economy === "object") {
     state.locke.economy = normalizeEconomyState(remotePl.economy);
   }
+  const newReadyMissions = evaluateAutoMissions(state.locke, state.byId).filter((r) => r.claimable).length;
   saveLockeState(state.locke, { bumpTimestamp: false });
   refreshMetaBadgesUi();
 
@@ -29092,11 +29863,12 @@ function applyRemoteSelfPlayerState(remotePl) {
   else if (state.activeTab === "social") renderSocialTab();
   else if (state.activeTab === "arena") renderArenaTeambuilder();
 
-  const msg =
+  const baseMsg =
     remotePl.syncSource === "launcher"
       ? "☁️ Sincronizado desde PokeData Launcher"
       : "☁️ Progreso más reciente cargado desde la nube";
-  showUiToast(msg, "success", 3200);
+  const msg = newReadyMissions > 0 ? `${baseMsg} · 🎯 ${newReadyMissions} misión(es) lista(s)` : baseMsg;
+  showUiToast(msg, "success", 3600);
   return true;
 }
 

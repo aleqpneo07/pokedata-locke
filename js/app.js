@@ -132,6 +132,7 @@ import {
   rollMysteryTradeMon,
   pickRandomEggSpecies,
   evaluateAutoMissions,
+  buildRedemptionGuide,
 } from "./services/economyService.js";
 import { renderEconomyHub } from "./modules/economyView.js";
 import { renderHomeView, renderChangelogView, fetchLatestLauncherRelease } from "./modules/homeAndChangelogView.js";
@@ -249,6 +250,9 @@ const state = {
   ecoShowCompletedMissions: false,
   ecoMissionsView: "missions",
   ecoMissionsFilter: "pending",
+  ecoRedeemGuide: null,
+  ecoShopHighlightId: "",
+  ecoShopHighlightTimer: null,
   ecoDailyMode: "classic",
   ecoPixelColor: true,
   ecoDailyPokedexClue: "",
@@ -2386,9 +2390,17 @@ function handleSaveBuffer(arrayBuffer, fileName = "save.sav", isAutoSync = false
   try {
     const rawU8 = new Uint8Array(arrayBuffer);
     const isBb2 = isBoundlessBlack2Buffer(rawU8);
+    const prevReadyIds = new Set(
+      evaluateAutoMissions(state.locke, state.byId).filter((r) => r.claimable).map((r) => r.mission.id)
+    );
     const parsed = parseSaveBinary(arrayBuffer, getSaveParserContext());
     state.lastParsedSave = parsed;
     applyParsedSaveToState(parsed, true);
+
+    const afterMissionRows = evaluateAutoMissions(state.locke, state.byId);
+    const readyMissionRows = afterMissionRows.filter((r) => r.claimable);
+    const newlyUnlockedCount = readyMissionRows.filter((r) => !prevReadyIds.has(r.mission.id)).length;
+    const completedMissionCount = afterMissionRows.filter((r) => r.claimed || r.claimable).length;
 
     if (isBb2) {
       state.bb2.save = new Bb2SaveFile(rawU8, fileName);
@@ -2425,6 +2437,10 @@ function handleSaveBuffer(arrayBuffer, fileName = "save.sav", isAutoSync = false
       <div><strong>✅ Save cargado:</strong> ${escapeHtml(fileName)} · <strong>${escapeHtml(parsed.gameName)}</strong> ${isBb2 ? (parsed.sealOk ? '<span class="meta-pill bb2-pill-ok">✅ Sello SHA-256</span>' : '<span class="meta-pill bb2-pill-warn">⚠️ Sello SHA-256</span>') : ""}</div>
       <div class="dd-sub">Entrenador: <strong>${escapeHtml(parsed.trainerName)}</strong> · Medallas: <strong>${parsed.badgeCount}/8</strong>${isBb2 ? ` · Dinero: <strong>${Number(parsed.money || 0).toLocaleString("es-ES")} ₽</strong> · PB: <strong>${parsed.bp || 0}</strong>` : ""}</div>
       <div class="dd-sub">Importados: <strong>${parsed.party.length}</strong> en Equipo · <strong>${parsed.pc.length}</strong> en PC · <strong>${parsed.graveyard.length}</strong> en Cementerio (overrides de Randomizer conservados).</div>
+      <div class="save-missions-banner">
+        <span>🎯 <strong>Misiones actualizadas automáticamente:</strong> ${readyMissionRows.length} lista(s) para canjear · ${completedMissionCount}/${afterMissionRows.length} completadas</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-save-goto-missions">🎯 ${readyMissionRows.length > 0 ? `Canjear (${readyMissionRows.length})` : "Ver Misiones"}</button>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         ${isBb2 ? '<button type="button" class="btn btn-primary btn-sm" id="btn-save-goto-bb2">🛠️ Abrir Editor Boundless Black 2</button>' : ""}
         <button type="button" class="btn btn-primary btn-sm" id="btn-save-export-txt">📄 Generar .txt (Showdown)</button>
@@ -2441,6 +2457,16 @@ function handleSaveBuffer(arrayBuffer, fileName = "save.sav", isAutoSync = false
     $("btn-save-goto-bb2")?.addEventListener("click", () => {
       $("bb2-editor-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+    $("btn-save-goto-missions")?.addEventListener("click", () => {
+      navigateEconomyAction({
+        subtab: "missions",
+        missionsView: "missions",
+        missionsFilter: readyMissionRows.length > 0 ? "ready" : "pending",
+      });
+    });
+    if (newlyUnlockedCount > 0) {
+      showUiToast(`🎯 ¡${newlyUnlockedCount} misión(es) nueva(s) lista(s) para canjear!`, "success", 3800);
+    }
 
     $("btn-save-export-txt").addEventListener("click", () => {
       exportTeamTxtAction({
@@ -2595,6 +2621,7 @@ function bindSaveAutoSyncControls() {
         if (state.activeTab === "dashboard") renderDashboardTab();
         else if (state.activeTab === "team") renderTeamTab();
         else if (state.activeTab === "tracker") renderTrackerTab();
+        else if (state.activeTab === "economy" && !state.ecoRouletteSpinning) renderEconomyTab();
         showUiToast(`🔄 Save sincronizado (${fileName})`, "success");
       },
       onStateChange: (info) => {
@@ -2858,6 +2885,54 @@ function awardShopItemToInventory(shopItem, sourceLabel = "Tienda") {
   eco.inventory.push(createInventoryEntryFromShopItem(shopItem));
 }
 
+function navigateEconomyAction(nav) {
+  if (!nav) return;
+  if (nav.tab === "save") {
+    switchTab("save");
+    return;
+  }
+  if (nav.subtab) {
+    state.ecoSubtab = nav.subtab;
+  }
+  if (nav.missionsView) {
+    state.ecoMissionsView = nav.missionsView;
+  }
+  if (nav.missionsFilter) {
+    state.ecoMissionsFilter = nav.missionsFilter;
+    state.ecoShowCompletedMissions = nav.missionsFilter === "all";
+  }
+  if (nav.tradeMode) {
+    state.ecoTradeMode = nav.tradeMode;
+  }
+  if (nav.subtab === "shop") {
+    state.ecoShopPocket = nav.pocket || "all";
+    if (nav.query !== undefined) state.ecoShopQuery = nav.query;
+    state.ecoShopHighlightId = nav.highlightId || "";
+    if (state.ecoShopHighlightTimer) clearTimeout(state.ecoShopHighlightTimer);
+    if (state.ecoShopHighlightId) {
+      state.ecoShopHighlightTimer = setTimeout(() => {
+        state.ecoShopHighlightId = "";
+        document.querySelectorAll(".shop-card.is-shop-highlight").forEach((el) => {
+          el.classList.remove("is-shop-highlight");
+        });
+      }, 3600);
+    }
+  }
+  state.ecoActiveInvPicker = null;
+  if (state.activeTab !== "economy") {
+    switchTab("economy");
+  } else {
+    syncSubnavActiveState();
+    renderEconomyTab();
+  }
+  if (nav.subtab === "shop" && nav.highlightId) {
+    requestAnimationFrame(() => {
+      const targetEl = document.querySelector(`[data-shop-card="${nav.highlightId}"]`);
+      if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+}
+
 function renderEconomyTab() {
   const root = $("economy-root");
   if (!root) return;
@@ -2905,6 +2980,8 @@ function renderEconomyTab() {
     subtab: state.ecoSubtab,
     shopPocket: state.ecoShopPocket,
     shopQuery: state.ecoShopQuery,
+    shopHighlightId: state.ecoShopHighlightId,
+    redeemGuide: state.ecoRedeemGuide,
     showHistory: state.ecoShowHistory,
     showConfig: state.ecoShowConfig,
     showUsedInv: state.ecoShowUsedInv,
@@ -2927,6 +3004,21 @@ function renderEconomyTab() {
     activeInvPicker: state.ecoActiveInvPicker,
     attachSpeciesPicker: attachEcoSpeciesAutocomplete,
 
+    onCloseRedeemGuide: () => {
+      state.ecoRedeemGuide = null;
+      renderEconomyTab();
+    },
+    onGuideNavigate: (nav) => {
+      navigateEconomyAction(nav);
+    },
+    onJumpToShopItem: (shopId) => {
+      const it = getShopItemById(shopId);
+      if (!it || it.hiddenInShop) {
+        navigateEconomyAction({ subtab: "shop", pocket: "all" });
+        return;
+      }
+      navigateEconomyAction({ subtab: "shop", pocket: it.pocket || "all", query: "", highlightId: it.id });
+    },
     onSubtab: (st) => {
       state.ecoSubtab = st;
       state.ecoActiveInvPicker = null;
@@ -2985,7 +3077,7 @@ function renderEconomyTab() {
     },
     onBuyItem: (shopId) => {
       const it = getShopItemById(shopId);
-      if (!it) return;
+      if (!it || it.hiddenInShop) return;
       if (it.pocket === "key" && eco.inventory.some((x) => !x.used && x.itemId === it.id)) {
         showUiToast(`Ya tienes ${it.name} en tu inventario.`, "warn");
         return;
@@ -2995,9 +3087,20 @@ function renderEconomyTab() {
         return;
       }
       eco.coins -= it.price;
-      eco.purchaseHistory.unshift({ player: myActor, itemName: it.name, price: it.price, at: Date.now() });
+      eco.purchaseHistory.unshift({
+        player: myActor,
+        itemId: it.id,
+        pocket: it.pocket,
+        itemName: it.name,
+        price: it.price,
+        at: Date.now(),
+      });
       if (eco.purchaseHistory.length > 100) eco.purchaseHistory = eco.purchaseHistory.slice(0, 100);
       awardShopItemToInventory(it, "Tienda");
+      state.ecoRedeemGuide = buildRedemptionGuide(it.instant ? "instant_item" : "shop_item", {
+        item: it,
+        source: "Tienda",
+      });
       persistAndRefreshMeta();
       syncEconomySharedToRoom();
       renderEconomyTab();
@@ -3031,6 +3134,10 @@ function renderEconomyTab() {
           entry.natureId = picked.natureId;
         }
         pushEcoInvHistory(`Abriste ${entry.name}: salió ${picked.name}.`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_opened", {
+          itemName: picked.name,
+          bb2ItemId: picked.bb2ItemId || null,
+        });
         persistAndRefreshMeta();
         renderEconomyTab();
         showUiToast(`🎉 ¡Salió ${picked.name}!`, "success");
@@ -3056,6 +3163,7 @@ function renderEconomyTab() {
           entry.usedNote = "Inyectado en BB2";
           pushEcoInvHistory(`Canjeado en Save BB2: ${entry.name} (×${entry.qty || 1}).`);
           bb2PushChange?.(`Tienda → +${entry.qty || 1} ${entry.name}`);
+          state.ecoRedeemGuide = buildRedemptionGuide("inv_injected_bb2", { itemName: entry.name });
           persistAndRefreshMeta();
           renderEconomyTab();
           showUiToast(`💾 ${entry.name} añadido a la mochila BB2 (recuerda descargar el save re-sellado).`, "success", 3800);
@@ -3100,6 +3208,10 @@ function renderEconomyTab() {
         entry.usedNote = `Eclosionó ${st.species.name}`;
       }
       pushEcoInvHistory(`Huevo aleatorio eclosionó en ${st.species.name}.`);
+      state.ecoRedeemGuide = buildRedemptionGuide("inv_egg", {
+        title: `🐣 ¡Eclosionó ${st.species.name}!`,
+        subtitle: "Añadido a tu Equipo / PC (Nv. 15).",
+      });
       state.ecoEggCrackState = null;
       persistAndRefreshMeta();
       renderEconomyTab();
@@ -3119,6 +3231,10 @@ function renderEconomyTab() {
           entry.natureId = found.natureId;
         }
         pushEcoInvHistory(`Elegiste ${valLabel} en ${entry.name}.`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_chosen", {
+          itemName: valLabel,
+          bb2ItemId: found?.bb2ItemId || null,
+        });
       }
       state.ecoActiveInvPicker = null;
       persistAndRefreshMeta();
@@ -3142,6 +3258,10 @@ function renderEconomyTab() {
         entry.used = true;
         entry.usedNote = `Revivió a ${sp?.name || mon.speciesId}`;
         pushEcoInvHistory(`Reviviste a ${mon.nickname || sp?.name || mon.speciesId}.`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_revived", {
+          title: `✨ ${mon.nickname || sp?.name || mon.speciesId} revivido`,
+          subtitle: "Ha vuelto del Cementerio a tu Equipo / PC.",
+        });
         showUiToast(`✨ ¡${mon.nickname || sp?.name || mon.speciesId} volvió del Cementerio!`, "success");
       } else {
         const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
@@ -3185,6 +3305,10 @@ function renderEconomyTab() {
         }
         entry.used = true;
         pushEcoInvHistory(`Aplicaste ${entry.name} a ${mon.nickname || sp?.name || mon.speciesId} (${entry.usedNote}).`);
+        state.ecoRedeemGuide = buildRedemptionGuide("inv_applied_mon", {
+          title: `✨ ${entry.name} aplicado a ${mon.nickname || sp?.name || mon.speciesId}`,
+          subtitle: entry.usedNote,
+        });
         showUiToast(`✨ ${entry.usedNote}`, "success");
       }
       state.ecoActiveInvPicker = null;
@@ -3200,10 +3324,8 @@ function renderEconomyTab() {
         eco.bonusSpins -= 1;
       } else if (eco.daily.lastFreeSpinDay !== curDay) {
         eco.daily.lastFreeSpinDay = curDay;
-      } else if (eco.coins >= eco.config.rouletteExtraCost) {
-        eco.coins -= eco.config.rouletteExtraCost;
       } else {
-        showUiToast("No tienes tiradas ni suficientes ₽.", "warn");
+        showUiToast("Sin tiradas hoy. Se resetea 1 gratis a las 00:00 o gana más en Misiones.", "warn", 3400);
         return;
       }
       const winner = rollRoulettePrize();
@@ -3377,12 +3499,26 @@ function renderEconomyTab() {
       const row = evaluateAutoMissions(state.locke, state.byId).find((r) => r.mission.id === missionId);
       if (!row || !row.claimable) return;
       const rw = row.mission.reward;
-      if (rw.kind === "coins") eco.coins += rw.amount;
-      else if (rw.kind === "spins") eco.bonusSpins += rw.amount;
-      else if (rw.kind === "shop") {
+      if (rw.kind === "coins") {
+        eco.coins += rw.amount;
+        state.ecoRedeemGuide = buildRedemptionGuide("mission_coins", {
+          amount: rw.amount,
+          title: `Misión completada: ${row.mission.title}`,
+          shopTarget: row.mission.shopTarget || null,
+        });
+      } else if (rw.kind === "spins") {
+        eco.bonusSpins += rw.amount;
+        state.ecoRedeemGuide = buildRedemptionGuide("mission_spins", {
+          amount: rw.amount,
+        });
+      } else if (rw.kind === "shop") {
         const it = getShopItemById(rw.shopId);
         if (it) {
           for (let i = 0; i < (rw.amount || 1); i++) awardShopItemToInventory(it, `Misión: ${row.mission.title}`);
+          state.ecoRedeemGuide = buildRedemptionGuide(it.instant ? "instant_item" : "shop_item", {
+            item: it,
+            source: `Misión: ${row.mission.title}`,
+          });
         }
       }
       if (missionId === "am_clean_streak") {
@@ -3420,8 +3556,13 @@ function renderEconomyTab() {
       const allSolved = ["classic", "pixel", "pokedex", "silhouette"].every((k) => dc.modes[k]?.solved);
       if (!allSolved || dc.claimed) return;
       dc.claimed = true;
+      eco.dailyCompletedCount = (Number(eco.dailyCompletedCount) || 0) + 1;
       const reward = Number(eco.config.coinsPerDaily) || 10;
       eco.coins += reward;
+      state.ecoRedeemGuide = buildRedemptionGuide("daily_coins", {
+        amount: reward,
+        title: "Reto Diario 4/4 completado",
+      });
       recordLockeEvent("mission", "Completó el Reto Diario (4/4)", `+₽ ${reward}`);
       persistAndRefreshMeta();
       renderEconomyTab();
@@ -3433,6 +3574,10 @@ function renderEconomyTab() {
       if (badgeCnt < 8 || eco.leagueRewarded || reward <= 0) return;
       eco.leagueRewarded = true;
       eco.coins += reward;
+      state.ecoRedeemGuide = buildRedemptionGuide("league_coins", {
+        amount: reward,
+        title: "¡Liga Pokémon completada (8/8 medallas)!",
+      });
       recordLockeEvent("badge", "¡Completó las 8 medallas de la Liga Pokémon!", `+₽ ${reward}`);
       persistAndRefreshMeta();
       renderEconomyTab();
@@ -3608,7 +3753,13 @@ function settlePendingRoulette() {
   state.ecoRouletteSpinning = false;
   state.ecoLastRouletteResult = winner.name;
   const shopItem = getShopItemById(winner.shopId);
-  if (shopItem) awardShopItemToInventory(shopItem, "Ruleta Diaria");
+  if (shopItem) {
+    awardShopItemToInventory(shopItem, "Ruleta Diaria");
+    state.ecoRedeemGuide = buildRedemptionGuide(shopItem.instant ? "instant_item" : "shop_item", {
+      item: shopItem,
+      source: "Ruleta Diaria",
+    });
+  }
   persistAndRefreshMeta();
   if (state.activeTab === "economy") renderEconomyTab();
   showUiToast(`🎰 ¡Ganaste ${winner.name}!`, "success", 3400);
@@ -5529,6 +5680,7 @@ function applyRemoteSelfPlayerState(remotePl) {
   if (remotePl.economy && typeof remotePl.economy === "object") {
     state.locke.economy = normalizeEconomyState(remotePl.economy);
   }
+  const newReadyMissions = evaluateAutoMissions(state.locke, state.byId).filter((r) => r.claimable).length;
   saveLockeState(state.locke, { bumpTimestamp: false });
   refreshMetaBadgesUi();
 
@@ -5541,11 +5693,12 @@ function applyRemoteSelfPlayerState(remotePl) {
   else if (state.activeTab === "social") renderSocialTab();
   else if (state.activeTab === "arena") renderArenaTeambuilder();
 
-  const msg =
+  const baseMsg =
     remotePl.syncSource === "launcher"
       ? "☁️ Sincronizado desde PokeData Launcher"
       : "☁️ Progreso más reciente cargado desde la nube";
-  showUiToast(msg, "success", 3200);
+  const msg = newReadyMissions > 0 ? `${baseMsg} · 🎯 ${newReadyMissions} misión(es) lista(s)` : baseMsg;
+  showUiToast(msg, "success", 3600);
   return true;
 }
 

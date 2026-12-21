@@ -3316,3 +3316,96 @@
     margin-left: 0;
   }
 }
+
+/* =========================================================
+ * GUÍA DE CANJEO, RESALTE DE TIENDA Y AVISO MISIONES EN SAVE
+ * ========================================================= */
+.eco-redeem-guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(59, 130, 246, 0.55);
+  background: color-mix(in srgb, rgba(59, 130, 246, 0.12) 100%, var(--bg-elevated));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .eco-redeem-guide-card {
+  background: #eff6ff;
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.eco-redeem-guide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.eco-redeem-guide-head strong {
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.eco-redeem-guide-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.eco-redeem-guide-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mission-pts-pill.is-clickable {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.mission-pts-pill.is-clickable:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+@keyframes shopCardPulse {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 20%, transparent); }
+}
+
+.shop-card.is-shop-highlight {
+  border-color: var(--accent) !important;
+  animation: shopCardPulse 1.1s ease-in-out 3;
+}
+
+.save-missions-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.12);
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+[data-theme="light"] .save-missions-banner {
+  background: #f0fdf4;
+  border-color: rgba(22, 163, 74, 0.4);
+  color: #14532d;
+}
