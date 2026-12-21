@@ -1242,6 +1242,50 @@ export function playArenaMoveAnimation({ moveId = "", moveName = "", moveType = 
   return profile;
 }
 
+function _baDrawMegaHelix(ctx, cx, cy, r, rot, alpha) {
+  if (alpha <= 0.01) return;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.globalAlpha = _baClamp(alpha, 0, 1);
+  ctx.lineCap = "round";
+  const grad = ctx.createLinearGradient(-r, -r, r, r);
+  grad.addColorStop(0, "#ec4899");
+  grad.addColorStop(0.28, "#facc15");
+  grad.addColorStop(0.55, "#22c55e");
+  grad.addColorStop(0.78, "#38bdf8");
+  grad.addColorStop(1, "#a855f7");
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = "#e879f9";
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 4.2;
+
+  for (const sign of [-1, 1]) {
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i++) {
+      const p = i / 24;
+      const y = _baLerp(-r * 1.15, r * 1.15, p);
+      const x = Math.sin(p * Math.PI * 2) * r * 0.48 * sign;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  for (let i = 1; i <= 5; i++) {
+    const p = i / 6;
+    const y = _baLerp(-r * 1.05, r * 1.05, p);
+    const x = Math.sin(p * Math.PI * 2) * r * 0.44;
+    if (Math.abs(x) < r * 0.14) continue;
+    ctx.beginPath();
+    ctx.moveTo(-x, y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function playArenaEventAnimation({ type, isMe = true, hazardName = "", color = "" } = {}) {
   preloadBattleFxSprites();
   const env = _baEnsureCanvas();
@@ -1280,13 +1324,128 @@ export function playArenaEventAnimation({ type, isMe = true, hazardName = "", co
     _baSpawnMoveRoutine({ kind: "healAura", color: "#22c55e", accent: "#bbf7d0", fx: "shine", noLunge: true }, self, other, isMe, env.stage);
   } else if (type === "boost") {
     _baSpawnMoveRoutine({ kind: "statBoost", color: color || "#3b82f6", accent: "#e0f2fe", fx: "shine", noLunge: true }, self, other, isMe, env.stage);
-  } else if (type === "mega") {
-    _baTriggerStageFlash("#a855f7");
+  } else if (type === "mega_charge") {
+    const palette = ["#ec4899", "#38bdf8", "#facc15", "#a855f7", "#22c55e"];
+    const orbs = Array.from({ length: 18 }, (_, i) => ({
+      ang: (i / 18) * Math.PI * 2,
+      rad: 84 + (i % 3) * 26,
+      col: palette[i % palette.length],
+      sz: 8 + (i % 3) * 3,
+    }));
+    _baPushAnim(660, (ctx, t) => {
+      const ease = _baEaseInOut(t);
+      _baDrawGlowCircle(
+        ctx,
+        self.x,
+        self.y,
+        36 + 74 * ease,
+        "#ffffff",
+        "#e879f9",
+        0.35 + 0.52 * ease
+      );
+      _baDrawMegaHelix(ctx, self.x, self.y - 6, 28 + 18 * ease, t * 5.2, Math.sin(t * Math.PI) * 0.95);
+      for (const orb of orbs) {
+        const a = orb.ang + t * 5.4;
+        const dist = orb.rad * (1 - ease * 0.88);
+        const ox = self.x + Math.cos(a) * dist;
+        const oy = self.y + Math.sin(a) * dist * 0.72;
+        _baDrawGlowCircle(ctx, ox, oy, orb.sz, "#ffffff", orb.col, 0.92 * (0.4 + 0.6 * t));
+      }
+      _baDrawShockRing(ctx, self.x, self.y, 92 * (1 - ease * 0.7), 62 * (1 - ease * 0.7), "#38bdf8", 3.2, t * 0.85);
+    });
+  } else if (type === "mega" || type === "mega_burst") {
+    const palette = ["#ec4899", "#38bdf8", "#facc15", "#a855f7", "#22c55e", "#f43f5e"];
+    const shards = Array.from({ length: 24 }, (_, i) => ({
+      ang: (i / 24) * Math.PI * 2 + (i % 2) * 0.08,
+      spd: 72 + (i % 4) * 32,
+      col: palette[i % palette.length],
+      sz: 9 + (i % 3) * 4,
+    }));
+    _baTriggerStageFlash("#e879f9");
     _baTriggerStageShake(env.stage);
+    _baPushAnim(960, (ctx, t) => {
+      const fade = 1 - t;
+      _baDrawGlowCircle(
+        ctx,
+        self.x,
+        self.y,
+        142 * Math.sin(Math.min(1, t * 1.1) * Math.PI),
+        "#ffffff",
+        "#a855f7",
+        0.78 * Math.sin(Math.min(1, t * 1.05) * Math.PI)
+      );
+      for (let r = 0; r < 3; r++) {
+        const rt = _baClamp((t - r * 0.1) / 0.78, 0, 1);
+        if (rt <= 0) continue;
+        _baDrawShockRing(
+          ctx,
+          self.x,
+          self.y,
+          24 + 132 * _baEaseOut(rt),
+          18 + 90 * _baEaseOut(rt),
+          palette[r * 2],
+          4.5 - r,
+          (1 - rt) * 0.92
+        );
+      }
+      _baDrawSprite(ctx, "rainbow", self.x, self.y, 114 * (0.65 + t * 0.9), t * 3.4, Math.sin(t * Math.PI) * 0.88);
+      _baDrawMegaHelix(ctx, self.x, self.y - 8, 42 + 16 * t, -t * 3.2, fade * 0.92);
+      const st = _baEaseOut(t);
+      for (const sh of shards) {
+        const sx = self.x + Math.cos(sh.ang) * sh.spd * st;
+        const sy = self.y + Math.sin(sh.ang) * sh.spd * 0.78 * st;
+        _baDrawGlowCircle(ctx, sx, sy, sh.sz * (1 - t * 0.45), "#ffffff", sh.col, fade * 0.95);
+      }
+    });
+  } else if (type === "forme_burst") {
+    const sparkles = Array.from({ length: 14 }, (_, i) => ({
+      ang: (i / 14) * Math.PI * 2,
+      spd: 58 + (i % 3) * 24,
+    }));
+    _baTriggerStageFlash("#fde047");
+    _baPushAnim(620, (ctx, t) => {
+      const fade = 1 - t;
+      _baDrawGlowCircle(ctx, self.x, self.y, 92 * Math.sin(t * Math.PI), "#ffffff", "#38bdf8", 0.65 * Math.sin(t * Math.PI));
+      _baDrawShockRing(ctx, self.x, self.y, 20 + 96 * _baEaseOut(t), 14 + 64 * _baEaseOut(t), "#facc15", 4, fade);
+      for (const sp of sparkles) {
+        const sx = self.x + Math.cos(sp.ang) * sp.spd * _baEaseOut(t);
+        const sy = self.y + Math.sin(sp.ang) * sp.spd * 0.76 * _baEaseOut(t);
+        _baDrawGlowCircle(ctx, sx, sy, 8 * fade + 2, "#ffffff", "#38bdf8", fade);
+      }
+    });
+  } else if (type === "tera") {
+    const tCol = color || "#a855f7";
+    const facets = Array.from({ length: 16 }, (_, i) => ({
+      ang: (i / 16) * Math.PI * 2,
+      spd: 54 + (i % 3) * 28,
+      sz: 8 + (i % 2) * 5,
+    }));
+    _baTriggerStageFlash(tCol);
     _baPushAnim(760, (ctx, t) => {
-      _baDrawGlowCircle(ctx, self.x, self.y, 120 * Math.sin(t * Math.PI), "#ffffff", "#a855f7", 0.72 * Math.sin(t * Math.PI));
-      _baDrawShockRing(ctx, self.x, self.y, 24 + 98 * t, 18 + 68 * t, "#38bdf8", 4, 1 - t);
-      _baDrawSprite(ctx, "rainbow", self.x, self.y, 96 * (0.6 + t * 0.8), t * 3, Math.sin(t * Math.PI) * 0.85);
+      const fade = 1 - t;
+      const e = _baEaseOut(t);
+      _baDrawGlowCircle(ctx, self.x, self.y, 118 * Math.sin(t * Math.PI), "#ffffff", tCol, 0.7 * Math.sin(t * Math.PI));
+      _baDrawShockRing(ctx, self.x, self.y, 22 + 108 * e, 16 + 76 * e, tCol, 4.2, fade);
+      _baDrawShockRing(ctx, self.x, self.y, 14 + 78 * e, 12 + 52 * e, "#ffffff", 2.5, fade * 0.9);
+      for (const f of facets) {
+        const fx = self.x + Math.cos(f.ang + t * 1.4) * f.spd * e;
+        const fy = self.y + Math.sin(f.ang + t * 1.4) * f.spd * 0.8 * e;
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(f.ang + t * 4);
+        ctx.globalAlpha = fade * 0.95;
+        ctx.fillStyle = f.sz > 10 ? "#ffffff" : tCol;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = tCol;
+        ctx.beginPath();
+        ctx.moveTo(0, -f.sz);
+        ctx.lineTo(f.sz * 0.65, 0);
+        ctx.lineTo(0, f.sz);
+        ctx.lineTo(-f.sz * 0.65, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     });
   } else if (type === "crit") {
     _baTriggerStageShake(env.stage);

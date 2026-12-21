@@ -6090,6 +6090,13 @@ function renderArenaActiveSlot(zoneEl, sideObj, isMe) {
   const statusTag = active.status
     ? `<span class="ps-status-tag ps-status-${escapeHtml(active.status)}">${escapeHtml(active.status)}</span>`
     : "";
+  const isMegaForm = /-mega\b|-megax\b|-megay\b/i.test(String(active.spriteId || ""));
+  const isPrimalForm = /-primal\b/i.test(String(active.spriteId || ""));
+  const megaTag = isMegaForm
+    ? `<span class="ps-mega-tag">🧬 MEGA</span>`
+    : isPrimalForm
+    ? `<span class="ps-mega-tag is-primal">🌋 PRIMAL</span>`
+    : "";
   const teraTag = active.teraType
     ? `<span class="ps-tera-tag">💎 ${escapeHtml(TYPE_META[active.teraType]?.es || active.teraType)}</span>`
     : "";
@@ -6104,7 +6111,7 @@ function renderArenaActiveSlot(zoneEl, sideObj, isMe) {
     .map((v) => `<span class="ps-volatile-tag">${escapeHtml(v)}</span>`)
     .join("");
 
-  const tagsHtml = `${statusTag}${teraTag}${boostTags}${volatileTags}`;
+  const tagsHtml = `${statusTag}${megaTag}${teraTag}${boostTags}${volatileTags}`;
   const nameHtml = `<span>${escapeHtml(active.name || active.species)}</span>${genderHtml}<span class="ps-statbar-lvl">L${active.level || 100}</span>`;
 
   // Patch IN-PLACE if the same Pokémon/form is already rendered (keeps smooth HP bar transitions & sprite animations!)
@@ -6300,7 +6307,16 @@ function spawnFxNode(cls, styleObj, text = "", ttlMs = 850) {
 function triggerSpriteAnim(zoneId, animClass, durationMs = 480) {
   const img = document.querySelector(`#${zoneId} .ps-sprite`);
   if (!img) return;
-  img.classList.remove("ps-anim-lunge-me", "ps-anim-lunge-opp", "ps-anim-hit", "ps-anim-faint", "ps-anim-mega");
+  img.classList.remove(
+    "ps-anim-lunge-me",
+    "ps-anim-lunge-opp",
+    "ps-anim-hit",
+    "ps-anim-faint",
+    "ps-anim-mega",
+    "ps-anim-mega-charge",
+    "ps-anim-mega-reveal",
+    "ps-anim-tera"
+  );
   void img.offsetWidth;
   img.classList.add(animClass);
   if (animClass !== "ps-anim-faint") {
@@ -6379,19 +6395,46 @@ function playArenaFx(ev, rawLine = "") {
       ev.label || (up ? "▲" : "▼"),
       950
     );
-  } else if (ev.type === "mega" || ev.type === "forme") {
-    triggerSpriteAnim(selfZone, "ps-anim-mega", 780);
-    playArenaEventAnimation({ type: "mega", isMe });
+  } else if (ev.type === "mega") {
+    if (ev.species) {
+      triggerSpriteAnim(selfZone, "ps-anim-mega-reveal", 960);
+      playArenaEventAnimation({ type: "mega_burst", isMe });
+      spawnFxNode(
+        "ps-fx-banner is-mega",
+        { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+        `🧬 ¡${ev.species}!`,
+        1300
+      );
+    } else {
+      triggerSpriteAnim(selfZone, "ps-anim-mega-charge", 680);
+      playArenaEventAnimation({ type: "mega_charge", isMe });
+      spawnFxNode(
+        "ps-fx-banner is-mega",
+        { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+        "🧬 ¡Piedra Activadora en resonancia!",
+        820
+      );
+    }
+  } else if (ev.type === "forme") {
+    triggerSpriteAnim(selfZone, "ps-anim-mega-reveal", 700);
+    playArenaEventAnimation({ type: "forme_burst", isMe });
     spawnFxNode(
-      "ps-fx-float is-up",
-      { left: selfPos.left, top: isMe ? "48%" : "18%" },
-      ev.type === "mega" ? "🧬 ¡MEGAEVOLUCIÓN!" : `✨ ${ev.species || "Cambio de forma"}`,
+      "ps-fx-banner is-mega",
+      { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+      `✨ ¡${ev.species || "Cambio de forma"}!`,
       1100
     );
   } else if (ev.type === "tera") {
     const color = TYPE_META[ev.teraType]?.color || "#a855f7";
-    playArenaEventAnimation({ type: "boost", isMe, color });
-    spawnFxNode("ps-fx-float is-up", { left: selfPos.left, top: isMe ? "50%" : "20%" }, `💎 Tera`, 1000);
+    const typeEs = TYPE_META[ev.teraType]?.es || ev.teraType || "";
+    triggerSpriteAnim(selfZone, "ps-anim-tera", 760);
+    playArenaEventAnimation({ type: "tera", isMe, color });
+    spawnFxNode(
+      "ps-fx-banner is-mega",
+      { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+      `💎 ¡Tera ${typeEs}!`,
+      1100
+    );
   } else if (ev.type === "ability") {
     spawnFxNode("ps-fx-ring", { left: selfPos.left, top: selfPos.top, "--fx-color": "#3b82f6" }, "", 640);
     spawnFxNode(
@@ -6671,6 +6714,12 @@ function pumpArenaPlayback() {
     $("btn-arena-skip-anim")?.classList.remove("hidden");
     renderArenaControls();
     if (state.arena.playbackTimer) clearTimeout(state.arena.playbackTimer);
+    let waitMs = Math.max(120, stepRes.delayMs);
+    if (stepRes.fx?.type === "mega") {
+      waitMs = stepRes.fx.species ? Math.max(waitMs, 1150) : Math.max(waitMs, 660);
+    } else if (stepRes.fx?.type === "tera") {
+      waitMs = Math.max(waitMs, 820);
+    }
     state.arena.playbackTimer = setTimeout(() => {
       state.arena.playbackTimer = null;
       if (state.arena.playbackIdx < toArraySafe(state.arena.view?.protocolLines).length) {
@@ -6680,7 +6729,7 @@ function pumpArenaPlayback() {
         $("btn-arena-skip-anim")?.classList.add("hidden");
         renderArenaControls();
       }
-    }, Math.max(120, stepRes.delayMs));
+    }, waitMs);
   } else {
     state.arena.isPlaying = false;
     $("btn-arena-skip-anim")?.classList.add("hidden");

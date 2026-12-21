@@ -10204,6 +10204,25 @@ textarea:focus-visible {
   animation: psBgKenBurns 26s ease-in-out infinite alternate;
 }
 
+/* En fondos con plataformas/círculos pintados, fijar el encuadre para no desplazarlos */
+.ps-center-arena.has-custom-bg.is-platform-bg .ps-bg-img,
+.ps-center-arena.has-custom-bg.is-platform-bg.is-bg-dynamic .ps-bg-img.is-loaded {
+  transform: none;
+  animation: none !important;
+  object-fit: cover;
+  object-position: center 50%;
+}
+
+.ps-center-arena.has-custom-bg.is-platform-bg .ps-slot-opp {
+  top: 30px;
+  right: 7%;
+}
+
+.ps-center-arena.has-custom-bg.is-platform-bg .ps-slot-me {
+  bottom: 74px;
+  left: 6%;
+}
+
 .ps-bg-vignette {
   position: absolute;
   inset: 0;
@@ -10506,6 +10525,69 @@ textarea:focus-visible {
   .ps-bg-weather {
     animation: none !important;
   }
+}
+
+/* =========================================================
+ * ANIMACIONES 2 FASES DE MEGAEVOLUCIÓN, CAMBIO DE FORMA Y TERA
+ * ========================================================= */
+@keyframes psMegaCharge {
+  0% { transform: scale(1) translate3d(0, 0, 0); filter: brightness(1) drop-shadow(0 0 0 transparent); }
+  35% { transform: scale(0.95) translate3d(-3px, -2px, 0); filter: brightness(1.9) drop-shadow(0 0 14px #38bdf8); }
+  65% { transform: scale(0.9) translate3d(3px, -5px, 0); filter: brightness(3.2) saturate(0.4) drop-shadow(0 0 22px #ec4899); }
+  100% { transform: scale(0.84) translate3d(0, -8px, 0); filter: brightness(5) saturate(0) drop-shadow(0 0 30px #ffffff); }
+}
+
+@keyframes psMegaReveal {
+  0% { transform: scale(0.76) translate3d(0, -6px, 0); filter: brightness(5) saturate(0) drop-shadow(0 0 32px #ffffff); }
+  28% { transform: scale(1.18) translate3d(0, -10px, 0); filter: brightness(2.2) drop-shadow(0 0 26px #e879f9) drop-shadow(0 0 14px #38bdf8); }
+  60% { transform: scale(1.06) translate3d(0, -3px, 0); filter: brightness(1.25) drop-shadow(0 0 14px #a855f7); }
+  100% { transform: scale(1) translate3d(0, 0, 0); filter: brightness(1) drop-shadow(0 5px 5px rgba(15, 23, 42, 0.35)); }
+}
+
+@keyframes psTeraSpark {
+  0% { transform: scale(1); filter: brightness(1); }
+  25% { transform: scale(0.94); filter: brightness(2.8) saturate(1.4) drop-shadow(0 0 20px #e2e8f0); }
+  55% { transform: scale(1.12); filter: brightness(1.6) contrast(1.15) drop-shadow(0 0 22px #a855f7); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.ps-anim-mega-charge {
+  animation: psMegaCharge 0.66s ease-in forwards;
+}
+
+.ps-anim-mega-reveal {
+  animation: psMegaReveal 0.96s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-anim-tera {
+  animation: psTeraSpark 0.76s ease-out;
+}
+
+.ps-mega-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0 7px;
+  border-radius: 999px;
+  line-height: 18px;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  background: linear-gradient(90deg, #ec4899 0%, #a855f7 52%, #0ea5e9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 1px 6px rgba(168, 85, 247, 0.45);
+}
+
+.ps-mega-tag.is-primal {
+  background: linear-gradient(90deg, #ef4444 0%, #f59e0b 100%);
+}
+
+.ps-fx-banner.is-mega {
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.95) 0%, rgba(168, 85, 247, 0.95) 55%, rgba(14, 165, 233, 0.95) 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 18px rgba(168, 85, 247, 0.65);
 }
 
 </style>
@@ -24638,6 +24720,50 @@ function playArenaMoveAnimation({ moveId = "", moveName = "", moveType = "Normal
   _baSpawnMoveRoutine(profile, from, to, isMe, env.stage);
   return profile;
 }
+
+function _baDrawMegaHelix(ctx, cx, cy, r, rot, alpha) {
+  if (alpha <= 0.01) return;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.globalAlpha = _baClamp(alpha, 0, 1);
+  ctx.lineCap = "round";
+  const grad = ctx.createLinearGradient(-r, -r, r, r);
+  grad.addColorStop(0, "#ec4899");
+  grad.addColorStop(0.28, "#facc15");
+  grad.addColorStop(0.55, "#22c55e");
+  grad.addColorStop(0.78, "#38bdf8");
+  grad.addColorStop(1, "#a855f7");
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = "#e879f9";
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 4.2;
+
+  for (const sign of [-1, 1]) {
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i++) {
+      const p = i / 24;
+      const y = _baLerp(-r * 1.15, r * 1.15, p);
+      const x = Math.sin(p * Math.PI * 2) * r * 0.48 * sign;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  for (let i = 1; i <= 5; i++) {
+    const p = i / 6;
+    const y = _baLerp(-r * 1.05, r * 1.05, p);
+    const x = Math.sin(p * Math.PI * 2) * r * 0.44;
+    if (Math.abs(x) < r * 0.14) continue;
+    ctx.beginPath();
+    ctx.moveTo(-x, y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function playArenaEventAnimation({ type, isMe = true, hazardName = "", color = "" } = {}) {
   preloadBattleFxSprites();
   const env = _baEnsureCanvas();
@@ -24676,13 +24802,128 @@ function playArenaEventAnimation({ type, isMe = true, hazardName = "", color = "
     _baSpawnMoveRoutine({ kind: "healAura", color: "#22c55e", accent: "#bbf7d0", fx: "shine", noLunge: true }, self, other, isMe, env.stage);
   } else if (type === "boost") {
     _baSpawnMoveRoutine({ kind: "statBoost", color: color || "#3b82f6", accent: "#e0f2fe", fx: "shine", noLunge: true }, self, other, isMe, env.stage);
-  } else if (type === "mega") {
-    _baTriggerStageFlash("#a855f7");
+  } else if (type === "mega_charge") {
+    const palette = ["#ec4899", "#38bdf8", "#facc15", "#a855f7", "#22c55e"];
+    const orbs = Array.from({ length: 18 }, (_, i) => ({
+      ang: (i / 18) * Math.PI * 2,
+      rad: 84 + (i % 3) * 26,
+      col: palette[i % palette.length],
+      sz: 8 + (i % 3) * 3,
+    }));
+    _baPushAnim(660, (ctx, t) => {
+      const ease = _baEaseInOut(t);
+      _baDrawGlowCircle(
+        ctx,
+        self.x,
+        self.y,
+        36 + 74 * ease,
+        "#ffffff",
+        "#e879f9",
+        0.35 + 0.52 * ease
+      );
+      _baDrawMegaHelix(ctx, self.x, self.y - 6, 28 + 18 * ease, t * 5.2, Math.sin(t * Math.PI) * 0.95);
+      for (const orb of orbs) {
+        const a = orb.ang + t * 5.4;
+        const dist = orb.rad * (1 - ease * 0.88);
+        const ox = self.x + Math.cos(a) * dist;
+        const oy = self.y + Math.sin(a) * dist * 0.72;
+        _baDrawGlowCircle(ctx, ox, oy, orb.sz, "#ffffff", orb.col, 0.92 * (0.4 + 0.6 * t));
+      }
+      _baDrawShockRing(ctx, self.x, self.y, 92 * (1 - ease * 0.7), 62 * (1 - ease * 0.7), "#38bdf8", 3.2, t * 0.85);
+    });
+  } else if (type === "mega" || type === "mega_burst") {
+    const palette = ["#ec4899", "#38bdf8", "#facc15", "#a855f7", "#22c55e", "#f43f5e"];
+    const shards = Array.from({ length: 24 }, (_, i) => ({
+      ang: (i / 24) * Math.PI * 2 + (i % 2) * 0.08,
+      spd: 72 + (i % 4) * 32,
+      col: palette[i % palette.length],
+      sz: 9 + (i % 3) * 4,
+    }));
+    _baTriggerStageFlash("#e879f9");
     _baTriggerStageShake(env.stage);
+    _baPushAnim(960, (ctx, t) => {
+      const fade = 1 - t;
+      _baDrawGlowCircle(
+        ctx,
+        self.x,
+        self.y,
+        142 * Math.sin(Math.min(1, t * 1.1) * Math.PI),
+        "#ffffff",
+        "#a855f7",
+        0.78 * Math.sin(Math.min(1, t * 1.05) * Math.PI)
+      );
+      for (let r = 0; r < 3; r++) {
+        const rt = _baClamp((t - r * 0.1) / 0.78, 0, 1);
+        if (rt <= 0) continue;
+        _baDrawShockRing(
+          ctx,
+          self.x,
+          self.y,
+          24 + 132 * _baEaseOut(rt),
+          18 + 90 * _baEaseOut(rt),
+          palette[r * 2],
+          4.5 - r,
+          (1 - rt) * 0.92
+        );
+      }
+      _baDrawSprite(ctx, "rainbow", self.x, self.y, 114 * (0.65 + t * 0.9), t * 3.4, Math.sin(t * Math.PI) * 0.88);
+      _baDrawMegaHelix(ctx, self.x, self.y - 8, 42 + 16 * t, -t * 3.2, fade * 0.92);
+      const st = _baEaseOut(t);
+      for (const sh of shards) {
+        const sx = self.x + Math.cos(sh.ang) * sh.spd * st;
+        const sy = self.y + Math.sin(sh.ang) * sh.spd * 0.78 * st;
+        _baDrawGlowCircle(ctx, sx, sy, sh.sz * (1 - t * 0.45), "#ffffff", sh.col, fade * 0.95);
+      }
+    });
+  } else if (type === "forme_burst") {
+    const sparkles = Array.from({ length: 14 }, (_, i) => ({
+      ang: (i / 14) * Math.PI * 2,
+      spd: 58 + (i % 3) * 24,
+    }));
+    _baTriggerStageFlash("#fde047");
+    _baPushAnim(620, (ctx, t) => {
+      const fade = 1 - t;
+      _baDrawGlowCircle(ctx, self.x, self.y, 92 * Math.sin(t * Math.PI), "#ffffff", "#38bdf8", 0.65 * Math.sin(t * Math.PI));
+      _baDrawShockRing(ctx, self.x, self.y, 20 + 96 * _baEaseOut(t), 14 + 64 * _baEaseOut(t), "#facc15", 4, fade);
+      for (const sp of sparkles) {
+        const sx = self.x + Math.cos(sp.ang) * sp.spd * _baEaseOut(t);
+        const sy = self.y + Math.sin(sp.ang) * sp.spd * 0.76 * _baEaseOut(t);
+        _baDrawGlowCircle(ctx, sx, sy, 8 * fade + 2, "#ffffff", "#38bdf8", fade);
+      }
+    });
+  } else if (type === "tera") {
+    const tCol = color || "#a855f7";
+    const facets = Array.from({ length: 16 }, (_, i) => ({
+      ang: (i / 16) * Math.PI * 2,
+      spd: 54 + (i % 3) * 28,
+      sz: 8 + (i % 2) * 5,
+    }));
+    _baTriggerStageFlash(tCol);
     _baPushAnim(760, (ctx, t) => {
-      _baDrawGlowCircle(ctx, self.x, self.y, 120 * Math.sin(t * Math.PI), "#ffffff", "#a855f7", 0.72 * Math.sin(t * Math.PI));
-      _baDrawShockRing(ctx, self.x, self.y, 24 + 98 * t, 18 + 68 * t, "#38bdf8", 4, 1 - t);
-      _baDrawSprite(ctx, "rainbow", self.x, self.y, 96 * (0.6 + t * 0.8), t * 3, Math.sin(t * Math.PI) * 0.85);
+      const fade = 1 - t;
+      const e = _baEaseOut(t);
+      _baDrawGlowCircle(ctx, self.x, self.y, 118 * Math.sin(t * Math.PI), "#ffffff", tCol, 0.7 * Math.sin(t * Math.PI));
+      _baDrawShockRing(ctx, self.x, self.y, 22 + 108 * e, 16 + 76 * e, tCol, 4.2, fade);
+      _baDrawShockRing(ctx, self.x, self.y, 14 + 78 * e, 12 + 52 * e, "#ffffff", 2.5, fade * 0.9);
+      for (const f of facets) {
+        const fx = self.x + Math.cos(f.ang + t * 1.4) * f.spd * e;
+        const fy = self.y + Math.sin(f.ang + t * 1.4) * f.spd * 0.8 * e;
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(f.ang + t * 4);
+        ctx.globalAlpha = fade * 0.95;
+        ctx.fillStyle = f.sz > 10 ? "#ffffff" : tCol;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = tCol;
+        ctx.beginPath();
+        ctx.moveTo(0, -f.sz);
+        ctx.lineTo(f.sz * 0.65, 0);
+        ctx.lineTo(0, f.sz);
+        ctx.lineTo(-f.sz * 0.65, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     });
   } else if (type === "crit") {
     _baTriggerStageShake(env.stage);
@@ -24697,9 +24938,11 @@ function playArenaEventAnimation({ type, isMe = true, hazardName = "", color = "
 
 /* ===== js/modules/battleBackgrounds.js ===== */
 /**
- * Fondos dinámicos de la Arena Showdown (24 escenarios oficiales de Pokémon Showdown).
+ * Fondos dinámicos de la Arena Showdown (20 escenarios oficiales a pantalla completa).
  * - Selección aleatoria automática en cada combate (sin repetir el inmediatamente anterior).
- * - Efecto Ken Burns y partículas ligeras por bioma 100 % CSS GPU (sin rAF extra).
+ * - Los escenarios con círculos/plataformas pintadas (hasPlatforms: true) fijan el encuadre
+ *   para que los Pokémon queden siempre alineados sobre los óvalos del suelo.
+ * - Efecto Ken Burns en fondos abiertos/HD y partículas ligeras por bioma 100 % CSS GPU.
  * - Fallback offline mediante degradado CSS acorde a cada escenario.
  * - Prefijo interno _bbg* para compatibilidad con bundle_singlefile.py (IIFE).
  */
@@ -24714,6 +24957,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-forest.png",
     ambient: "fireflies",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #4b8f5e 0%, #6cb16e 42%, #3a7538 45%, #234b24 100%)",
   },
   {
@@ -24723,6 +24967,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-meadow.png",
     ambient: "petals",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #6dbcf2 0%, #bce6fc 42%, #7fc85e 45%, #4a8c31 100%)",
   },
   {
@@ -24732,6 +24977,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-route.png",
     ambient: "sunbeams",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #5daee8 0%, #a9daf8 42%, #87c45f 45%, #558b3c 100%)",
   },
   {
@@ -24741,6 +24987,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-beach.png",
     ambient: "sunbeams",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #59b4f2 0%, #9ee0fa 36%, #2b9ad4 41%, #edd49b 46%, #d5b473 100%)",
   },
   {
@@ -24750,6 +24997,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-beachshore.png",
     ambient: "water",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #74c2f4 0%, #c6eafd 34%, #2c8ec7 42%, #e6cea0 54%, #cbb07a 100%)",
   },
   {
@@ -24759,6 +25007,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-river.png",
     ambient: "fireflies",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #6bb5e8 0%, #b5e0f5 38%, #4790b8 46%, #66a354 58%, #3c6c33 100%)",
   },
   {
@@ -24768,6 +25017,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-deepsea.png",
     ambient: "bubbles",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #0b2d52 0%, #10497c 46%, #0c355c 50%, #071f38 100%)",
   },
   {
@@ -24777,6 +25027,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-city.png",
     ambient: "bokeh",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #4f78a8 0%, #96b8d8 42%, #6d7888 45%, #475262 100%)",
   },
   {
@@ -24786,6 +25037,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-desert.png",
     ambient: "sand",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #86c1e8 0%, #f1d9a7 42%, #deb266 46%, #b6843d 100%)",
   },
   {
@@ -24795,6 +25047,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-mountain.png",
     ambient: "mist",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #6b9ec9 0%, #bed6ea 40%, #8f969e 46%, #596069 100%)",
   },
   {
@@ -24804,6 +25057,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-thunderplains.png",
     ambient: "sparks",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #1d2948 0%, #374a75 44%, #3c4d35 48%, #222e22 100%)",
   },
   {
@@ -24813,6 +25067,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-volcanocave.png",
     ambient: "embers",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #2d1414 0%, #6d2619 42%, #441812 48%, #1d0d0d 100%)",
   },
   {
@@ -24822,6 +25077,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-icecave.png",
     ambient: "snow",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #4b7da8 0%, #a9daf5 42%, #86bddb 46%, #45779c 100%)",
   },
   {
@@ -24831,6 +25087,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-dampcave.png",
     ambient: "crystal",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #1a2436 0%, #2d445f 42%, #1d3145 48%, #121c2a 100%)",
   },
   {
@@ -24840,6 +25097,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-earthycave.png",
     ambient: "dust",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #2e221b 0%, #594333 44%, #453326 48%, #261b13 100%)",
   },
   {
@@ -24849,6 +25107,7 @@ const ARENA_BACKGROUNDS = [
     file: "bg-space.jpg",
     ambient: "stars",
     darkTone: true,
+    hasPlatforms: false,
     fallbackGradient: "radial-gradient(circle at 70% 25%, #3b2d7a 0%, #141936 45%, #070914 100%)",
   },
 
@@ -24860,6 +25119,7 @@ const ARENA_BACKGROUNDS = [
     file: "client-bg-charizards.jpg",
     ambient: "embers",
     darkTone: true,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #3c1f2e 0%, #9b3e28 48%, #532422 100%)",
   },
   {
@@ -24869,6 +25129,7 @@ const ARENA_BACKGROUNDS = [
     file: "client-bg-shaymin.jpg",
     ambient: "petals",
     darkTone: false,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #5cb2f0 0%, #a8e0ba 46%, #4c9a45 100%)",
   },
   {
@@ -24878,6 +25139,7 @@ const ARENA_BACKGROUNDS = [
     file: "client-bg-horizon.jpg",
     ambient: "sunbeams",
     darkTone: false,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #4b8fe2 0%, #f5b982 48%, #3c657c 100%)",
   },
   {
@@ -24887,45 +25149,8 @@ const ARENA_BACKGROUNDS = [
     file: "client-bg-ocean.jpg",
     ambient: "water",
     darkTone: false,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #3f9ce0 0%, #83d2fa 45%, #1c6ca8 50%, #0d4575 100%)",
-  },
-
-  // Clásicos Gen 3 / Gen 4 (4)
-  {
-    id: "gen4",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "🏆 Estadio Sinnoh",
-    file: "bg-gen4.png",
-    ambient: "stadium",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #62a9e5 0%, #c0e4fb 42%, #72bc5c 45%, #4a8c38 100%)",
-  },
-  {
-    id: "gen4_snow",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "🌨️ Ruta Nevada Sinnoh",
-    file: "bg-gen4-snow.png",
-    ambient: "snow",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #7da8c9 0%, #dceaf4 42%, #eef5fb 46%, #bfd4e3 100%)",
-  },
-  {
-    id: "gen4_water",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "💧 Lago Sinnoh",
-    file: "bg-gen4-water.png",
-    ambient: "water",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #64b2ed 0%, #b8e3fa 40%, #3792cf 45%, #1f6499 100%)",
-  },
-  {
-    id: "gen3_arena",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "🏟️ Arena Hoenn",
-    file: "bg-gen3-arena.png",
-    ambient: "stadium",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #6cb4de 0%, #b6dbf0 42%, #c9c099 45%, #9c9169 100%)",
   },
 ];
 
@@ -25042,6 +25267,7 @@ function applyArenaBackground(stageCenterEl, bgId, opts = {}) {
   stageCenterEl.classList.add("has-custom-bg");
   stageCenterEl.classList.toggle("is-bg-dynamic", dynamic);
   stageCenterEl.classList.toggle("is-bg-dark", Boolean(bg.darkTone));
+  stageCenterEl.classList.toggle("is-platform-bg", Boolean(bg.hasPlatforms));
   stageCenterEl.dataset.activeBg = bg.id;
 
   if (layerEl) {
@@ -31026,6 +31252,13 @@ function renderArenaActiveSlot(zoneEl, sideObj, isMe) {
   const statusTag = active.status
     ? `<span class="ps-status-tag ps-status-${escapeHtml(active.status)}">${escapeHtml(active.status)}</span>`
     : "";
+  const isMegaForm = /-mega\b|-megax\b|-megay\b/i.test(String(active.spriteId || ""));
+  const isPrimalForm = /-primal\b/i.test(String(active.spriteId || ""));
+  const megaTag = isMegaForm
+    ? `<span class="ps-mega-tag">🧬 MEGA</span>`
+    : isPrimalForm
+    ? `<span class="ps-mega-tag is-primal">🌋 PRIMAL</span>`
+    : "";
   const teraTag = active.teraType
     ? `<span class="ps-tera-tag">💎 ${escapeHtml(TYPE_META[active.teraType]?.es || active.teraType)}</span>`
     : "";
@@ -31040,7 +31273,7 @@ function renderArenaActiveSlot(zoneEl, sideObj, isMe) {
     .map((v) => `<span class="ps-volatile-tag">${escapeHtml(v)}</span>`)
     .join("");
 
-  const tagsHtml = `${statusTag}${teraTag}${boostTags}${volatileTags}`;
+  const tagsHtml = `${statusTag}${megaTag}${teraTag}${boostTags}${volatileTags}`;
   const nameHtml = `<span>${escapeHtml(active.name || active.species)}</span>${genderHtml}<span class="ps-statbar-lvl">L${active.level || 100}</span>`;
 
   // Patch IN-PLACE if the same Pokémon/form is already rendered (keeps smooth HP bar transitions & sprite animations!)
@@ -31236,7 +31469,16 @@ function spawnFxNode(cls, styleObj, text = "", ttlMs = 850) {
 function triggerSpriteAnim(zoneId, animClass, durationMs = 480) {
   const img = document.querySelector(`#${zoneId} .ps-sprite`);
   if (!img) return;
-  img.classList.remove("ps-anim-lunge-me", "ps-anim-lunge-opp", "ps-anim-hit", "ps-anim-faint", "ps-anim-mega");
+  img.classList.remove(
+    "ps-anim-lunge-me",
+    "ps-anim-lunge-opp",
+    "ps-anim-hit",
+    "ps-anim-faint",
+    "ps-anim-mega",
+    "ps-anim-mega-charge",
+    "ps-anim-mega-reveal",
+    "ps-anim-tera"
+  );
   void img.offsetWidth;
   img.classList.add(animClass);
   if (animClass !== "ps-anim-faint") {
@@ -31315,19 +31557,46 @@ function playArenaFx(ev, rawLine = "") {
       ev.label || (up ? "▲" : "▼"),
       950
     );
-  } else if (ev.type === "mega" || ev.type === "forme") {
-    triggerSpriteAnim(selfZone, "ps-anim-mega", 780);
-    playArenaEventAnimation({ type: "mega", isMe });
+  } else if (ev.type === "mega") {
+    if (ev.species) {
+      triggerSpriteAnim(selfZone, "ps-anim-mega-reveal", 960);
+      playArenaEventAnimation({ type: "mega_burst", isMe });
+      spawnFxNode(
+        "ps-fx-banner is-mega",
+        { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+        `🧬 ¡${ev.species}!`,
+        1300
+      );
+    } else {
+      triggerSpriteAnim(selfZone, "ps-anim-mega-charge", 680);
+      playArenaEventAnimation({ type: "mega_charge", isMe });
+      spawnFxNode(
+        "ps-fx-banner is-mega",
+        { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+        "🧬 ¡Piedra Activadora en resonancia!",
+        820
+      );
+    }
+  } else if (ev.type === "forme") {
+    triggerSpriteAnim(selfZone, "ps-anim-mega-reveal", 700);
+    playArenaEventAnimation({ type: "forme_burst", isMe });
     spawnFxNode(
-      "ps-fx-float is-up",
-      { left: selfPos.left, top: isMe ? "48%" : "18%" },
-      ev.type === "mega" ? "🧬 ¡MEGAEVOLUCIÓN!" : `✨ ${ev.species || "Cambio de forma"}`,
+      "ps-fx-banner is-mega",
+      { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+      `✨ ¡${ev.species || "Cambio de forma"}!`,
       1100
     );
   } else if (ev.type === "tera") {
     const color = TYPE_META[ev.teraType]?.color || "#a855f7";
-    playArenaEventAnimation({ type: "boost", isMe, color });
-    spawnFxNode("ps-fx-float is-up", { left: selfPos.left, top: isMe ? "50%" : "20%" }, `💎 Tera`, 1000);
+    const typeEs = TYPE_META[ev.teraType]?.es || ev.teraType || "";
+    triggerSpriteAnim(selfZone, "ps-anim-tera", 760);
+    playArenaEventAnimation({ type: "tera", isMe, color });
+    spawnFxNode(
+      "ps-fx-banner is-mega",
+      { left: isMe ? "28%" : "72%", top: isMe ? "46%" : "18%" },
+      `💎 ¡Tera ${typeEs}!`,
+      1100
+    );
   } else if (ev.type === "ability") {
     spawnFxNode("ps-fx-ring", { left: selfPos.left, top: selfPos.top, "--fx-color": "#3b82f6" }, "", 640);
     spawnFxNode(
@@ -31607,6 +31876,12 @@ function pumpArenaPlayback() {
     $("btn-arena-skip-anim")?.classList.remove("hidden");
     renderArenaControls();
     if (state.arena.playbackTimer) clearTimeout(state.arena.playbackTimer);
+    let waitMs = Math.max(120, stepRes.delayMs);
+    if (stepRes.fx?.type === "mega") {
+      waitMs = stepRes.fx.species ? Math.max(waitMs, 1150) : Math.max(waitMs, 660);
+    } else if (stepRes.fx?.type === "tera") {
+      waitMs = Math.max(waitMs, 820);
+    }
     state.arena.playbackTimer = setTimeout(() => {
       state.arena.playbackTimer = null;
       if (state.arena.playbackIdx < toArraySafe(state.arena.view?.protocolLines).length) {
@@ -31616,7 +31891,7 @@ function pumpArenaPlayback() {
         $("btn-arena-skip-anim")?.classList.add("hidden");
         renderArenaControls();
       }
-    }, Math.max(120, stepRes.delayMs));
+    }, waitMs);
   } else {
     state.arena.isPlaying = false;
     $("btn-arena-skip-anim")?.classList.add("hidden");

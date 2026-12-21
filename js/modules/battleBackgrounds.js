@@ -1,7 +1,9 @@
 /**
- * Fondos dinámicos de la Arena Showdown (24 escenarios oficiales de Pokémon Showdown).
+ * Fondos dinámicos de la Arena Showdown (20 escenarios oficiales a pantalla completa).
  * - Selección aleatoria automática en cada combate (sin repetir el inmediatamente anterior).
- * - Efecto Ken Burns y partículas ligeras por bioma 100 % CSS GPU (sin rAF extra).
+ * - Los escenarios con círculos/plataformas pintadas (hasPlatforms: true) fijan el encuadre
+ *   para que los Pokémon queden siempre alineados sobre los óvalos del suelo.
+ * - Efecto Ken Burns en fondos abiertos/HD y partículas ligeras por bioma 100 % CSS GPU.
  * - Fallback offline mediante degradado CSS acorde a cada escenario.
  * - Prefijo interno _bbg* para compatibilidad con bundle_singlefile.py (IIFE).
  */
@@ -18,6 +20,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-forest.png",
     ambient: "fireflies",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #4b8f5e 0%, #6cb16e 42%, #3a7538 45%, #234b24 100%)",
   },
   {
@@ -27,6 +30,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-meadow.png",
     ambient: "petals",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #6dbcf2 0%, #bce6fc 42%, #7fc85e 45%, #4a8c31 100%)",
   },
   {
@@ -36,6 +40,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-route.png",
     ambient: "sunbeams",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #5daee8 0%, #a9daf8 42%, #87c45f 45%, #558b3c 100%)",
   },
   {
@@ -45,6 +50,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-beach.png",
     ambient: "sunbeams",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #59b4f2 0%, #9ee0fa 36%, #2b9ad4 41%, #edd49b 46%, #d5b473 100%)",
   },
   {
@@ -54,6 +60,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-beachshore.png",
     ambient: "water",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #74c2f4 0%, #c6eafd 34%, #2c8ec7 42%, #e6cea0 54%, #cbb07a 100%)",
   },
   {
@@ -63,6 +70,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-river.png",
     ambient: "fireflies",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #6bb5e8 0%, #b5e0f5 38%, #4790b8 46%, #66a354 58%, #3c6c33 100%)",
   },
   {
@@ -72,6 +80,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-deepsea.png",
     ambient: "bubbles",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #0b2d52 0%, #10497c 46%, #0c355c 50%, #071f38 100%)",
   },
   {
@@ -81,6 +90,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-city.png",
     ambient: "bokeh",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #4f78a8 0%, #96b8d8 42%, #6d7888 45%, #475262 100%)",
   },
   {
@@ -90,6 +100,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-desert.png",
     ambient: "sand",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #86c1e8 0%, #f1d9a7 42%, #deb266 46%, #b6843d 100%)",
   },
   {
@@ -99,6 +110,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-mountain.png",
     ambient: "mist",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #6b9ec9 0%, #bed6ea 40%, #8f969e 46%, #596069 100%)",
   },
   {
@@ -108,6 +120,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-thunderplains.png",
     ambient: "sparks",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #1d2948 0%, #374a75 44%, #3c4d35 48%, #222e22 100%)",
   },
   {
@@ -117,6 +130,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-volcanocave.png",
     ambient: "embers",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #2d1414 0%, #6d2619 42%, #441812 48%, #1d0d0d 100%)",
   },
   {
@@ -126,6 +140,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-icecave.png",
     ambient: "snow",
     darkTone: false,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #4b7da8 0%, #a9daf5 42%, #86bddb 46%, #45779c 100%)",
   },
   {
@@ -135,6 +150,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-dampcave.png",
     ambient: "crystal",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #1a2436 0%, #2d445f 42%, #1d3145 48%, #121c2a 100%)",
   },
   {
@@ -144,6 +160,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-earthycave.png",
     ambient: "dust",
     darkTone: true,
+    hasPlatforms: true,
     fallbackGradient: "linear-gradient(180deg, #2e221b 0%, #594333 44%, #453326 48%, #261b13 100%)",
   },
   {
@@ -153,6 +170,7 @@ export const ARENA_BACKGROUNDS = [
     file: "bg-space.jpg",
     ambient: "stars",
     darkTone: true,
+    hasPlatforms: false,
     fallbackGradient: "radial-gradient(circle at 70% 25%, #3b2d7a 0%, #141936 45%, #070914 100%)",
   },
 
@@ -164,6 +182,7 @@ export const ARENA_BACKGROUNDS = [
     file: "client-bg-charizards.jpg",
     ambient: "embers",
     darkTone: true,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #3c1f2e 0%, #9b3e28 48%, #532422 100%)",
   },
   {
@@ -173,6 +192,7 @@ export const ARENA_BACKGROUNDS = [
     file: "client-bg-shaymin.jpg",
     ambient: "petals",
     darkTone: false,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #5cb2f0 0%, #a8e0ba 46%, #4c9a45 100%)",
   },
   {
@@ -182,6 +202,7 @@ export const ARENA_BACKGROUNDS = [
     file: "client-bg-horizon.jpg",
     ambient: "sunbeams",
     darkTone: false,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #4b8fe2 0%, #f5b982 48%, #3c657c 100%)",
   },
   {
@@ -191,45 +212,8 @@ export const ARENA_BACKGROUNDS = [
     file: "client-bg-ocean.jpg",
     ambient: "water",
     darkTone: false,
+    hasPlatforms: false,
     fallbackGradient: "linear-gradient(180deg, #3f9ce0 0%, #83d2fa 45%, #1c6ca8 50%, #0d4575 100%)",
-  },
-
-  // Clásicos Gen 3 / Gen 4 (4)
-  {
-    id: "gen4",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "🏆 Estadio Sinnoh",
-    file: "bg-gen4.png",
-    ambient: "stadium",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #62a9e5 0%, #c0e4fb 42%, #72bc5c 45%, #4a8c38 100%)",
-  },
-  {
-    id: "gen4_snow",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "🌨️ Ruta Nevada Sinnoh",
-    file: "bg-gen4-snow.png",
-    ambient: "snow",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #7da8c9 0%, #dceaf4 42%, #eef5fb 46%, #bfd4e3 100%)",
-  },
-  {
-    id: "gen4_water",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "💧 Lago Sinnoh",
-    file: "bg-gen4-water.png",
-    ambient: "water",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #64b2ed 0%, #b8e3fa 40%, #3792cf 45%, #1f6499 100%)",
-  },
-  {
-    id: "gen3_arena",
-    group: "Clásicos Gen 3 / Gen 4",
-    label: "🏟️ Arena Hoenn",
-    file: "bg-gen3-arena.png",
-    ambient: "stadium",
-    darkTone: false,
-    fallbackGradient: "linear-gradient(180deg, #6cb4de 0%, #b6dbf0 42%, #c9c099 45%, #9c9169 100%)",
   },
 ];
 
@@ -352,6 +336,7 @@ export function applyArenaBackground(stageCenterEl, bgId, opts = {}) {
   stageCenterEl.classList.add("has-custom-bg");
   stageCenterEl.classList.toggle("is-bg-dynamic", dynamic);
   stageCenterEl.classList.toggle("is-bg-dark", Boolean(bg.darkTone));
+  stageCenterEl.classList.toggle("is-platform-bg", Boolean(bg.hasPlatforms));
   stageCenterEl.dataset.activeBg = bg.id;
 
   if (layerEl) {
