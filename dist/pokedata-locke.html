@@ -9523,6 +9523,546 @@ textarea:focus-visible {
   }
 }
 
+/* =========================================================
+ * SIMPLIFICACIÓN UI/UX LOCKE: MISIONES, INTERCAMBIOS, SALA, SAVE
+ * ========================================================= */
+
+/* Franja superior compacta de Economía (sin subtabs duplicadas) */
+.meta-pill {
+  gap: 4px;
+}
+
+.eco-status-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.eco-pill-ready {
+  border-color: rgba(34, 197, 94, 0.5) !important;
+  background: rgba(34, 197, 94, 0.14) !important;
+  color: #86efac !important;
+  font-weight: 700;
+}
+
+[data-theme="light"] .eco-pill-ready {
+  color: #15803d !important;
+  background: #dcfce7 !important;
+  border-color: rgba(22, 163, 74, 0.4) !important;
+}
+
+/* Pestañas segmentadas limpias (Misiones, Intercambios, Sala) */
+.eco-seg-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.eco-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.eco-seg-btn:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg-elevated) 70%, transparent);
+}
+
+.eco-seg-btn.active {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="light"] .eco-seg-btn.active {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.social-subtabs {
+  margin-bottom: 14px;
+}
+
+/* Misiones simplificadas (rejilla 2 cols limpia) */
+.mission-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mission-league-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.mission-league-banner.is-claimable {
+  border-color: #22c55e;
+  background: color-mix(in srgb, rgba(34, 197, 94, 0.12) 100%, var(--bg-subtle));
+}
+
+.mission-league-banner.is-claimed {
+  opacity: 0.72;
+}
+
+.auto-missions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.auto-mission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  transition: border-color 0.15s ease;
+}
+
+.auto-mission-card.is-claimable {
+  border-color: #22c55e;
+  background: color-mix(in srgb, rgba(34, 197, 94, 0.1) 100%, var(--bg-subtle));
+}
+
+.auto-mission-card.is-claimed {
+  opacity: 0.68;
+}
+
+.auto-mission-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.auto-mission-card .mission-pts-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.auto-mission-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.auto-mission-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.auto-mission-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.auto-mission-prog {
+  flex: 1;
+  min-width: 110px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auto-mission-action {
+  flex-shrink: 0;
+}
+
+.eco-empty-note {
+  padding: 20px 10px;
+  text-align: center;
+}
+
+/* Intercambios simplificados con preview visual */
+.trade-side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.trade-mon-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  min-height: 52px;
+}
+
+.trade-mon-preview.is-empty {
+  justify-content: center;
+  background: transparent;
+  border-style: dashed;
+}
+
+.trade-mon-preview img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.trade-mon-preview-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.trade-mon-preview-meta strong {
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trade-local-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+
+.trade-vs-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: var(--text-muted);
+  padding: 0 2px;
+}
+
+.trade-recv-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trade-simple-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.trade-confirm-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.eco-clean-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 8px 12px;
+}
+
+.eco-clean-details > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.eco-clean-details[open] > summary {
+  color: var(--text);
+}
+
+/* Sala simplificada */
+.social-conn-card {
+  padding: 14px 16px;
+}
+
+.social-conn-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.social-conn-title-group,
+.social-conn-quick-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.social-config-details {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.social-config-summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.social-config-details[open] > .social-config-summary {
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.fb-avatar-details {
+  margin-top: 10px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.fb-avatar-details > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text);
+  user-select: none;
+}
+
+.fb-avatar-details[open] > summary {
+  margin-bottom: 8px;
+}
+
+.social-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.social-offline-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 6px;
+  color: var(--text-muted);
+}
+
+.social-offline-hint > span {
+  font-size: 1.5rem;
+}
+
+.social-offline-hint strong {
+  color: var(--text);
+  display: block;
+  margin-bottom: 2px;
+}
+
+.social-offline-hint p {
+  margin: 0;
+}
+
+/* Save simplificado */
+.save-main-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.save-main-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.save-gy-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.save-autosync-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.save-autosync-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.save-autosync-controls .autosync-pill {
+  margin-left: auto;
+}
+
+.save-autosync-msg {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.save-launcher-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  margin-top: 12px;
+}
+
+.save-launcher-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.save-launcher-ico {
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.save-launcher-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.save-launcher-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .save-launcher-actions .btn-ghost {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+[data-theme="light"] .save-launcher-actions .btn-ghost:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.save-bb2-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.save-tool-accordion {
+  margin-top: 12px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.save-tool-accordion > summary {
+  cursor: pointer;
+  padding: 13px 16px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+  list-style-position: inside;
+  transition: background 0.15s ease;
+}
+
+.save-tool-accordion > summary:hover {
+  background: var(--bg-subtle);
+}
+
+.save-tool-accordion[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.save-tool-body {
+  padding: 14px 16px;
+}
+
+@media (max-width: 760px) {
+  .auto-missions-grid,
+  .trade-simple-grid,
+  .trade-local-grid {
+    grid-template-columns: 1fr;
+  }
+  .trade-vs-arrow {
+    padding: 0;
+    transform: rotate(90deg);
+  }
+  .save-autosync-controls .autosync-pill {
+    margin-left: 0;
+  }
+}
+
 </style>
   
 </head>
@@ -10209,57 +10749,61 @@ textarea:focus-visible {
 
     <!-- TAB 5: MÓDULO SOCIAL PARA JUGAR CON COLEGAS -->
     <div id="tab-social" class="tab-panel hidden">
-      <!-- Firebase Real-Time Multiplayer Room -->
-      <section class="card section-card firebase-card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🌐 Sala Multijugador en Tiempo Real (Firebase)</h2>
-            <p class="card-desc">Conéctate con tu compañero usando un código de sala para ver su Equipo, PC, Cementerio, Medallas y Rutas al instante</p>
+      <!-- Conexión compacta de Sala -->
+      <section class="card section-card firebase-card social-conn-card">
+        <div class="social-conn-head">
+          <div class="social-conn-title-group">
+            <h2 class="card-title" style="margin:0">🌐 Sala Multijugador</h2>
+            <span class="meta-pill fb-badge" id="fb-status-pill">⚪ Sin conectar</span>
           </div>
-          <span class="meta-pill fb-badge" id="fb-status-pill">⚪ Sin conectar</span>
+          <div class="social-conn-quick-actions">
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-copy-invite" title="Copiar enlace de invitación">📋 Invitar</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-sync-now" title="Subir cambios ahora">📤 Sync</button>
+            <button type="button" class="btn btn-danger btn-sm hidden" id="btn-fb-disconnect" title="Desconectar de la sala">🔌 Salir</button>
+          </div>
         </div>
 
         <div id="fb-mode-banner" class="fb-mode-banner is-offline"></div>
 
-        <div class="fb-connect-grid">
-          <div class="ib-field">
-            <label for="fb-db-url">URL de Firebase Realtime Database</label>
-            <input type="url" id="fb-db-url" class="text-input" placeholder="https://tu-proyecto-default-rtdb.europe-west1.firebasedatabase.app" />
-          </div>
-          <div class="ib-field">
-            <label for="fb-player-name">Tu nombre</label>
-            <input type="text" id="fb-player-name" class="text-input" placeholder="Ej. Ale" />
-          </div>
-          <div class="ib-field">
-            <label for="fb-room-code">Código de sala</label>
-            <div class="inline-add-row">
-              <input type="text" id="fb-room-code" class="text-input" placeholder="Ej. LOCKE-4821" />
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-fb-gen-code" title="Generar código aleatorio">🎲</button>
+        <details id="fb-config-details" class="social-config-details" open>
+          <summary class="social-config-summary" id="fb-config-summary">⚙️ Configurar conexión, sala y avatar</summary>
+          <div class="social-config-body">
+            <div class="fb-connect-grid">
+              <div class="ib-field">
+                <label for="fb-db-url">URL de Firebase Realtime Database</label>
+                <input type="url" id="fb-db-url" class="text-input" placeholder="https://tu-proyecto-default-rtdb.europe-west1.firebasedatabase.app" />
+              </div>
+              <div class="ib-field">
+                <label for="fb-player-name">Tu nombre</label>
+                <input type="text" id="fb-player-name" class="text-input" placeholder="Ej. Ale" />
+              </div>
+              <div class="ib-field">
+                <label for="fb-room-code">Código de sala</label>
+                <div class="inline-add-row">
+                  <input type="text" id="fb-room-code" class="text-input" placeholder="Ej. LOCKE-4821" />
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-fb-gen-code" title="Generar código aleatorio">🎲</button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div class="fb-avatar-section">
-          <span class="block-label">🧢 Tu avatar de entrenador</span>
-          <div id="fb-avatar-picker" class="avatar-picker-grid"></div>
-        </div>
+            <details class="fb-avatar-details">
+              <summary>🧢 Avatar: <strong id="fb-avatar-current-label">Darkrai</strong> <span class="dd-sub">(cambiar)</span></summary>
+              <div id="fb-avatar-picker" class="avatar-picker-grid"></div>
+            </details>
 
-        <div class="fb-actions-row">
-          <button type="button" class="btn btn-primary btn-sm" id="btn-fb-connect">🔗 Conectar a la Sala</button>
-          <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-sync-now">📤 Sincronizar ahora</button>
-          <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-copy-invite">📋 Copiar enlace de invitación</button>
-          <button type="button" class="btn btn-danger btn-sm hidden" id="btn-fb-disconnect">🔌 Desconectar</button>
-        </div>
+            <div class="fb-actions-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fb-connect">🔗 Conectar a la Sala</button>
+            </div>
 
-        <div class="fb-status-msg card-desc" id="fb-status-msg"></div>
+            <div class="fb-status-msg card-desc" id="fb-status-msg"></div>
 
-        <details class="fb-guide">
-          <summary>📖 Guía rápida: cómo crear tu base de datos gratis en Firebase (1 minuto)</summary>
-          <ol class="fb-guide-steps">
-            <li>Entra en <strong>console.firebase.google.com</strong> → <em>Agregar proyecto</em> (gratis, plan Spark).</li>
-            <li>En el menú izquierdo abre <strong>Compilación → Realtime Database → Crear base de datos</strong> (elige región <em>europe-west1</em> y <em>Modo de prueba</em>).</li>
-            <li>Copia la URL que aparece arriba (acaba en <code>.firebasedatabase.app</code>) y pégala en el campo de arriba. En <em>Reglas</em> puedes usar:
-              <pre class="fb-rules-code">{
+            <details class="fb-guide">
+              <summary>📖 Guía rápida: crear base de datos gratis en Firebase (1 min)</summary>
+              <ol class="fb-guide-steps">
+                <li>Entra en <strong>console.firebase.google.com</strong> → <em>Agregar proyecto</em> (plan Spark gratis).</li>
+                <li>Abre <strong>Compilación → Realtime Database → Crear base de datos</strong> (<em>europe-west1</em>, modo de prueba).</li>
+                <li>Copia la URL (<code>.firebasedatabase.app</code>) y pégala arriba. Reglas recomendadas:
+                  <pre class="fb-rules-code">{
   "rules": {
     "rooms": {
       "$roomId": {
@@ -10269,111 +10813,103 @@ textarea:focus-visible {
     }
   }
 }</pre>
-            </li>
-          </ol>
+                </li>
+              </ol>
+            </details>
+          </div>
         </details>
-
-        <!-- Connected Players in Room -->
-        <div id="fb-room-players-wrap" class="hidden" style="margin-top:14px">
-          <span class="block-label">👥 Jugadores en esta sala (clic en "Ver partida" para ver su Equipo, PC, Cementerio y Rutas en vivo)</span>
-          <div id="fb-room-players" class="fb-players-grid"></div>
-        </div>
-
-        <!-- Live Read-Only Partner Viewer -->
-        <div id="fb-partner-viewer" class="fb-partner-viewer hidden"></div>
       </section>
 
-      <div class="two-col-grid">
+      <!-- Navegación segmentada limpia de Sala -->
+      <div class="eco-seg-tabs social-subtabs" role="tablist" aria-label="Secciones de la Sala">
+        <button type="button" class="eco-seg-btn active" data-social-subtab="live" role="tab" aria-selected="true">👥 En vivo</button>
+        <button type="button" class="eco-seg-btn" data-social-subtab="pvp" role="tab" aria-selected="false">⚔️ Combates y Reglas</button>
+        <button type="button" class="eco-seg-btn" data-social-subtab="extras" role="tab" aria-selected="false">🧰 Extras y Backup</button>
+      </div>
+
+      <!-- SUB-VISTA 1: EN VIVO (por defecto) -->
+      <div id="social-pane-live" class="social-pane">
+        <section class="card section-card">
+          <div id="fb-offline-empty-hint" class="social-offline-hint">
+            <span>👥</span>
+            <div>
+              <strong>Sin sala conectada</strong>
+              <p class="card-desc">Conecta arriba con el mismo código que tus colegas para ver su equipo, vidas y medallas en tiempo real.</p>
+            </div>
+          </div>
+
+          <div id="fb-room-players-wrap" class="hidden">
+            <span class="block-label" style="margin-top:0">👥 Jugadores en sala <span class="dd-sub" style="font-weight:400">(pulsa «Ver partida» para inspeccionar su run)</span></span>
+            <div id="fb-room-players" class="fb-players-grid"></div>
+          </div>
+
+          <div id="fb-partner-viewer" class="fb-partner-viewer hidden"></div>
+        </section>
+
         <section class="card section-card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">📡 Feed de Eventos en Vivo</h2>
-              <p class="card-desc">Últimas muertes, medallas, combates PvP y misiones completadas en la run</p>
+              <h2 class="card-title">📡 Actividad reciente</h2>
+              <p class="card-desc">Últimas medallas, bajas, combates y misiones de la run</p>
             </div>
           </div>
           <div id="room-events-root"></div>
         </section>
-
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">🎯 Tablero de Misiones y Retos</h2>
-              <p class="card-desc">Objetivos grupales o individuales con puntuación opcional (local o sincronizados)</p>
-            </div>
-          </div>
-          <div id="social-missions-root"></div>
-        </section>
       </div>
 
-      <div class="two-col-grid">
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">👥 Marcador de Colegas</h2>
-              <p class="card-desc">Vidas restantes, victorias y derrotas por jugador</p>
+      <!-- SUB-VISTA 2: COMBATES Y REGLAS -->
+      <div id="social-pane-pvp" class="social-pane hidden">
+        <div class="two-col-grid">
+          <section class="card section-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">⚔️ Marcador y Combates PvP</h2>
+                <p class="card-desc">Vidas restantes, victorias y derrotas por jugador</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-sync-room-players">🔄 Traer de sala</button>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-sync-room-players">🔄 Traer jugadores de sala</button>
-          </div>
-          <div class="inline-add-row">
-            <input type="text" id="social-new-player" class="text-input" placeholder="Nombre del jugador…" />
-            <button type="button" class="btn btn-primary btn-sm" id="btn-add-player">+ Jugador</button>
-          </div>
-          <div id="social-players-list" class="social-list"></div>
-
-          <hr class="divider" />
-          <span class="block-label">⚔️ Registrar Combate entre Medallas</span>
-          <div class="match-form">
-            <input type="text" id="match-badge" class="text-input" placeholder="Medalla / Ronda (ej. Medalla 3)" />
-            <select id="match-p1" class="select-input"></select>
-            <select id="match-p2" class="select-input"></select>
-            <select id="match-winner" class="select-input"></select>
-            <input type="text" id="match-note" class="text-input" placeholder="Nota opcional (ej. MVP Lucario)" />
-            <button type="button" class="btn btn-primary btn-sm" id="btn-add-match">Registrar Combate</button>
-          </div>
-          <div id="social-matches-list" class="social-list"></div>
-        </section>
-
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">🎡 Ruleta de Retos y Castigos</h2>
-              <p class="card-desc">Sorteos entre medallas personalizables</p>
+            <div class="inline-add-row">
+              <input type="text" id="social-new-player" class="text-input" placeholder="Nombre del jugador…" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-player">+ Jugador</button>
             </div>
-          </div>
-          <div class="wheel-wrap">
-            <div class="wheel-pointer" aria-hidden="true">▼</div>
-            <canvas id="wheel-canvas" width="280" height="280"></canvas>
-            <button type="button" class="btn btn-primary" id="btn-spin-wheel">🎡 ¡Girar Ruleta!</button>
-            <div id="wheel-result" class="wheel-result">Pulsa girar para sortear un reto</div>
-          </div>
-          <div class="inline-add-row" style="margin-top:12px">
-            <input type="text" id="wheel-new-opt" class="text-input" placeholder="Añadir reto o castigo…" />
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-wheel-opt">+ Añadir</button>
-          </div>
-          <div id="wheel-options-list" class="wheel-tags"></div>
-        </section>
+            <div id="social-players-list" class="social-list"></div>
+
+            <hr class="divider" />
+            <span class="block-label">Registrar combate entre medallas</span>
+            <div class="match-form">
+              <input type="text" id="match-badge" class="text-input" placeholder="Medalla / Ronda (ej. Medalla 3)" />
+              <select id="match-p1" class="select-input"></select>
+              <select id="match-p2" class="select-input"></select>
+              <select id="match-winner" class="select-input"></select>
+              <input type="text" id="match-note" class="text-input" placeholder="Nota opcional (ej. MVP Lucario)" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-match">Registrar Combate</button>
+            </div>
+            <div id="social-matches-list" class="social-list"></div>
+          </section>
+
+          <section class="card section-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">📜 Reglas del Locke</h2>
+                <p class="card-desc">Normas visibles y editables del grupo</p>
+              </div>
+            </div>
+            <div class="inline-add-row">
+              <input type="text" id="social-new-rule" class="text-input" placeholder="Añadir nueva regla…" />
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-add-rule">+ Regla</button>
+            </div>
+            <div id="social-rules-list" class="rules-list"></div>
+          </section>
+        </div>
       </div>
 
-      <div class="two-col-grid">
+      <!-- SUB-VISTA 3: EXTRAS Y BACKUP -->
+      <div id="social-pane-extras" class="social-pane hidden">
         <section class="card section-card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">📜 Reglas del Locke</h2>
-              <p class="card-desc">Recordatorio visible y editable de las normas del grupo</p>
-            </div>
-          </div>
-          <div class="inline-add-row">
-            <input type="text" id="social-new-rule" class="text-input" placeholder="Añadir nueva regla…" />
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-rule">+ Regla</button>
-          </div>
-          <div id="social-rules-list" class="rules-list"></div>
-        </section>
-
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">📦 Copia de Seguridad y Compartir (JSON)</h2>
-              <p class="card-desc">Exporta o importa toda tu partida (equipo, PC, tracker, notas y reglas)</p>
+              <h2 class="card-title">📦 Copia de Seguridad (JSON)</h2>
+              <p class="card-desc">Exporta o restaura tu equipo, PC, tracker, notas y reglas</p>
             </div>
           </div>
           <div class="backup-actions">
@@ -10385,65 +10921,121 @@ textarea:focus-visible {
             <button type="button" class="btn btn-danger" id="btn-reset-all">🗑️ Reiniciar datos locales</button>
           </div>
         </section>
+
+        <details class="card save-tool-accordion">
+          <summary>🎯 Retos personalizados del grupo</summary>
+          <div class="save-tool-body">
+            <p class="card-desc" style="margin-bottom:10px">Lista manual de objetivos grupales o individuales (aparte de las misiones automáticas de <strong>Locke → Misiones</strong>).</p>
+            <div id="social-missions-root"></div>
+          </div>
+        </details>
+
+        <details class="card save-tool-accordion">
+          <summary>🎡 Ruleta personalizada de castigos</summary>
+          <div class="save-tool-body">
+            <div class="wheel-wrap">
+              <div class="wheel-pointer" aria-hidden="true">▼</div>
+              <canvas id="wheel-canvas" width="280" height="280"></canvas>
+              <button type="button" class="btn btn-primary" id="btn-spin-wheel">🎡 ¡Girar Ruleta!</button>
+              <div id="wheel-result" class="wheel-result">Pulsa girar para sortear un reto</div>
+            </div>
+            <div class="inline-add-row" style="margin-top:12px">
+              <input type="text" id="wheel-new-opt" class="text-input" placeholder="Añadir reto o castigo…" />
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-add-wheel-opt">+ Añadir</button>
+            </div>
+            <div id="wheel-options-list" class="wheel-tags"></div>
+          </div>
+        </details>
       </div>
     </div>
 
     <!-- TAB 6: CARGAR SAVE DE EMULADOR & PKHEX -->
     <div id="tab-save" class="tab-panel hidden">
-      <div class="two-col-grid">
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">💾 Lector Binario Nativo &amp; Auto-Sync</h2>
-              <p class="card-desc">Soporta Gen 3 (GBA `.sav`) y Gen 4/5 (NDS `.sav` / `.dsv`) directo en el navegador</p>
-            </div>
+      <!-- 1. TARJETA PRINCIPAL LIMPIA -->
+      <section class="card section-card save-main-card">
+        <div class="save-main-head">
+          <div>
+            <h2 class="card-title" style="margin:0">💾 Cargar Save del Emulador</h2>
+            <p class="card-desc">GBA Gen 3 (<code>.sav</code>), NDS Gen 4/5 (<code>.sav</code> / <code>.dsv</code>) y Boundless Black 2</p>
           </div>
-
-          <div class="save-config-row">
-            <label for="save-gy-box">🪦 Marcar Caja como Cementerio:</label>
-            <select id="save-gy-box" class="select-input">
-              <option value="0">Ninguna (importar todo al PC)</option>
+          <div class="save-gy-inline">
+            <label for="save-gy-box">🪦 Cementerio:</label>
+            <select id="save-gy-box" class="select-input select-sm">
+              <option value="0">Ninguna (todo al PC)</option>
             </select>
           </div>
+        </div>
 
-          <div id="save-dropzone" class="dropzone" tabindex="0">
-            <div class="dropzone-icon">📂</div>
-            <strong>Arrastra y suelta aquí tu archivo `.sav` o `.dsv`</strong>
-            <span class="card-desc">o haz clic para seleccionarlo desde tu PC</span>
-            <input type="file" id="save-file-input" accept=".sav,.dsv,.srm" class="hidden" />
+        <div id="save-dropzone" class="dropzone" tabindex="0">
+          <div class="dropzone-icon">📂</div>
+          <strong>Arrastra aquí tu archivo .sav o .dsv</strong>
+          <span class="card-desc">o haz clic para elegirlo desde tu PC</span>
+          <input type="file" id="save-file-input" accept=".sav,.dsv,.srm" class="hidden" />
+        </div>
+
+        <div class="save-autosync-strip">
+          <div class="save-autosync-controls">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-autosync-pick">🔄 Vincular .sav en vivo</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-now">⚡ Leer ahora</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-stop">⏹️ Detener</button>
+            <select id="autosync-interval" class="select-input select-sm" aria-label="Frecuencia de vigilancia">
+              <option value="1500">Cada 1.5 s</option>
+              <option value="2000" selected>Cada 2 s</option>
+              <option value="5000">Cada 5 s</option>
+            </select>
+            <span class="meta-pill autosync-pill is-disconnected" id="autosync-state-pill">⚪ Desconectado</span>
           </div>
+          <p class="card-desc save-autosync-msg" id="autosync-status">
+            En Chrome/Edge/Brave, vincula tu .sav/.dsv para detectar y subir cada guardado automáticamente.
+          </p>
+          <div id="autosync-meta" class="autosync-meta hidden"></div>
+        </div>
 
-          <div class="autosync-box">
-            <div class="autosync-head">
-              <span class="block-label" style="margin:0">⚡ Método A — Auto-Sync Nativo (File System Access API)</span>
-              <span class="meta-pill autosync-pill is-disconnected" id="autosync-state-pill">⚪ Desconectado</span>
+        <div id="save-preview-panel" class="save-preview hidden"></div>
+      </section>
+
+      <!-- 2. FRANJA COMPACTA LAUNCHER -->
+      <section id="launcher-download-card" class="card save-launcher-strip">
+        <div class="save-launcher-info">
+          <span class="save-launcher-ico" aria-hidden="true">🖥️</span>
+          <div>
+            <div class="save-launcher-title">
+              <strong>PokéData Launcher</strong>
+              <span class="meta-pill" data-launcher-ver="1">v2.1.0</span>
             </div>
-            <div class="autosync-actions">
-              <button type="button" class="btn btn-primary" id="btn-autosync-pick">🔄 Vincular archivo .sav en vivo</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-now">⚡ Leer ahora</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-stop">⏹️ Detener</button>
-              <select id="autosync-interval" class="select-input select-sm" aria-label="Frecuencia de vigilancia">
-                <option value="1500">Cada 1.5 s</option>
-                <option value="2000" selected>Cada 2 s</option>
-                <option value="5000">Cada 5 s</option>
-              </select>
-            </div>
-            <p class="card-desc" id="autosync-status">
-              En Chrome/Edge/Brave, vincula tu `.sav` o `.dsv` para detectar cada guardado por hash SHA-256 y subir los cambios automáticamente si estás en una sala.
-            </p>
-            <div id="autosync-meta" class="autosync-meta hidden"></div>
+            <span class="card-desc">Auto-Sync en segundo plano (aunque la web esté cerrada) y canjeo directo en BB2.</span>
           </div>
+        </div>
+        <div class="save-launcher-actions">
+          <a
+            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe"
+            class="btn btn-primary btn-sm"
+            id="btn-save-download-launcher"
+            data-launcher-dl="1"
+            target="_blank"
+            rel="noopener noreferrer"
+          >⬇ Descargar .exe</a>
+          <a
+            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest"
+            class="btn btn-ghost btn-sm"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Ver notas y versiones anteriores"
+          >Versiones</a>
+        </div>
+      </section>
 
-          <div id="save-preview-panel" class="save-preview hidden"></div>
-        </section>
+      <!-- 3. AVISO SUTIL BB2 (se oculta al cargar un save BB2) -->
+      <div id="bb2-editor-hint" class="save-bb2-strip">
+        <span>🛠️</span>
+        <span>¿Juegas a <strong>Boundless Black 2</strong>? Suelta arriba tu <code>.sav</code> / <code>.dsv</code> de <strong>1 MB</strong> para abrir el editor de recompensas y re-sellado SHA-256.</span>
+      </div>
 
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">📋 Importador Universal PKHeX / Showdown</h2>
-              <p class="card-desc">Compatible al 100% con 3DS, Switch y cualquier ROM Hack exportando texto desde PKHeX</p>
-            </div>
-          </div>
+      <!-- 4. HERRAMIENTAS SECUNDARIAS COLAPSADAS -->
+      <details class="card save-tool-accordion">
+        <summary>📋 Importar / Exportar texto (PKHeX / Showdown)</summary>
+        <div class="save-tool-body">
+          <p class="card-desc" style="margin-bottom:8px">Compatible con 3DS, Switch y ROM hacks exportando texto desde PKHeX o Showdown.</p>
           <textarea id="pkhex-text-input" class="pkhex-textarea" placeholder="Pega aquí el texto de tu equipo o cajas exportado desde PKHeX / Showdown…&#10;&#10;Ejemplo:&#10;Chispas (Pikachu) @ Bola Luminosa&#10;Ability: Static&#10;Level: 25&#10;Timid Nature&#10;- Thunderbolt&#10;- Quick Attack"></textarea>
           <div class="pkhex-actions">
             <select id="pkhex-dest" class="select-input">
@@ -10456,75 +11048,27 @@ textarea:focus-visible {
               📂 Cargar .txt
               <input type="file" id="pkhex-file-input" accept=".txt,text/plain" class="hidden" />
             </label>
-            <button type="button" class="btn btn-primary" id="btn-import-pkhex">📥 Importar texto</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-import-pkhex">📥 Importar texto</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-pkhex-export-team" title="Generar y descargar .txt de tu Equipo Activo para Showdown">📄 Generar .txt del Equipo</button>
           </div>
           <div id="pkhex-status" class="card-desc"></div>
-        </section>
-      </div>
+        </div>
+      </details>
 
-      <!-- APP DE ESCRITORIO: POKÉDATA LAUNCHER -->
-      <section id="launcher-download-card" class="card section-card" style="margin-top:16px">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🖥️ App de Escritorio — PokéData Launcher (<code>.exe</code> para Windows)</h2>
-            <p class="card-desc">
-              Lanza tu emulador con Auto-Sync en segundo plano (aunque la web esté cerrada), canjea objetos en Boundless Black 2 con backup <code>.bak</code> y re-sellado SHA-256, y recibe actualizaciones automáticas.
-            </p>
+      <details id="python-bridge-card" class="card save-tool-accordion">
+        <summary>🐍 Avanzado: Script Python CLI (Linux / macOS / Firefox)</summary>
+        <div class="save-tool-body">
+          <p class="card-desc" style="margin-bottom:8px">Alternativa por terminal a PokéData Launcher (Python 3.9+, sin dependencias obligatorias).</p>
+          <div class="watcher-cli-box">
+            <code id="watcher-cli-preview" class="watcher-cli-code">python tools/sync_watcher.py --save "TU_SAVE.dsv"</code>
           </div>
-          <span class="meta-pill" data-launcher-ver="1">v2.1.0</span>
-        </div>
-        <div class="watcher-actions-row">
-          <a
-            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe"
-            class="btn btn-primary btn-sm"
-            id="btn-save-download-launcher"
-            data-launcher-dl="1"
-            target="_blank"
-            rel="noopener noreferrer"
-          >⬇ Descargar PokeData-Launcher.exe</a>
-          <a
-            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest"
-            class="btn btn-ghost btn-sm"
-            target="_blank"
-            rel="noopener noreferrer"
-          >📦 Ver versiones en GitHub</a>
-        </div>
-      </section>
-
-      <!-- MÉTODO B: SCRIPT PUENTE LOCAL PYTHON -->
-      <section id="python-bridge-card" class="card section-card watcher-bridge-card" style="margin-top:16px">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🐍 Método B — Script Puente Local (<code>tools/sync_watcher.py</code>)</h2>
-            <p class="card-desc">
-              Alternativa opcional para Windows, Linux y macOS (ideal para Firefox/Safari o segundo plano): vigila tu <code>.sav</code> / <code>.dsv</code> (GBA Gen 3, NDS Gen 4/5 y Boundless Black 2 1 MB) y envía tu progreso directamente a tu sala Firebase sin tocar tu navegador.
-            </p>
+          <div class="watcher-actions-row">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-copy-watcher-cmd">📋 Copiar comando</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-watcher-cmd">🔄 Actualizar comando</button>
+            <span class="dd-sub">Añade <code>--once --dry-run</code> para probar sin subir. Ver <code>tools/README.md</code>.</span>
           </div>
-          <span class="meta-pill">Python 3.9+ · Sin dependencias obligatorias</span>
         </div>
-        <div class="watcher-cli-box">
-          <code id="watcher-cli-preview" class="watcher-cli-code">python tools/sync_watcher.py --save "TU_SAVE.dsv"</code>
-        </div>
-        <div class="watcher-actions-row">
-          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-watcher-cmd">📋 Copiar comando</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-watcher-cmd">🔄 Actualizar comando</button>
-          <span class="dd-sub">Añade <code>--once --dry-run</code> para probar la lectura sin subir nada. Consulta <code>tools/README.md</code>.</span>
-        </div>
-      </section>
-
-      <!-- HINT CUANDO AÚN NO SE HA CARGADO UN SAVE BB2 -->
-      <section id="bb2-editor-hint" class="card section-card bb2-hint-card" style="margin-top:16px">
-        <div class="card-header" style="margin-bottom:0">
-          <div>
-            <h2 class="card-title">🛠️ Editor Boundless Black 2 (Recompensas, Castigos &amp; Re-sellado SHA-256)</h2>
-            <p class="card-desc">
-              ¿Juegas a <strong>Pokémon Boundless Black 2</strong>? Arrastra arriba tu archivo <code>.sav</code> o <code>.dsv</code> de <strong>1 MB</strong> para desbloquear el editor nativo: añade Caramelos Raros u objetos competitivos a la mochila, quita ítems/libera Pokémon por Cartas, inyecta Pokémon Gen 1–9 o sets de Showdown y descarga tu save <strong>re-sellado con SHA-256</strong> listo para DeSmuME/melonDS sin corrupción.
-            </p>
-          </div>
-          <span class="meta-pill">100% Offline · Sin PKHeX</span>
-        </div>
-      </section>
+      </details>
 
       <!-- EDITOR COMPLETO DE BOUNDLESS BLACK 2 -->
       <section id="bb2-editor-card" class="card section-card bb2-editor-card hidden" style="margin-top:16px">
@@ -16492,7 +17036,7 @@ function _ecoUiAttachSprites(root, byId, attachSprite) {
   });
 }
 
-function _ecoUiRenderWalletAndTabs(ctx, missionsRows, incomingTradesCount) {
+function _ecoUiRenderWalletAndTabs(ctx, missionsRows) {
   const eco = ctx.locke.economy;
   const unusedInv = eco.inventory.filter((x) => !x.used).length;
   const claimableMissions = missionsRows.filter((r) => r.claimable).length;
@@ -16505,54 +17049,44 @@ function _ecoUiRenderWalletAndTabs(ctx, missionsRows, incomingTradesCount) {
   const badgeCnt = Array.isArray(ctx.locke.tracker?.badges) ? ctx.locke.tracker.badges.filter(Boolean).length : 0;
   const leagueReady = badgeCnt >= 8 && !eco.leagueRewarded && (Number(eco.config?.coinsPerLeague) || 0) > 0;
   const missionsBadge = claimableMissions + (dailyReady ? 1 : 0) + (leagueReady ? 1 : 0);
+  const freeMode = !eco.config.tradesUseTokens;
 
-  const subtabs = [
-    { id: "shop", label: "🏪 Tienda", badge: "" },
-    { id: "inventory", label: "🎒 Inventario", badge: unusedInv > 0 ? String(unusedInv) : "" },
-    { id: "minigames", label: "🎰 Minijuegos", badge: eco.bonusSpins > 0 ? `${eco.bonusSpins}★` : "" },
-    { id: "missions", label: "🎯 Misiones & Reto", badge: missionsBadge > 0 ? String(missionsBadge) : "", hot: missionsBadge > 0 },
-    { id: "trades", label: "🔄 Intercambios", badge: incomingTradesCount > 0 ? String(incomingTradesCount) : "", warn: incomingTradesCount > 0 },
-  ];
+  let contextPill = "";
+  if (ctx.subtab === "trades") {
+    contextPill = freeMode
+      ? `<span class="meta-pill guide-active-pill">🟢 Sin tokens (gratis)</span>`
+      : `<span class="meta-pill" title="Tokens de intercambio (General · Directo/Donar · Misterioso)">🎟️ ${eco.tokens.general} Gen · ${eco.tokens.direct} Dir · ${eco.tokens.mystery} Mist</span>`;
+  } else if (ctx.subtab === "minigames") {
+    contextPill = `<span class="meta-pill">🎰 ${eco.bonusSpins} bonus · 🎫 ${eco.scratchTickets} rascas</span>`;
+  } else if (ctx.subtab === "inventory") {
+    contextPill = `<span class="meta-pill">🎒 ${unusedInv} sin usar</span>`;
+  } else if (ctx.subtab === "missions" && missionsBadge > 0) {
+    contextPill = `<span class="meta-pill eco-pill-ready">🎁 ${missionsBadge} lista(s) para canjear</span>`;
+  } else if (ctx.subtab === "shop" && unusedInv > 0) {
+    contextPill = `<span class="meta-pill">🎒 ${unusedInv} en inventario</span>`;
+  }
+
+  const showCountdown = ctx.subtab === "missions" || ctx.subtab === "minigames";
 
   return `
-    <section class="card eco-wallet-card">
-      <div class="eco-wallet-bar">
-        <div class="eco-wallet-pills">
-          <span class="eco-coin-pill">₽ <strong>${Number(eco.coins) || 0}</strong></span>
-          <span class="meta-pill" title="Tokens de intercambio (General · Directo/Donar · Misterioso)">
-            🎟️ ${eco.tokens.general} Gen · ${eco.tokens.direct} Dir · ${eco.tokens.mystery} Mist
-          </span>
-          <span class="meta-pill">🎰 ${eco.bonusSpins} bonus</span>
-          <span class="meta-pill">🎫 ${eco.scratchTickets} rascas</span>
-        </div>
-        <div class="eco-wallet-right">
-          <span class="meta-pill ${ctx.isOnline ? "guide-active-pill" : ""}">
-            ${ctx.isOnline ? "🟢 Sala online" : "💾 Modo local"}
-          </span>
-          <span class="meta-pill" title="Las tiradas gratis y el Reto Diario se reinician a las 00:00 UTC">
-            🕒 Reset UTC: <span id="eco-utc-countdown">${getUtcResetCountdown()}</span>
-          </span>
-        </div>
+    <div class="eco-status-strip">
+      <div class="eco-wallet-pills">
+        <span class="eco-coin-pill">₽ <strong>${Number(eco.coins) || 0}</strong></span>
+        ${contextPill}
       </div>
-
-      <div class="eco-subtabs" role="tablist">
-        ${subtabs
-          .map(
-            (st) => `
-              <button
-                type="button"
-                class="eco-subtab ${ctx.subtab === st.id ? "active" : ""}"
-                data-eco-subtab="${st.id}"
-                role="tab"
-              >
-                ${st.label}
-                ${st.badge ? `<span class="tab-pill ${st.hot ? "eco-pill-hot" : st.warn ? "eco-pill-warn" : ""}">${st.badge}</span>` : ""}
-              </button>
-            `
-          )
-          .join("")}
+      <div class="eco-wallet-right">
+        ${
+          showCountdown
+            ? `<span class="meta-pill" title="Las tiradas gratis y el Reto Diario se reinician a las 00:00 UTC">
+                🕒 Reset UTC: <span id="eco-utc-countdown">${getUtcResetCountdown()}</span>
+              </span>`
+            : ""
+        }
+        <span class="meta-pill ${ctx.isOnline ? "guide-active-pill" : ""}">
+          ${ctx.isOnline ? "🟢 Sala online" : "💾 Local"}
+        </span>
       </div>
-    </section>
+    </div>
   `;
 }
 
@@ -17167,131 +17701,208 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
     `;
   }
 
-  const visibleMissions = ctx.showCompletedMissions
-    ? missionsRows
-    : missionsRows.filter((r) => !r.claimed || r.claimable);
-
-  const missionsHtml =
-    visibleMissions.length === 0
-      ? `<p class="card-desc">¡Todas las misiones están completadas y canjeadas!</p>`
-      : visibleMissions
-          .map((r) => {
-            const m = r.mission;
-            const pct = Math.min(100, Math.round((Math.min(r.current, r.target) / Math.max(1, r.target)) * 100));
-            return `
-              <div class="auto-mission-row ${r.claimable ? "is-claimable" : r.claimed ? "is-claimed" : ""}">
-                <div class="auto-mission-body">
-                  <div class="auto-mission-head">
-                    <strong>${esc(m.title)}</strong>
-                    ${m.repeatable ? `<span class="meta-pill">Repetible</span>` : ""}
-                    <span class="mission-pts-pill">🎁 ${esc(m.reward.label)}</span>
-                  </div>
-                  <div class="dd-sub">${esc(m.desc)}</div>
-                  <div class="dash-bar-track" style="margin-top:6px;max-width:340px">
-                    <div class="dash-bar-fill ${r.met ? "is-ok" : "is-accent"}" style="width:${pct}%"></div>
-                  </div>
-                  <small class="dd-sub">${m.repeatable ? `Disponibles: ${r.current} · Canjeadas: ${r.claimedCount}` : `${Math.min(r.current, r.target)} / ${r.target}`}</small>
-                </div>
-                <div>
-                  ${
-                    r.claimable
-                      ? `<button type="button" class="btn btn-primary btn-sm" data-eco-claim-mission="${esc(m.id)}">🎁 Canjear</button>`
-                      : r.claimed
-                      ? `<span class="meta-pill guide-active-pill">✓ Canjeada</span>`
-                      : `<span class="meta-pill">En curso</span>`
-                  }
-                </div>
-              </div>
-            `;
-          })
-          .join("");
-
+  const missionsView = ctx.missionsView || "missions";
+  const missionsFilter = ctx.missionsFilter || (ctx.showCompletedMissions ? "all" : "pending");
   const badgeCount = Array.isArray(ctx.locke.tracker?.badges) ? ctx.locke.tracker.badges.filter(Boolean).length : 0;
   const leagueCoins = Number(eco.config.coinsPerLeague) || 0;
   const leaguePct = Math.min(100, Math.round((Math.min(badgeCount, 8) / 8) * 100));
   const leagueClaimable = badgeCount >= 8 && !eco.leagueRewarded && leagueCoins > 0;
-  const leagueHtml = `
-    <div class="auto-mission-row ${leagueClaimable ? "is-claimable" : eco.leagueRewarded ? "is-claimed" : ""}" style="margin-bottom:10px">
+  const claimableMissionsCount = missionsRows.filter((r) => r.claimable).length;
+  const missionsTabBadge = claimableMissionsCount + (leagueClaimable ? 1 : 0);
+
+  const sortedRows = [...missionsRows].sort((a, b) => {
+    const rank = (r) => (r.claimable ? 0 : !r.claimed ? 1 : 2);
+    const ra = rank(a);
+    const rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    const pa = Math.min(a.current, a.target) / Math.max(1, a.target);
+    const pb = Math.min(b.current, b.target) / Math.max(1, b.target);
+    return pb - pa;
+  });
+
+  const visibleMissions = sortedRows.filter((r) => {
+    if (missionsFilter === "ready") return r.claimable;
+    if (missionsFilter === "all") return true;
+    return !r.claimed || r.claimable;
+  });
+
+  const missionsHtml =
+    visibleMissions.length === 0
+      ? `<p class="card-desc eco-empty-note">${
+          missionsFilter === "ready"
+            ? "Aún no tienes misiones listas para canjear. Sigue avanzando y guarda tu partida."
+            : "¡Todas las misiones están completadas y canjeadas!"
+        }</p>`
+      : `<div class="auto-missions-grid">${visibleMissions
+          .map((r) => {
+            const m = r.mission;
+            const pct = Math.min(100, Math.round((Math.min(r.current, r.target) / Math.max(1, r.target)) * 100));
+            return `
+              <article class="auto-mission-card ${r.claimable ? "is-claimable" : r.claimed ? "is-claimed" : ""}">
+                <div class="auto-mission-card-top">
+                  <div class="auto-mission-title-wrap">
+                    <strong>${esc(m.title)}</strong>
+                    ${m.repeatable ? `<span class="eco-tag">Repetible</span>` : ""}
+                  </div>
+                  <span class="mission-pts-pill">🎁 ${esc(m.reward.label)}</span>
+                </div>
+                <p class="auto-mission-desc">${esc(m.desc)}</p>
+                <div class="auto-mission-foot">
+                  <div class="auto-mission-prog">
+                    <div class="dash-bar-track">
+                      <div class="dash-bar-fill ${r.met ? "is-ok" : "is-accent"}" style="width:${pct}%"></div>
+                    </div>
+                    <small class="dd-sub">${m.repeatable ? `Disp.: ${r.current} · Canj.: ${r.claimedCount}` : `${Math.min(r.current, r.target)} / ${r.target}`}</small>
+                  </div>
+                  <div class="auto-mission-action">
+                    ${
+                      r.claimable
+                        ? `<button type="button" class="btn btn-primary btn-sm" data-eco-claim-mission="${esc(m.id)}">🎁 Canjear</button>`
+                        : r.claimed
+                        ? `<span class="meta-pill guide-active-pill">✓ Hecha</span>`
+                        : ""
+                    }
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join("")}</div>`;
+
+  const showLeagueBanner =
+    (missionsFilter === "all" || (!eco.leagueRewarded && (missionsFilter !== "ready" || leagueClaimable)));
+  const leagueHtml = showLeagueBanner
+    ? `
+    <div class="mission-league-banner ${leagueClaimable ? "is-claimable" : eco.leagueRewarded ? "is-claimed" : ""}">
       <div class="auto-mission-body">
         <div class="auto-mission-head">
-          <strong>🏆 Liga Pokémon (8/8 medallas)</strong>
+          <strong>🏆 Liga Pokémon</strong>
+          <span class="dd-sub">· ${badgeCount}/8 medallas</span>
           <span class="mission-pts-pill">🎁 +₽ ${leagueCoins}</span>
         </div>
-        <div class="dd-sub">Completa los 8 gimnasios para desbloquear el premio económico de la Liga.</div>
         <div class="dash-bar-track" style="margin-top:6px;max-width:340px">
           <div class="dash-bar-fill ${badgeCount >= 8 ? "is-ok" : "is-accent"}" style="width:${leaguePct}%"></div>
         </div>
-        <small class="dd-sub">${badgeCount} / 8 medallas</small>
       </div>
       <div>
         ${
           eco.leagueRewarded
-            ? `<span class="meta-pill guide-active-pill">✓ Liga reclamada</span>`
+            ? `<span class="meta-pill guide-active-pill">✓ Hecha</span>`
             : leagueClaimable
             ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-claim-league">🏆 Reclamar +₽ ${leagueCoins}</button>`
-            : `<span class="meta-pill">Faltan ${Math.max(0, 8 - badgeCount)} medalla(s)</span>`
+            : `<span class="dd-sub">Faltan ${Math.max(0, 8 - badgeCount)} medalla(s)</span>`
         }
       </div>
     </div>
+  `
+    : "";
+
+  const segTabsHtml = `
+    <div class="eco-seg-tabs" role="tablist" aria-label="Vista de Misiones y Reto Diario">
+      <button
+        type="button"
+        class="eco-seg-btn ${missionsView === "missions" ? "active" : ""}"
+        data-eco-missions-view="missions"
+        role="tab"
+      >
+        🎯 Misiones
+        ${missionsTabBadge > 0 ? `<span class="tab-pill eco-pill-hot">${missionsTabBadge}</span>` : ""}
+      </button>
+      <button
+        type="button"
+        class="eco-seg-btn ${missionsView === "daily" ? "active" : ""}"
+        data-eco-missions-view="daily"
+        role="tab"
+      >
+        🧩 Reto Diario (${solvedTotal}/4)
+        ${canClaimDaily ? `<span class="tab-pill eco-pill-hot">🎁</span>` : solvedTotal < 4 ? `<span class="eco-notify-dot" title="Reto pendiente hoy"></span>` : ""}
+      </button>
+    </div>
   `;
+
+  if (missionsView === "daily") {
+    return `
+      <div class="eco-minigames-stack">
+        ${segTabsHtml}
+        <section class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🧩 Reto Diario (${solvedTotal}/4 · ${esc(day)})</h2>
+              <p class="card-desc">Adivina los 4 Pokémon del día para reclamar ₽ ${eco.config.coinsPerDaily}.</p>
+            </div>
+            ${
+              canClaimDaily
+                ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-claim-daily">🎁 Reclamar ₽ ${eco.config.coinsPerDaily}</button>`
+                : dc.claimed
+                ? `<span class="meta-pill guide-active-pill">✓ Premio reclamado hoy</span>`
+                : `<span class="meta-pill">Premio: ₽ ${eco.config.coinsPerDaily}</span>`
+            }
+          </div>
+
+          <div class="daily-modes-bar">
+            ${modeDefs
+              .map(
+                (md) =>
+                  `<button type="button" class="mini-btn ${mode === md.id ? "active" : ""}" data-eco-daily-mode="${md.id}">${md.label} ${dc.modes[md.id]?.solved ? "✅" : ""}</button>`
+              )
+              .join("")}
+          </div>
+
+          ${clueHtml}
+          ${hintsHtml}
+
+          ${
+            modeState.solved && targetSp
+              ? `<div class="eco-result-banner is-win" style="margin-top:10px">🎉 ¡Acertaste! Era <strong>${esc(targetSp.name)}</strong> (${modeState.guesses.length} intento(s)).</div>`
+              : `<div class="qa-search-wrap eco-daily-search">
+                  <input type="text" id="eco-daily-input" class="text-input" placeholder="Escribe un Pokémon para probar…" autocomplete="off" />
+                  <div id="eco-daily-dd" class="search-dropdown hidden"></div>
+                </div>`
+          }
+
+          ${guessesHtml}
+        </section>
+      </div>
+    `;
+  }
 
   return `
     <div class="eco-minigames-stack">
-      <!-- Reto Diario -->
+      ${segTabsHtml}
       <section class="card section-card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🧩 Reto Diario (${solvedTotal}/4 completadas · UTC ${esc(day)})</h2>
-            <p class="card-desc">Adivina los 4 Pokémon del día con intentos ilimitados para reclamar ₽ ${eco.config.coinsPerDaily}</p>
+            <h2 class="card-title">🎯 Misiones del Locke</h2>
+            <p class="card-desc">Se completan automáticamente al guardar tu partida.</p>
           </div>
-          ${
-            canClaimDaily
-              ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-claim-daily">🎁 Reclamar ₽ ${eco.config.coinsPerDaily}</button>`
-              : dc.claimed
-              ? `<span class="meta-pill guide-active-pill">✓ Premio reclamado hoy</span>`
-              : `<span class="meta-pill">Premio: ₽ ${eco.config.coinsPerDaily}</span>`
-          }
-        </div>
-
-        <div class="daily-modes-bar">
-          ${modeDefs
-            .map(
-              (md) =>
-                `<button type="button" class="mini-btn ${mode === md.id ? "active" : ""}" data-eco-daily-mode="${md.id}">${md.label} ${dc.modes[md.id]?.solved ? "✅" : ""}</button>`
-            )
-            .join("")}
-        </div>
-
-        ${clueHtml}
-        ${hintsHtml}
-
-        ${
-          modeState.solved && targetSp
-            ? `<div class="eco-result-banner is-win" style="margin-top:10px">🎉 ¡Acertaste! Era <strong>${esc(targetSp.name)}</strong> (${modeState.guesses.length} intento(s)).</div>`
-            : `<div class="qa-search-wrap eco-daily-search">
-                <input type="text" id="eco-daily-input" class="text-input" placeholder="Escribe un Pokémon para probar…" autocomplete="off" />
-                <div id="eco-daily-dd" class="search-dropdown hidden"></div>
-              </div>`
-        }
-
-        ${guessesHtml}
-      </section>
-
-      <!-- 12 Misiones Autoverificadas -->
-      <section class="card section-card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🎯 Misiones Autoverificadas (12 retos PokéLocke)</h2>
-            <p class="card-desc">Se verifican automáticamente con tu Equipo, PC, Medallas, Shinies, Motes e Intercambios.</p>
+          <div class="mission-filter-pills" role="group" aria-label="Filtrar misiones">
+            <button type="button" class="mini-btn ${missionsFilter === "pending" ? "active" : ""}" data-eco-missions-filter="pending">Pendientes</button>
+            <button type="button" class="mini-btn ${missionsFilter === "ready" ? "active" : ""}" data-eco-missions-filter="ready">Listas (${missionsTabBadge})</button>
+            <button type="button" class="mini-btn ${missionsFilter === "all" ? "active" : ""}" data-eco-missions-filter="all">Todas (${missionsRows.length})</button>
           </div>
-          <label class="check-inline">
-            <input type="checkbox" id="chk-eco-show-completed" ${ctx.showCompletedMissions ? "checked" : ""} />
-            Mostrar completadas
-          </label>
         </div>
         ${leagueHtml}
-        <div class="auto-missions-list">${missionsHtml}</div>
+        ${missionsHtml}
       </section>
+    </div>
+  `;
+}
+
+function _ecoUiRenderSelectedMonPreview(mon, byId, previewId) {
+  const esc = _ecoUiEsc;
+  if (!mon) {
+    return `<div class="trade-mon-preview is-empty" data-trade-preview="${esc(previewId)}"><span class="dd-sub">Sin Pokémon seleccionado</span></div>`;
+  }
+  const sp = byId.get(mon.speciesId);
+  const name = mon.nickname ? `${mon.nickname} (${sp?.name || mon.speciesId})` : sp?.name || mon.speciesId;
+  const sub = [`Nv.${mon.level || 5}`, mon.ability || ""].filter(Boolean).join(" · ");
+  return `
+    <div class="trade-mon-preview" data-trade-preview="${esc(previewId)}">
+      <img data-eco-sp="${esc(mon.speciesId)}" alt="${esc(sp?.name || mon.speciesId)}" class="dash-gy-sprite" />
+      <div class="trade-mon-preview-meta">
+        <strong>${esc(name)}</strong>
+        <span class="dd-sub">${esc(sub)}</span>
+      </div>
     </div>
   `;
 }
@@ -17316,6 +17927,7 @@ function _ecoUiRenderTrades(ctx) {
     })
     .join("");
 
+  const firstMon = living[0] || null;
   const dirTok = getAvailableTradeTokens(eco, "direct");
   const mysTok = getAvailableTradeTokens(eco, "mystery");
   const freeMode = !eco.config.tradesUseTokens;
@@ -17338,17 +17950,21 @@ function _ecoUiRenderTrades(ctx) {
       const myConf = isFromMe ? t.fromConfirmed : t.toConfirmed;
       const otherConf = isFromMe ? t.toConfirmed : t.fromConfirmed;
       const otherName = isFromMe ? t.toName : t.fromName;
-      const warnOneSided = (Boolean(myOffer) !== Boolean(otherOffer)) && (myOffer || otherOffer);
+      const warnOneSided = Boolean(myOffer) !== Boolean(otherOffer) && (myOffer || otherOffer);
       const minsLeft = t.expiresAt ? Math.max(1, Math.ceil((Number(t.expiresAt) - now) / 60000)) : 15;
+      const myOfferObj = myOffer?.uid ? living.find((m) => m.uid === myOffer.uid) || myOffer : null;
       return `
         <div class="trade-active-box">
           <div class="trade-active-head">
-            <strong>🤝 Intercambio activo con ${esc(otherName)} <span class="dd-sub" style="font-weight:400">· Expira en ${minsLeft} min</span></strong>
+            <strong>🤝 Con ${esc(otherName)} <span class="dd-sub" style="font-weight:400">· Expira en ${minsLeft} min</span></strong>
             <button type="button" class="mini-btn" data-trade-cancel="${esc(t.id)}">✕ Cancelar</button>
           </div>
           <div class="trade-neg-grid">
             <div class="trade-side-card">
-              <span class="block-label">Tu oferta ${myConf ? "✅" : "⏳"}</span>
+              <div class="trade-side-head">
+                <span class="block-label" style="margin:0">Tu oferta</span>
+                <span class="meta-pill ${myConf ? "guide-active-pill" : ""}">${myConf ? "✅ Listo" : "⏳ Pendiente"}</span>
+              </div>
               <select class="select-input" data-trade-pick-offer="${esc(t.id)}">
                 <option value="">(Sin Pokémon / Donar)</option>
                 ${living
@@ -17359,14 +17975,18 @@ function _ecoUiRenderTrades(ctx) {
                   })
                   .join("")}
               </select>
+              ${_ecoUiRenderSelectedMonPreview(myOfferObj, ctx.byId, `online-${t.id}`)}
             </div>
             <div class="trade-side-card">
-              <span class="block-label">Oferta de ${esc(otherName)} ${otherConf ? "✅" : "⏳"}</span>
+              <div class="trade-side-head">
+                <span class="block-label" style="margin:0">Oferta de ${esc(otherName)}</span>
+                <span class="meta-pill ${otherConf ? "guide-active-pill" : ""}">${otherConf ? "✅ Listo" : "⏳ Pendiente"}</span>
+              </div>
               <div class="trade-peer-offer">
                 ${
                   otherOffer
-                    ? `<img data-eco-sp="${esc(otherOffer.speciesId)}" alt="" class="dash-gy-sprite" /><strong>${esc(otherOffer.nickname || ctx.byId.get(otherOffer.speciesId)?.name || otherOffer.speciesId)} Nv.${otherOffer.level || 5}</strong>`
-                    : `<span class="card-desc">Aún sin elegir Pokémon</span>`
+                    ? _ecoUiRenderSelectedMonPreview(otherOffer, ctx.byId, `peer-${t.id}`)
+                    : `<div class="trade-mon-preview is-empty"><span class="dd-sub">Aún sin elegir Pokémon</span></div>`
                 }
               </div>
             </div>
@@ -17376,7 +17996,7 @@ function _ecoUiRenderTrades(ctx) {
               ? `<div class="trade-warning-box">⚠️ Oferta unilateral: uno de los dos no ha puesto Pokémon (se comportará como donación).</div>`
               : ""
           }
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <div class="trade-confirm-row">
             <button
               type="button"
               class="btn btn-primary btn-sm"
@@ -17395,31 +18015,45 @@ function _ecoUiRenderTrades(ctx) {
   if (tradeMode === "direct") {
     panelHtml = `
       <div class="trade-panel">
-        <p class="card-desc">Intercambio 1 a 1 con un colega (online vía Firebase o simulador local offline). Cambiar una oferta reinicia ambas confirmaciones.</p>
         ${onlineBanners}
         ${
           ctx.isOnline && peers.length > 0
-            ? `<div class="trade-form-row">
-                <select id="trade-direct-peer" class="select-input">
-                  ${peers.map((p) => `<option value="${esc(p.slug)}">${esc(p.name || p.slug)}</option>`).join("")}
-                </select>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-trade-propose-online" ${dirTok <= 0 ? "disabled" : ""}>
-                  🤝 Proponer intercambio ${freeMode ? "(Sin tokens)" : "(1 token)"}
-                </button>
+            ? `<div class="trade-offline-box">
+                <span class="block-label">Nuevo intercambio 1 a 1 en sala</span>
+                <div class="trade-form-row">
+                  <select id="trade-direct-peer" class="select-input">
+                    ${peers.map((p) => `<option value="${esc(p.slug)}">${esc(p.name || p.slug)}</option>`).join("")}
+                  </select>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-trade-propose-online" ${dirTok <= 0 ? "disabled" : ""}>
+                    🤝 Proponer intercambio ${freeMode ? "(Gratis)" : "(1 token)"}
+                  </button>
+                </div>
               </div>`
             : `<div class="trade-offline-box">
-                <span class="block-label">Simulador local de Intercambio Directo</span>
-                <div class="trade-form-row">
-                  <select id="trade-local-give" class="select-input">
-                    ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
-                  </select>
-                  <div class="qa-search-wrap">
-                    <input type="text" id="trade-local-receive" class="text-input" placeholder="Pokémon recibido…" autocomplete="off" />
-                    <div id="trade-local-dd" class="search-dropdown hidden"></div>
+                <div class="trade-local-grid">
+                  <div class="trade-side-card">
+                    <span class="block-label" style="margin:0">Entregas</span>
+                    <select id="trade-local-give" class="select-input">
+                      ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
+                    </select>
+                    ${_ecoUiRenderSelectedMonPreview(firstMon, ctx.byId, "local-give")}
                   </div>
-                  <input type="number" id="trade-local-level" class="text-input" value="25" min="1" max="100" style="width:74px" title="Nivel recibido" />
+                  <div class="trade-vs-arrow" aria-hidden="true">⇄</div>
+                  <div class="trade-side-card">
+                    <span class="block-label" style="margin:0">Recibes</span>
+                    <div class="trade-recv-row">
+                      <div class="qa-search-wrap" style="flex:1;min-width:140px">
+                        <input type="text" id="trade-local-receive" class="text-input" placeholder="Pokémon recibido…" autocomplete="off" />
+                        <div id="trade-local-dd" class="search-dropdown hidden"></div>
+                      </div>
+                      <input type="number" id="trade-local-level" class="text-input" value="25" min="1" max="100" style="width:74px" title="Nivel recibido" aria-label="Nivel recibido" />
+                    </div>
+                    <span class="dd-sub">Simulador local offline</span>
+                  </div>
+                </div>
+                <div class="trade-confirm-row">
                   <button type="button" class="btn btn-primary btn-sm" id="btn-trade-direct-local" ${living.length === 0 || dirTok <= 0 ? "disabled" : ""}>
-                    🤝 Completar intercambio
+                    🤝 Completar intercambio ${freeMode ? "(Gratis)" : "(1 token)"}
                   </button>
                 </div>
               </div>`
@@ -17431,21 +18065,29 @@ function _ecoUiRenderTrades(ctx) {
     panelHtml = `
       <div class="trade-panel">
         <div class="trade-meta-row">
-          <span class="meta-pill">Pool actual: <strong>${poolLabel}</strong></span>
-          <span class="meta-pill">Sin legendarios ni singulares</span>
+          <span class="meta-pill">Pool: <strong>${poolLabel}</strong></span>
+          <span class="meta-pill">Sin legendarios</span>
           <span class="meta-pill">Mismo nivel y mote</span>
         </div>
-        <div class="trade-form-row">
-          <select id="trade-mystery-mon" class="select-input">
-            ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
-          </select>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-trade-mystery-go" ${living.length === 0 || mysTok <= 0 ? "disabled" : ""}>
-            🎲 Intercambiar ahora ${freeMode ? "(Sin tokens)" : "(1 token)"}
-          </button>
+        <div class="trade-offline-box">
+          <div class="trade-simple-grid">
+            <div class="ib-field">
+              <label for="trade-mystery-mon">Pokémon que entregas</label>
+              <select id="trade-mystery-mon" class="select-input">
+                ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
+              </select>
+            </div>
+            ${_ecoUiRenderSelectedMonPreview(firstMon, ctx.byId, "mystery")}
+          </div>
+          <div class="trade-confirm-row">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-trade-mystery-go" ${living.length === 0 || mysTok <= 0 ? "disabled" : ""}>
+              🎲 Intercambiar ahora ${freeMode ? "(Gratis)" : "(1 token)"}
+            </button>
+          </div>
         </div>
         ${
           lm
-            ? `<div class="eco-result-banner is-win" style="margin-top:10px;display:flex;align-items:center;gap:10px">
+            ? `<div class="eco-result-banner is-win" style="margin-top:4px;display:flex;align-items:center;gap:10px">
                 <img data-eco-sp="${esc(lm.got.speciesId)}" alt="" class="dash-gy-sprite" />
                 <span>Entregaste <strong>${esc(lm.gaveName)}</strong> y recibiste <strong>${esc(lm.gotName)} Nv.${lm.got.level}</strong>${lm.got.nickname ? ` ("${esc(lm.got.nickname)}")` : ""} · Hab.: <em>${esc(lm.got.ability)}</em></span>
               </div>`
@@ -17456,75 +18098,80 @@ function _ecoUiRenderTrades(ctx) {
   } else {
     panelHtml = `
       <div class="trade-panel">
-        <p class="card-desc">Envía un Pokémon como regalo unilateral. Marca la casilla si cumple la carta <strong>Generoso / Altruista</strong> para enviarlo gratis (0 tokens).</p>
-        <div class="trade-form-row">
-          <select id="trade-donate-mon" class="select-input">
-            ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
-          </select>
-          <select id="trade-donate-target" class="select-input">
-            ${
-              ctx.isOnline && peers.length > 0
-                ? peers.map((p) => `<option value="${esc(p.slug)}">${esc(p.name || p.slug)}</option>`).join("")
-                : `<option value="local_peer">Colega (registro local)</option>`
-            }
-          </select>
-        </div>
-        <label class="check-inline" style="margin:8px 0">
-          <input type="checkbox" id="chk-trade-donate-card" />
-          Cumple carta Generoso / Altruista (Gratis · 0 tokens)
-        </label>
-        <div>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-trade-donate-go" ${living.length === 0 ? "disabled" : ""}>
-            🎁 Donar Pokémon
-          </button>
+        <p class="card-desc">Envía un Pokémon como regalo unilateral. Con la carta <strong>Generoso / Altruista</strong> no gasta tokens.</p>
+        <div class="trade-offline-box">
+          <div class="trade-simple-grid">
+            <div class="ib-field">
+              <label for="trade-donate-mon">Pokémon a donar</label>
+              <select id="trade-donate-mon" class="select-input">
+                ${monOpts || `<option value="">Sin Pokémon disponibles</option>`}
+              </select>
+            </div>
+            <div class="ib-field">
+              <label for="trade-donate-target">Destinatario</label>
+              <select id="trade-donate-target" class="select-input">
+                ${
+                  ctx.isOnline && peers.length > 0
+                    ? peers.map((p) => `<option value="${esc(p.slug)}">${esc(p.name || p.slug)}</option>`).join("")
+                    : `<option value="local_peer">Colega (registro local)</option>`
+                }
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:10px">
+            ${_ecoUiRenderSelectedMonPreview(firstMon, ctx.byId, "donate")}
+          </div>
+          <label class="check-inline" style="margin-top:10px">
+            <input type="checkbox" id="chk-trade-donate-card" />
+            Cumple carta Generoso / Altruista (Gratis · 0 tokens)
+          </label>
+          <div class="trade-confirm-row">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-trade-donate-go" ${living.length === 0 ? "disabled" : ""}>
+              🎁 Donar Pokémon
+            </button>
+          </div>
         </div>
       </div>
     `;
   }
 
   return `
-    <section class="card section-card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">🔄 Centro de Intercambios Web</h2>
-          <p class="card-desc">Prioridad de gasto: token específico → token general. Configura si gastan tokens desde Tienda → ⚙️ Configurar.</p>
+    <div class="eco-minigames-stack">
+      <div class="eco-seg-tabs" role="tablist" aria-label="Tipo de intercambio">
+        <button type="button" class="eco-seg-btn ${tradeMode === "direct" ? "active" : ""}" data-eco-trade-mode="direct" role="tab">🤝 Directo</button>
+        <button type="button" class="eco-seg-btn ${tradeMode === "mystery" ? "active" : ""}" data-eco-trade-mode="mystery" role="tab">🎲 Misterioso</button>
+        <button type="button" class="eco-seg-btn ${tradeMode === "donate" ? "active" : ""}" data-eco-trade-mode="donate" role="tab">🎁 Donar</button>
+      </div>
+
+      <section class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🔄 Intercambios</h2>
+            <p class="card-desc">Intercambio directo, misterioso o donación. Prioridad: token específico → general.</p>
+          </div>
+          <span class="meta-pill">${freeMode ? "Gratis" : "1 token / intercambio"}</span>
         </div>
-        <span class="meta-pill">${freeMode ? "🟢 Sin tokens (gratis)" : `🎟️ ${eco.tokens.general} Gen · ${eco.tokens.direct} Dir · ${eco.tokens.mystery} Mist`}</span>
-      </div>
 
-      <div class="daily-modes-bar">
-        <button type="button" class="mini-btn ${tradeMode === "direct" ? "active" : ""}" data-eco-trade-mode="direct">🤝 Directo</button>
-        <button type="button" class="mini-btn ${tradeMode === "mystery" ? "active" : ""}" data-eco-trade-mode="mystery">🎲 Intercambio Misterioso</button>
-        <button type="button" class="mini-btn ${tradeMode === "donate" ? "active" : ""}" data-eco-trade-mode="donate">🎁 Donar</button>
-      </div>
+        ${panelHtml}
 
-      ${panelHtml}
-
-      ${
-        eco.tradeHistory.length > 0
-          ? `<hr class="divider" />
-             <span class="block-label">🕘 Historial de intercambios (${eco.tradeHistory.length})</span>
-             <div class="eco-log-list">${eco.tradeHistory
-               .slice(0, 20)
-               .map((h) => `<div class="eco-log-row"><span>${esc(h.text || [h.name, h.note].filter(Boolean).join(" — "))}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
-               .join("")}</div>`
-          : ""
-      }
-    </section>
+        ${
+          eco.tradeHistory.length > 0
+            ? `<details class="eco-clean-details" style="margin-top:14px">
+                <summary>🕘 Historial de intercambios (${eco.tradeHistory.length})</summary>
+                <div class="eco-log-list" style="margin-top:8px">${eco.tradeHistory
+                  .slice(0, 20)
+                  .map((h) => `<div class="eco-log-row"><span>${esc(h.text || [h.name, h.note].filter(Boolean).join(" — "))}</span><span class="dd-sub">${_ecoUiFormatTime(h.at)}</span></div>`)
+                  .join("")}</div>
+              </details>`
+            : ""
+        }
+      </section>
+    </div>
   `;
 }
 function renderEconomyHub(container, ctx) {
   if (!container || !ctx) return;
   const missionsRows = evaluateAutoMissions(ctx.locke, ctx.byId);
-  const mySlug = ctx.mySlug || "";
-  const now = Date.now();
-  const isExpired = (t) => Boolean(t.expiresAt && Number(t.expiresAt) < now && !(t.fromConfirmed && t.toConfirmed));
-  const incomingTradesCount = Object.values(ctx.roomTrades || {}).filter(
-    (t) =>
-      t &&
-      ((t.kind === "direct" && t.status === "open" && !isExpired(t) && t.toSlug === mySlug) ||
-        (t.kind === "donation" && t.toSlug === mySlug))
-  ).length;
 
   let bodyHtml = "";
   if (ctx.subtab === "shop") bodyHtml = _ecoUiRenderShop(ctx);
@@ -17533,13 +18180,8 @@ function renderEconomyHub(container, ctx) {
   else if (ctx.subtab === "missions") bodyHtml = _ecoUiRenderMissionsAndDaily(ctx, missionsRows);
   else if (ctx.subtab === "trades") bodyHtml = _ecoUiRenderTrades(ctx);
 
-  container.innerHTML = _ecoUiRenderWalletAndTabs(ctx, missionsRows, incomingTradesCount) + bodyHtml;
+  container.innerHTML = _ecoUiRenderWalletAndTabs(ctx, missionsRows) + bodyHtml;
   _ecoUiAttachSprites(container, ctx.byId, ctx.attachSprite);
-
-  // Sub-tab switches
-  container.querySelectorAll("[data-eco-subtab]").forEach((btn) => {
-    btn.addEventListener("click", () => ctx.onSubtab?.(btn.dataset.ecoSubtab));
-  });
 
   // Shop handlers
   container.querySelectorAll("[data-eco-pocket]").forEach((btn) => {
@@ -17600,6 +18242,12 @@ function renderEconomyHub(container, ctx) {
   });
 
   // Missions & Daily Challenge handlers
+  container.querySelectorAll("[data-eco-missions-view]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onMissionsView?.(btn.dataset.ecoMissionsView));
+  });
+  container.querySelectorAll("[data-eco-missions-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onMissionsFilter?.(btn.dataset.ecoMissionsFilter));
+  });
   container.querySelector("#chk-eco-show-completed")?.addEventListener("change", (e) => ctx.onToggleCompletedMissions?.(e.target.checked));
   container.querySelectorAll("[data-eco-claim-mission]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onClaimMission?.(btn.dataset.ecoClaimMission));
@@ -17621,6 +18269,27 @@ function renderEconomyHub(container, ctx) {
   }
 
   // Trades handlers
+  const livingByUid = new Map([...ctx.locke.team, ...ctx.locke.pc].map((m) => [m.uid, m]));
+  const bindTradePreview = (selectSelector, previewId) => {
+    const sel = container.querySelector(selectSelector);
+    if (!sel) return;
+    sel.addEventListener("change", () => {
+      const box = container.querySelector(`[data-trade-preview="${previewId}"]`);
+      if (!box) return;
+      const mon = livingByUid.get(sel.value) || null;
+      const temp = document.createElement("div");
+      temp.innerHTML = _ecoUiRenderSelectedMonPreview(mon, ctx.byId, previewId);
+      const next = temp.firstElementChild;
+      if (next) {
+        box.replaceWith(next);
+        _ecoUiAttachSprites(next, ctx.byId, ctx.attachSprite);
+      }
+    });
+  };
+  bindTradePreview("#trade-local-give", "local-give");
+  bindTradePreview("#trade-mystery-mon", "mystery");
+  bindTradePreview("#trade-donate-mon", "donate");
+
   container.querySelectorAll("[data-eco-trade-mode]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onTradeMode?.(btn.dataset.ecoTradeMode));
   });
@@ -23115,8 +23784,10 @@ const state = {
   fbRoomData: null,
   fbViewingSlug: null,
   fbSelectedAvatar: "darkrai",
+  fbWasConnected: false,
   fbEventsFilter: "all",
   missionsFilter: "all",
+  socialSubtab: "live",
   lastSharedSyncedAt: 0,
   lastLockeTab: "dashboard",
   lastWikiTab: "pokedex",
@@ -23127,6 +23798,8 @@ const state = {
   ecoShowConfig: false,
   ecoShowUsedInv: false,
   ecoShowCompletedMissions: false,
+  ecoMissionsView: "missions",
+  ecoMissionsFilter: "pending",
   ecoDailyMode: "classic",
   ecoPixelColor: true,
   ecoDailyPokedexClue: "",
@@ -25058,8 +25731,22 @@ function spinWheel() {
   requestAnimationFrame(step);
 }
 
+function syncSocialSubtabUi() {
+  const cur = state.socialSubtab || "live";
+  document.querySelectorAll("[data-social-subtab]").forEach((btn) => {
+    const active = btn.dataset.socialSubtab === cur;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  $("social-pane-live")?.classList.toggle("hidden", cur !== "live");
+  $("social-pane-pvp")?.classList.toggle("hidden", cur !== "pvp");
+  $("social-pane-extras")?.classList.toggle("hidden", cur !== "extras");
+  if (cur === "extras") drawWheel();
+}
+
 function renderSocialTab() {
   const { players, matches, rules, wheelOptions } = state.locke.social;
+  syncSocialSubtabUi();
 
   $("social-players-list").innerHTML = players
     .map(
@@ -25733,6 +26420,7 @@ function renderEconomyTab() {
 
   if (
     state.ecoSubtab === "missions" &&
+    state.ecoMissionsView === "daily" &&
     state.ecoDailyMode === "pokedex" &&
     curTarget &&
     state.ecoDailyClueForId !== curTarget.id
@@ -25742,7 +26430,7 @@ function renderEconomyTab() {
     fetchDailyPokedexClue(curTarget).then((txt) => {
       if (state.ecoDailyClueForId === curTarget.id) {
         state.ecoDailyPokedexClue = txt;
-        if (state.activeTab === "economy" && state.ecoSubtab === "missions") {
+        if (state.activeTab === "economy" && state.ecoSubtab === "missions" && state.ecoMissionsView === "daily") {
           renderEconomyTab();
         }
       }
@@ -25772,6 +26460,8 @@ function renderEconomyTab() {
     showConfig: state.ecoShowConfig,
     showUsedInv: state.ecoShowUsedInv,
     showCompletedMissions: state.ecoShowCompletedMissions,
+    missionsView: state.ecoMissionsView,
+    missionsFilter: state.ecoMissionsFilter,
     dailyMode: state.ecoDailyMode,
     dailyTargets,
     dailyPokedexClue: state.ecoDailyPokedexClue,
@@ -26220,8 +26910,18 @@ function renderEconomyTab() {
     },
 
     // Misiones & Reto Diario
+    onMissionsView: (v) => {
+      state.ecoMissionsView = v === "daily" ? "daily" : "missions";
+      renderEconomyTab();
+    },
+    onMissionsFilter: (f) => {
+      state.ecoMissionsFilter = f;
+      state.ecoShowCompletedMissions = f === "all";
+      renderEconomyTab();
+    },
     onToggleCompletedMissions: (checked) => {
       state.ecoShowCompletedMissions = checked;
+      state.ecoMissionsFilter = checked ? "all" : "pending";
       renderEconomyTab();
     },
     onClaimMission: (missionId) => {
@@ -27733,6 +28433,13 @@ function bindEvents() {
   });
 
   /* TAB 5: SOCIAL & WHEEL EVENTS */
+  document.querySelectorAll("[data-social-subtab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.socialSubtab = btn.dataset.socialSubtab || "live";
+      syncSocialSubtabUi();
+    });
+  });
+
   $("btn-add-player").addEventListener("click", () => {
     const name = $("social-new-player").value.trim();
     if (!name) return;
@@ -28270,6 +28977,8 @@ function renderFirebaseRoom() {
   const wrap = $("fb-room-players-wrap");
   const listEl = $("fb-room-players");
   const modeBanner = $("fb-mode-banner");
+  const offlineHint = $("fb-offline-empty-hint");
+  const cfgDetails = $("fb-config-details");
   const syncPlayersBtn = $("btn-sync-room-players");
   const isConnected = Boolean(state.fbClient);
 
@@ -28278,17 +28987,27 @@ function renderFirebaseRoom() {
   $("btn-fb-copy-invite").classList.toggle("hidden", !isConnected);
   $("btn-fb-disconnect").classList.toggle("hidden", !isConnected);
   if (syncPlayersBtn) syncPlayersBtn.classList.toggle("hidden", !isConnected);
+  if (offlineHint) offlineHint.classList.toggle("hidden", isConnected);
+
+  if (cfgDetails) {
+    if (isConnected && !state.fbWasConnected) {
+      cfgDetails.open = false;
+    } else if (!isConnected && state.fbWasConnected) {
+      cfgDetails.open = true;
+    }
+  }
+  state.fbWasConnected = isConnected;
 
   if (modeBanner) {
     if (isConnected) {
-      modeBanner.className = "fb-mode-banner is-online";
-      modeBanner.innerHTML = `<span>🟢 <strong>Modo Online activo</strong> · Sala <code>${escapeHtml(state.fbClient.roomCode)}</code> sincronizada en tiempo real (Firebase RTDB).</span>`;
+      modeBanner.className = "fb-mode-banner is-online hidden";
+      modeBanner.innerHTML = "";
     } else if (isCloudConfigured($("fb-db-url")?.value || "")) {
       modeBanner.className = "fb-mode-banner is-offline";
-      modeBanner.innerHTML = `<span>☁️ <strong>Nube lista:</strong> hay una URL de Firebase configurada. Escribe tu nombre, elige avatar y pulsa <strong>Conectar a la Sala</strong>.</span>`;
+      modeBanner.innerHTML = `<span>☁️ <strong>Nube lista:</strong> escribe tu nombre y pulsa <strong>Conectar a la Sala</strong>.</span>`;
     } else {
       modeBanner.className = "fb-mode-banner is-offline";
-      modeBanner.innerHTML = `<span>💾 <strong>Modo Híbrido Offline-First:</strong> todo funciona en local sin servidor. Para jugar en vivo con colegas, pega tu URL de Firebase o configúrala en <code>config/cloud-config.js</code> (ver <code>README.md</code>).</span>`;
+      modeBanner.innerHTML = `<span>💾 <strong>Modo local:</strong> pega tu URL de Firebase o configúrala en <code>config/cloud-config.js</code> para jugar en vivo.</span>`;
     }
   }
 
@@ -28393,6 +29112,11 @@ function initFirebaseRoomControls() {
   state.fbSelectedAvatar = saved.avatar || "darkrai";
 
   const drawAvatarPicker = () => {
+    const curLabel = $("fb-avatar-current-label");
+    if (curLabel) {
+      const avMeta = TRAINER_AVATARS.find((a) => a.id === state.fbSelectedAvatar);
+      curLabel.textContent = avMeta ? avMeta.label : state.fbSelectedAvatar;
+    }
     const picker = $("fb-avatar-picker");
     if (!picker) return;
     renderAvatarPicker(picker, state.fbSelectedAvatar, {

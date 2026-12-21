@@ -233,8 +233,10 @@ const state = {
   fbRoomData: null,
   fbViewingSlug: null,
   fbSelectedAvatar: "darkrai",
+  fbWasConnected: false,
   fbEventsFilter: "all",
   missionsFilter: "all",
+  socialSubtab: "live",
   lastSharedSyncedAt: 0,
   lastLockeTab: "dashboard",
   lastWikiTab: "pokedex",
@@ -245,6 +247,8 @@ const state = {
   ecoShowConfig: false,
   ecoShowUsedInv: false,
   ecoShowCompletedMissions: false,
+  ecoMissionsView: "missions",
+  ecoMissionsFilter: "pending",
   ecoDailyMode: "classic",
   ecoPixelColor: true,
   ecoDailyPokedexClue: "",
@@ -2176,8 +2180,22 @@ function spinWheel() {
   requestAnimationFrame(step);
 }
 
+function syncSocialSubtabUi() {
+  const cur = state.socialSubtab || "live";
+  document.querySelectorAll("[data-social-subtab]").forEach((btn) => {
+    const active = btn.dataset.socialSubtab === cur;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  $("social-pane-live")?.classList.toggle("hidden", cur !== "live");
+  $("social-pane-pvp")?.classList.toggle("hidden", cur !== "pvp");
+  $("social-pane-extras")?.classList.toggle("hidden", cur !== "extras");
+  if (cur === "extras") drawWheel();
+}
+
 function renderSocialTab() {
   const { players, matches, rules, wheelOptions } = state.locke.social;
+  syncSocialSubtabUi();
 
   $("social-players-list").innerHTML = players
     .map(
@@ -2851,6 +2869,7 @@ function renderEconomyTab() {
 
   if (
     state.ecoSubtab === "missions" &&
+    state.ecoMissionsView === "daily" &&
     state.ecoDailyMode === "pokedex" &&
     curTarget &&
     state.ecoDailyClueForId !== curTarget.id
@@ -2860,7 +2879,7 @@ function renderEconomyTab() {
     fetchDailyPokedexClue(curTarget).then((txt) => {
       if (state.ecoDailyClueForId === curTarget.id) {
         state.ecoDailyPokedexClue = txt;
-        if (state.activeTab === "economy" && state.ecoSubtab === "missions") {
+        if (state.activeTab === "economy" && state.ecoSubtab === "missions" && state.ecoMissionsView === "daily") {
           renderEconomyTab();
         }
       }
@@ -2890,6 +2909,8 @@ function renderEconomyTab() {
     showConfig: state.ecoShowConfig,
     showUsedInv: state.ecoShowUsedInv,
     showCompletedMissions: state.ecoShowCompletedMissions,
+    missionsView: state.ecoMissionsView,
+    missionsFilter: state.ecoMissionsFilter,
     dailyMode: state.ecoDailyMode,
     dailyTargets,
     dailyPokedexClue: state.ecoDailyPokedexClue,
@@ -3338,8 +3359,18 @@ function renderEconomyTab() {
     },
 
     // Misiones & Reto Diario
+    onMissionsView: (v) => {
+      state.ecoMissionsView = v === "daily" ? "daily" : "missions";
+      renderEconomyTab();
+    },
+    onMissionsFilter: (f) => {
+      state.ecoMissionsFilter = f;
+      state.ecoShowCompletedMissions = f === "all";
+      renderEconomyTab();
+    },
     onToggleCompletedMissions: (checked) => {
       state.ecoShowCompletedMissions = checked;
+      state.ecoMissionsFilter = checked ? "all" : "pending";
       renderEconomyTab();
     },
     onClaimMission: (missionId) => {
@@ -4851,6 +4882,13 @@ function bindEvents() {
   });
 
   /* TAB 5: SOCIAL & WHEEL EVENTS */
+  document.querySelectorAll("[data-social-subtab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.socialSubtab = btn.dataset.socialSubtab || "live";
+      syncSocialSubtabUi();
+    });
+  });
+
   $("btn-add-player").addEventListener("click", () => {
     const name = $("social-new-player").value.trim();
     if (!name) return;
@@ -5388,6 +5426,8 @@ function renderFirebaseRoom() {
   const wrap = $("fb-room-players-wrap");
   const listEl = $("fb-room-players");
   const modeBanner = $("fb-mode-banner");
+  const offlineHint = $("fb-offline-empty-hint");
+  const cfgDetails = $("fb-config-details");
   const syncPlayersBtn = $("btn-sync-room-players");
   const isConnected = Boolean(state.fbClient);
 
@@ -5396,17 +5436,27 @@ function renderFirebaseRoom() {
   $("btn-fb-copy-invite").classList.toggle("hidden", !isConnected);
   $("btn-fb-disconnect").classList.toggle("hidden", !isConnected);
   if (syncPlayersBtn) syncPlayersBtn.classList.toggle("hidden", !isConnected);
+  if (offlineHint) offlineHint.classList.toggle("hidden", isConnected);
+
+  if (cfgDetails) {
+    if (isConnected && !state.fbWasConnected) {
+      cfgDetails.open = false;
+    } else if (!isConnected && state.fbWasConnected) {
+      cfgDetails.open = true;
+    }
+  }
+  state.fbWasConnected = isConnected;
 
   if (modeBanner) {
     if (isConnected) {
-      modeBanner.className = "fb-mode-banner is-online";
-      modeBanner.innerHTML = `<span>🟢 <strong>Modo Online activo</strong> · Sala <code>${escapeHtml(state.fbClient.roomCode)}</code> sincronizada en tiempo real (Firebase RTDB).</span>`;
+      modeBanner.className = "fb-mode-banner is-online hidden";
+      modeBanner.innerHTML = "";
     } else if (isCloudConfigured($("fb-db-url")?.value || "")) {
       modeBanner.className = "fb-mode-banner is-offline";
-      modeBanner.innerHTML = `<span>☁️ <strong>Nube lista:</strong> hay una URL de Firebase configurada. Escribe tu nombre, elige avatar y pulsa <strong>Conectar a la Sala</strong>.</span>`;
+      modeBanner.innerHTML = `<span>☁️ <strong>Nube lista:</strong> escribe tu nombre y pulsa <strong>Conectar a la Sala</strong>.</span>`;
     } else {
       modeBanner.className = "fb-mode-banner is-offline";
-      modeBanner.innerHTML = `<span>💾 <strong>Modo Híbrido Offline-First:</strong> todo funciona en local sin servidor. Para jugar en vivo con colegas, pega tu URL de Firebase o configúrala en <code>config/cloud-config.js</code> (ver <code>README.md</code>).</span>`;
+      modeBanner.innerHTML = `<span>💾 <strong>Modo local:</strong> pega tu URL de Firebase o configúrala en <code>config/cloud-config.js</code> para jugar en vivo.</span>`;
     }
   }
 
@@ -5511,6 +5561,11 @@ function initFirebaseRoomControls() {
   state.fbSelectedAvatar = saved.avatar || "darkrai";
 
   const drawAvatarPicker = () => {
+    const curLabel = $("fb-avatar-current-label");
+    if (curLabel) {
+      const avMeta = TRAINER_AVATARS.find((a) => a.id === state.fbSelectedAvatar);
+      curLabel.textContent = avMeta ? avMeta.label : state.fbSelectedAvatar;
+    }
     const picker = $("fb-avatar-picker");
     if (!picker) return;
     renderAvatarPicker(picker, state.fbSelectedAvatar, {

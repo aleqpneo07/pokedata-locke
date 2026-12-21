@@ -2776,3 +2776,543 @@
     height: 132px;
   }
 }
+
+/* =========================================================
+ * SIMPLIFICACIÓN UI/UX LOCKE: MISIONES, INTERCAMBIOS, SALA, SAVE
+ * ========================================================= */
+
+/* Franja superior compacta de Economía (sin subtabs duplicadas) */
+.meta-pill {
+  gap: 4px;
+}
+
+.eco-status-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.eco-pill-ready {
+  border-color: rgba(34, 197, 94, 0.5) !important;
+  background: rgba(34, 197, 94, 0.14) !important;
+  color: #86efac !important;
+  font-weight: 700;
+}
+
+[data-theme="light"] .eco-pill-ready {
+  color: #15803d !important;
+  background: #dcfce7 !important;
+  border-color: rgba(22, 163, 74, 0.4) !important;
+}
+
+/* Pestañas segmentadas limpias (Misiones, Intercambios, Sala) */
+.eco-seg-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.eco-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.eco-seg-btn:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg-elevated) 70%, transparent);
+}
+
+.eco-seg-btn.active {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="light"] .eco-seg-btn.active {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.social-subtabs {
+  margin-bottom: 14px;
+}
+
+/* Misiones simplificadas (rejilla 2 cols limpia) */
+.mission-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mission-league-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.mission-league-banner.is-claimable {
+  border-color: #22c55e;
+  background: color-mix(in srgb, rgba(34, 197, 94, 0.12) 100%, var(--bg-subtle));
+}
+
+.mission-league-banner.is-claimed {
+  opacity: 0.72;
+}
+
+.auto-missions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.auto-mission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  transition: border-color 0.15s ease;
+}
+
+.auto-mission-card.is-claimable {
+  border-color: #22c55e;
+  background: color-mix(in srgb, rgba(34, 197, 94, 0.1) 100%, var(--bg-subtle));
+}
+
+.auto-mission-card.is-claimed {
+  opacity: 0.68;
+}
+
+.auto-mission-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.auto-mission-card .mission-pts-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.auto-mission-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.auto-mission-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.auto-mission-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.auto-mission-prog {
+  flex: 1;
+  min-width: 110px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auto-mission-action {
+  flex-shrink: 0;
+}
+
+.eco-empty-note {
+  padding: 20px 10px;
+  text-align: center;
+}
+
+/* Intercambios simplificados con preview visual */
+.trade-side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.trade-mon-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  min-height: 52px;
+}
+
+.trade-mon-preview.is-empty {
+  justify-content: center;
+  background: transparent;
+  border-style: dashed;
+}
+
+.trade-mon-preview img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.trade-mon-preview-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.trade-mon-preview-meta strong {
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trade-local-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+
+.trade-vs-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: var(--text-muted);
+  padding: 0 2px;
+}
+
+.trade-recv-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trade-simple-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.trade-confirm-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.eco-clean-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 8px 12px;
+}
+
+.eco-clean-details > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.eco-clean-details[open] > summary {
+  color: var(--text);
+}
+
+/* Sala simplificada */
+.social-conn-card {
+  padding: 14px 16px;
+}
+
+.social-conn-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.social-conn-title-group,
+.social-conn-quick-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.social-config-details {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.social-config-summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.social-config-details[open] > .social-config-summary {
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.fb-avatar-details {
+  margin-top: 10px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.fb-avatar-details > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text);
+  user-select: none;
+}
+
+.fb-avatar-details[open] > summary {
+  margin-bottom: 8px;
+}
+
+.social-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.social-offline-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 6px;
+  color: var(--text-muted);
+}
+
+.social-offline-hint > span {
+  font-size: 1.5rem;
+}
+
+.social-offline-hint strong {
+  color: var(--text);
+  display: block;
+  margin-bottom: 2px;
+}
+
+.social-offline-hint p {
+  margin: 0;
+}
+
+/* Save simplificado */
+.save-main-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.save-main-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.save-gy-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.save-autosync-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.save-autosync-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.save-autosync-controls .autosync-pill {
+  margin-left: auto;
+}
+
+.save-autosync-msg {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.save-launcher-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  margin-top: 12px;
+}
+
+.save-launcher-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.save-launcher-ico {
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.save-launcher-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.save-launcher-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .save-launcher-actions .btn-ghost {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+[data-theme="light"] .save-launcher-actions .btn-ghost:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.save-bb2-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.save-tool-accordion {
+  margin-top: 12px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.save-tool-accordion > summary {
+  cursor: pointer;
+  padding: 13px 16px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+  list-style-position: inside;
+  transition: background 0.15s ease;
+}
+
+.save-tool-accordion > summary:hover {
+  background: var(--bg-subtle);
+}
+
+.save-tool-accordion[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.save-tool-body {
+  padding: 14px 16px;
+}
+
+@media (max-width: 760px) {
+  .auto-missions-grid,
+  .trade-simple-grid,
+  .trade-local-grid {
+    grid-template-columns: 1fr;
+  }
+  .trade-vs-arrow {
+    padding: 0;
+    transform: rotate(90deg);
+  }
+  .save-autosync-controls .autosync-pill {
+    margin-left: 0;
+  }
+}

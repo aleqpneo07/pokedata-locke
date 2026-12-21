@@ -695,57 +695,61 @@
 
     <!-- TAB 5: MÓDULO SOCIAL PARA JUGAR CON COLEGAS -->
     <div id="tab-social" class="tab-panel hidden">
-      <!-- Firebase Real-Time Multiplayer Room -->
-      <section class="card section-card firebase-card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🌐 Sala Multijugador en Tiempo Real (Firebase)</h2>
-            <p class="card-desc">Conéctate con tu compañero usando un código de sala para ver su Equipo, PC, Cementerio, Medallas y Rutas al instante</p>
+      <!-- Conexión compacta de Sala -->
+      <section class="card section-card firebase-card social-conn-card">
+        <div class="social-conn-head">
+          <div class="social-conn-title-group">
+            <h2 class="card-title" style="margin:0">🌐 Sala Multijugador</h2>
+            <span class="meta-pill fb-badge" id="fb-status-pill">⚪ Sin conectar</span>
           </div>
-          <span class="meta-pill fb-badge" id="fb-status-pill">⚪ Sin conectar</span>
+          <div class="social-conn-quick-actions">
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-copy-invite" title="Copiar enlace de invitación">📋 Invitar</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-sync-now" title="Subir cambios ahora">📤 Sync</button>
+            <button type="button" class="btn btn-danger btn-sm hidden" id="btn-fb-disconnect" title="Desconectar de la sala">🔌 Salir</button>
+          </div>
         </div>
 
         <div id="fb-mode-banner" class="fb-mode-banner is-offline"></div>
 
-        <div class="fb-connect-grid">
-          <div class="ib-field">
-            <label for="fb-db-url">URL de Firebase Realtime Database</label>
-            <input type="url" id="fb-db-url" class="text-input" placeholder="https://tu-proyecto-default-rtdb.europe-west1.firebasedatabase.app" />
-          </div>
-          <div class="ib-field">
-            <label for="fb-player-name">Tu nombre</label>
-            <input type="text" id="fb-player-name" class="text-input" placeholder="Ej. Ale" />
-          </div>
-          <div class="ib-field">
-            <label for="fb-room-code">Código de sala</label>
-            <div class="inline-add-row">
-              <input type="text" id="fb-room-code" class="text-input" placeholder="Ej. LOCKE-4821" />
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-fb-gen-code" title="Generar código aleatorio">🎲</button>
+        <details id="fb-config-details" class="social-config-details" open>
+          <summary class="social-config-summary" id="fb-config-summary">⚙️ Configurar conexión, sala y avatar</summary>
+          <div class="social-config-body">
+            <div class="fb-connect-grid">
+              <div class="ib-field">
+                <label for="fb-db-url">URL de Firebase Realtime Database</label>
+                <input type="url" id="fb-db-url" class="text-input" placeholder="https://tu-proyecto-default-rtdb.europe-west1.firebasedatabase.app" />
+              </div>
+              <div class="ib-field">
+                <label for="fb-player-name">Tu nombre</label>
+                <input type="text" id="fb-player-name" class="text-input" placeholder="Ej. Ale" />
+              </div>
+              <div class="ib-field">
+                <label for="fb-room-code">Código de sala</label>
+                <div class="inline-add-row">
+                  <input type="text" id="fb-room-code" class="text-input" placeholder="Ej. LOCKE-4821" />
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-fb-gen-code" title="Generar código aleatorio">🎲</button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div class="fb-avatar-section">
-          <span class="block-label">🧢 Tu avatar de entrenador</span>
-          <div id="fb-avatar-picker" class="avatar-picker-grid"></div>
-        </div>
+            <details class="fb-avatar-details">
+              <summary>🧢 Avatar: <strong id="fb-avatar-current-label">Darkrai</strong> <span class="dd-sub">(cambiar)</span></summary>
+              <div id="fb-avatar-picker" class="avatar-picker-grid"></div>
+            </details>
 
-        <div class="fb-actions-row">
-          <button type="button" class="btn btn-primary btn-sm" id="btn-fb-connect">🔗 Conectar a la Sala</button>
-          <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-sync-now">📤 Sincronizar ahora</button>
-          <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-fb-copy-invite">📋 Copiar enlace de invitación</button>
-          <button type="button" class="btn btn-danger btn-sm hidden" id="btn-fb-disconnect">🔌 Desconectar</button>
-        </div>
+            <div class="fb-actions-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fb-connect">🔗 Conectar a la Sala</button>
+            </div>
 
-        <div class="fb-status-msg card-desc" id="fb-status-msg"></div>
+            <div class="fb-status-msg card-desc" id="fb-status-msg"></div>
 
-        <details class="fb-guide">
-          <summary>📖 Guía rápida: cómo crear tu base de datos gratis en Firebase (1 minuto)</summary>
-          <ol class="fb-guide-steps">
-            <li>Entra en <strong>console.firebase.google.com</strong> → <em>Agregar proyecto</em> (gratis, plan Spark).</li>
-            <li>En el menú izquierdo abre <strong>Compilación → Realtime Database → Crear base de datos</strong> (elige región <em>europe-west1</em> y <em>Modo de prueba</em>).</li>
-            <li>Copia la URL que aparece arriba (acaba en <code>.firebasedatabase.app</code>) y pégala en el campo de arriba. En <em>Reglas</em> puedes usar:
-              <pre class="fb-rules-code">{
+            <details class="fb-guide">
+              <summary>📖 Guía rápida: crear base de datos gratis en Firebase (1 min)</summary>
+              <ol class="fb-guide-steps">
+                <li>Entra en <strong>console.firebase.google.com</strong> → <em>Agregar proyecto</em> (plan Spark gratis).</li>
+                <li>Abre <strong>Compilación → Realtime Database → Crear base de datos</strong> (<em>europe-west1</em>, modo de prueba).</li>
+                <li>Copia la URL (<code>.firebasedatabase.app</code>) y pégala arriba. Reglas recomendadas:
+                  <pre class="fb-rules-code">{
   "rules": {
     "rooms": {
       "$roomId": {
@@ -755,111 +759,103 @@
     }
   }
 }</pre>
-            </li>
-          </ol>
+                </li>
+              </ol>
+            </details>
+          </div>
         </details>
-
-        <!-- Connected Players in Room -->
-        <div id="fb-room-players-wrap" class="hidden" style="margin-top:14px">
-          <span class="block-label">👥 Jugadores en esta sala (clic en "Ver partida" para ver su Equipo, PC, Cementerio y Rutas en vivo)</span>
-          <div id="fb-room-players" class="fb-players-grid"></div>
-        </div>
-
-        <!-- Live Read-Only Partner Viewer -->
-        <div id="fb-partner-viewer" class="fb-partner-viewer hidden"></div>
       </section>
 
-      <div class="two-col-grid">
+      <!-- Navegación segmentada limpia de Sala -->
+      <div class="eco-seg-tabs social-subtabs" role="tablist" aria-label="Secciones de la Sala">
+        <button type="button" class="eco-seg-btn active" data-social-subtab="live" role="tab" aria-selected="true">👥 En vivo</button>
+        <button type="button" class="eco-seg-btn" data-social-subtab="pvp" role="tab" aria-selected="false">⚔️ Combates y Reglas</button>
+        <button type="button" class="eco-seg-btn" data-social-subtab="extras" role="tab" aria-selected="false">🧰 Extras y Backup</button>
+      </div>
+
+      <!-- SUB-VISTA 1: EN VIVO (por defecto) -->
+      <div id="social-pane-live" class="social-pane">
+        <section class="card section-card">
+          <div id="fb-offline-empty-hint" class="social-offline-hint">
+            <span>👥</span>
+            <div>
+              <strong>Sin sala conectada</strong>
+              <p class="card-desc">Conecta arriba con el mismo código que tus colegas para ver su equipo, vidas y medallas en tiempo real.</p>
+            </div>
+          </div>
+
+          <div id="fb-room-players-wrap" class="hidden">
+            <span class="block-label" style="margin-top:0">👥 Jugadores en sala <span class="dd-sub" style="font-weight:400">(pulsa «Ver partida» para inspeccionar su run)</span></span>
+            <div id="fb-room-players" class="fb-players-grid"></div>
+          </div>
+
+          <div id="fb-partner-viewer" class="fb-partner-viewer hidden"></div>
+        </section>
+
         <section class="card section-card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">📡 Feed de Eventos en Vivo</h2>
-              <p class="card-desc">Últimas muertes, medallas, combates PvP y misiones completadas en la run</p>
+              <h2 class="card-title">📡 Actividad reciente</h2>
+              <p class="card-desc">Últimas medallas, bajas, combates y misiones de la run</p>
             </div>
           </div>
           <div id="room-events-root"></div>
         </section>
-
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">🎯 Tablero de Misiones y Retos</h2>
-              <p class="card-desc">Objetivos grupales o individuales con puntuación opcional (local o sincronizados)</p>
-            </div>
-          </div>
-          <div id="social-missions-root"></div>
-        </section>
       </div>
 
-      <div class="two-col-grid">
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">👥 Marcador de Colegas</h2>
-              <p class="card-desc">Vidas restantes, victorias y derrotas por jugador</p>
+      <!-- SUB-VISTA 2: COMBATES Y REGLAS -->
+      <div id="social-pane-pvp" class="social-pane hidden">
+        <div class="two-col-grid">
+          <section class="card section-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">⚔️ Marcador y Combates PvP</h2>
+                <p class="card-desc">Vidas restantes, victorias y derrotas por jugador</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-sync-room-players">🔄 Traer de sala</button>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-sync-room-players">🔄 Traer jugadores de sala</button>
-          </div>
-          <div class="inline-add-row">
-            <input type="text" id="social-new-player" class="text-input" placeholder="Nombre del jugador…" />
-            <button type="button" class="btn btn-primary btn-sm" id="btn-add-player">+ Jugador</button>
-          </div>
-          <div id="social-players-list" class="social-list"></div>
-
-          <hr class="divider" />
-          <span class="block-label">⚔️ Registrar Combate entre Medallas</span>
-          <div class="match-form">
-            <input type="text" id="match-badge" class="text-input" placeholder="Medalla / Ronda (ej. Medalla 3)" />
-            <select id="match-p1" class="select-input"></select>
-            <select id="match-p2" class="select-input"></select>
-            <select id="match-winner" class="select-input"></select>
-            <input type="text" id="match-note" class="text-input" placeholder="Nota opcional (ej. MVP Lucario)" />
-            <button type="button" class="btn btn-primary btn-sm" id="btn-add-match">Registrar Combate</button>
-          </div>
-          <div id="social-matches-list" class="social-list"></div>
-        </section>
-
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">🎡 Ruleta de Retos y Castigos</h2>
-              <p class="card-desc">Sorteos entre medallas personalizables</p>
+            <div class="inline-add-row">
+              <input type="text" id="social-new-player" class="text-input" placeholder="Nombre del jugador…" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-player">+ Jugador</button>
             </div>
-          </div>
-          <div class="wheel-wrap">
-            <div class="wheel-pointer" aria-hidden="true">▼</div>
-            <canvas id="wheel-canvas" width="280" height="280"></canvas>
-            <button type="button" class="btn btn-primary" id="btn-spin-wheel">🎡 ¡Girar Ruleta!</button>
-            <div id="wheel-result" class="wheel-result">Pulsa girar para sortear un reto</div>
-          </div>
-          <div class="inline-add-row" style="margin-top:12px">
-            <input type="text" id="wheel-new-opt" class="text-input" placeholder="Añadir reto o castigo…" />
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-wheel-opt">+ Añadir</button>
-          </div>
-          <div id="wheel-options-list" class="wheel-tags"></div>
-        </section>
+            <div id="social-players-list" class="social-list"></div>
+
+            <hr class="divider" />
+            <span class="block-label">Registrar combate entre medallas</span>
+            <div class="match-form">
+              <input type="text" id="match-badge" class="text-input" placeholder="Medalla / Ronda (ej. Medalla 3)" />
+              <select id="match-p1" class="select-input"></select>
+              <select id="match-p2" class="select-input"></select>
+              <select id="match-winner" class="select-input"></select>
+              <input type="text" id="match-note" class="text-input" placeholder="Nota opcional (ej. MVP Lucario)" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-match">Registrar Combate</button>
+            </div>
+            <div id="social-matches-list" class="social-list"></div>
+          </section>
+
+          <section class="card section-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">📜 Reglas del Locke</h2>
+                <p class="card-desc">Normas visibles y editables del grupo</p>
+              </div>
+            </div>
+            <div class="inline-add-row">
+              <input type="text" id="social-new-rule" class="text-input" placeholder="Añadir nueva regla…" />
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-add-rule">+ Regla</button>
+            </div>
+            <div id="social-rules-list" class="rules-list"></div>
+          </section>
+        </div>
       </div>
 
-      <div class="two-col-grid">
+      <!-- SUB-VISTA 3: EXTRAS Y BACKUP -->
+      <div id="social-pane-extras" class="social-pane hidden">
         <section class="card section-card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">📜 Reglas del Locke</h2>
-              <p class="card-desc">Recordatorio visible y editable de las normas del grupo</p>
-            </div>
-          </div>
-          <div class="inline-add-row">
-            <input type="text" id="social-new-rule" class="text-input" placeholder="Añadir nueva regla…" />
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-rule">+ Regla</button>
-          </div>
-          <div id="social-rules-list" class="rules-list"></div>
-        </section>
-
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">📦 Copia de Seguridad y Compartir (JSON)</h2>
-              <p class="card-desc">Exporta o importa toda tu partida (equipo, PC, tracker, notas y reglas)</p>
+              <h2 class="card-title">📦 Copia de Seguridad (JSON)</h2>
+              <p class="card-desc">Exporta o restaura tu equipo, PC, tracker, notas y reglas</p>
             </div>
           </div>
           <div class="backup-actions">
@@ -871,65 +867,121 @@
             <button type="button" class="btn btn-danger" id="btn-reset-all">🗑️ Reiniciar datos locales</button>
           </div>
         </section>
+
+        <details class="card save-tool-accordion">
+          <summary>🎯 Retos personalizados del grupo</summary>
+          <div class="save-tool-body">
+            <p class="card-desc" style="margin-bottom:10px">Lista manual de objetivos grupales o individuales (aparte de las misiones automáticas de <strong>Locke → Misiones</strong>).</p>
+            <div id="social-missions-root"></div>
+          </div>
+        </details>
+
+        <details class="card save-tool-accordion">
+          <summary>🎡 Ruleta personalizada de castigos</summary>
+          <div class="save-tool-body">
+            <div class="wheel-wrap">
+              <div class="wheel-pointer" aria-hidden="true">▼</div>
+              <canvas id="wheel-canvas" width="280" height="280"></canvas>
+              <button type="button" class="btn btn-primary" id="btn-spin-wheel">🎡 ¡Girar Ruleta!</button>
+              <div id="wheel-result" class="wheel-result">Pulsa girar para sortear un reto</div>
+            </div>
+            <div class="inline-add-row" style="margin-top:12px">
+              <input type="text" id="wheel-new-opt" class="text-input" placeholder="Añadir reto o castigo…" />
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-add-wheel-opt">+ Añadir</button>
+            </div>
+            <div id="wheel-options-list" class="wheel-tags"></div>
+          </div>
+        </details>
       </div>
     </div>
 
     <!-- TAB 6: CARGAR SAVE DE EMULADOR & PKHEX -->
     <div id="tab-save" class="tab-panel hidden">
-      <div class="two-col-grid">
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">💾 Lector Binario Nativo &amp; Auto-Sync</h2>
-              <p class="card-desc">Soporta Gen 3 (GBA `.sav`) y Gen 4/5 (NDS `.sav` / `.dsv`) directo en el navegador</p>
-            </div>
+      <!-- 1. TARJETA PRINCIPAL LIMPIA -->
+      <section class="card section-card save-main-card">
+        <div class="save-main-head">
+          <div>
+            <h2 class="card-title" style="margin:0">💾 Cargar Save del Emulador</h2>
+            <p class="card-desc">GBA Gen 3 (<code>.sav</code>), NDS Gen 4/5 (<code>.sav</code> / <code>.dsv</code>) y Boundless Black 2</p>
           </div>
-
-          <div class="save-config-row">
-            <label for="save-gy-box">🪦 Marcar Caja como Cementerio:</label>
-            <select id="save-gy-box" class="select-input">
-              <option value="0">Ninguna (importar todo al PC)</option>
+          <div class="save-gy-inline">
+            <label for="save-gy-box">🪦 Cementerio:</label>
+            <select id="save-gy-box" class="select-input select-sm">
+              <option value="0">Ninguna (todo al PC)</option>
             </select>
           </div>
+        </div>
 
-          <div id="save-dropzone" class="dropzone" tabindex="0">
-            <div class="dropzone-icon">📂</div>
-            <strong>Arrastra y suelta aquí tu archivo `.sav` o `.dsv`</strong>
-            <span class="card-desc">o haz clic para seleccionarlo desde tu PC</span>
-            <input type="file" id="save-file-input" accept=".sav,.dsv,.srm" class="hidden" />
+        <div id="save-dropzone" class="dropzone" tabindex="0">
+          <div class="dropzone-icon">📂</div>
+          <strong>Arrastra aquí tu archivo .sav o .dsv</strong>
+          <span class="card-desc">o haz clic para elegirlo desde tu PC</span>
+          <input type="file" id="save-file-input" accept=".sav,.dsv,.srm" class="hidden" />
+        </div>
+
+        <div class="save-autosync-strip">
+          <div class="save-autosync-controls">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-autosync-pick">🔄 Vincular .sav en vivo</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-now">⚡ Leer ahora</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-stop">⏹️ Detener</button>
+            <select id="autosync-interval" class="select-input select-sm" aria-label="Frecuencia de vigilancia">
+              <option value="1500">Cada 1.5 s</option>
+              <option value="2000" selected>Cada 2 s</option>
+              <option value="5000">Cada 5 s</option>
+            </select>
+            <span class="meta-pill autosync-pill is-disconnected" id="autosync-state-pill">⚪ Desconectado</span>
           </div>
+          <p class="card-desc save-autosync-msg" id="autosync-status">
+            En Chrome/Edge/Brave, vincula tu .sav/.dsv para detectar y subir cada guardado automáticamente.
+          </p>
+          <div id="autosync-meta" class="autosync-meta hidden"></div>
+        </div>
 
-          <div class="autosync-box">
-            <div class="autosync-head">
-              <span class="block-label" style="margin:0">⚡ Método A — Auto-Sync Nativo (File System Access API)</span>
-              <span class="meta-pill autosync-pill is-disconnected" id="autosync-state-pill">⚪ Desconectado</span>
+        <div id="save-preview-panel" class="save-preview hidden"></div>
+      </section>
+
+      <!-- 2. FRANJA COMPACTA LAUNCHER -->
+      <section id="launcher-download-card" class="card save-launcher-strip">
+        <div class="save-launcher-info">
+          <span class="save-launcher-ico" aria-hidden="true">🖥️</span>
+          <div>
+            <div class="save-launcher-title">
+              <strong>PokéData Launcher</strong>
+              <span class="meta-pill" data-launcher-ver="1">v2.1.0</span>
             </div>
-            <div class="autosync-actions">
-              <button type="button" class="btn btn-primary" id="btn-autosync-pick">🔄 Vincular archivo .sav en vivo</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-now">⚡ Leer ahora</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-autosync-stop">⏹️ Detener</button>
-              <select id="autosync-interval" class="select-input select-sm" aria-label="Frecuencia de vigilancia">
-                <option value="1500">Cada 1.5 s</option>
-                <option value="2000" selected>Cada 2 s</option>
-                <option value="5000">Cada 5 s</option>
-              </select>
-            </div>
-            <p class="card-desc" id="autosync-status">
-              En Chrome/Edge/Brave, vincula tu `.sav` o `.dsv` para detectar cada guardado por hash SHA-256 y subir los cambios automáticamente si estás en una sala.
-            </p>
-            <div id="autosync-meta" class="autosync-meta hidden"></div>
+            <span class="card-desc">Auto-Sync en segundo plano (aunque la web esté cerrada) y canjeo directo en BB2.</span>
           </div>
+        </div>
+        <div class="save-launcher-actions">
+          <a
+            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe"
+            class="btn btn-primary btn-sm"
+            id="btn-save-download-launcher"
+            data-launcher-dl="1"
+            target="_blank"
+            rel="noopener noreferrer"
+          >⬇ Descargar .exe</a>
+          <a
+            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest"
+            class="btn btn-ghost btn-sm"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Ver notas y versiones anteriores"
+          >Versiones</a>
+        </div>
+      </section>
 
-          <div id="save-preview-panel" class="save-preview hidden"></div>
-        </section>
+      <!-- 3. AVISO SUTIL BB2 (se oculta al cargar un save BB2) -->
+      <div id="bb2-editor-hint" class="save-bb2-strip">
+        <span>🛠️</span>
+        <span>¿Juegas a <strong>Boundless Black 2</strong>? Suelta arriba tu <code>.sav</code> / <code>.dsv</code> de <strong>1 MB</strong> para abrir el editor de recompensas y re-sellado SHA-256.</span>
+      </div>
 
-        <section class="card section-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">📋 Importador Universal PKHeX / Showdown</h2>
-              <p class="card-desc">Compatible al 100% con 3DS, Switch y cualquier ROM Hack exportando texto desde PKHeX</p>
-            </div>
-          </div>
+      <!-- 4. HERRAMIENTAS SECUNDARIAS COLAPSADAS -->
+      <details class="card save-tool-accordion">
+        <summary>📋 Importar / Exportar texto (PKHeX / Showdown)</summary>
+        <div class="save-tool-body">
+          <p class="card-desc" style="margin-bottom:8px">Compatible con 3DS, Switch y ROM hacks exportando texto desde PKHeX o Showdown.</p>
           <textarea id="pkhex-text-input" class="pkhex-textarea" placeholder="Pega aquí el texto de tu equipo o cajas exportado desde PKHeX / Showdown…&#10;&#10;Ejemplo:&#10;Chispas (Pikachu) @ Bola Luminosa&#10;Ability: Static&#10;Level: 25&#10;Timid Nature&#10;- Thunderbolt&#10;- Quick Attack"></textarea>
           <div class="pkhex-actions">
             <select id="pkhex-dest" class="select-input">
@@ -942,75 +994,27 @@
               📂 Cargar .txt
               <input type="file" id="pkhex-file-input" accept=".txt,text/plain" class="hidden" />
             </label>
-            <button type="button" class="btn btn-primary" id="btn-import-pkhex">📥 Importar texto</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-import-pkhex">📥 Importar texto</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-pkhex-export-team" title="Generar y descargar .txt de tu Equipo Activo para Showdown">📄 Generar .txt del Equipo</button>
           </div>
           <div id="pkhex-status" class="card-desc"></div>
-        </section>
-      </div>
+        </div>
+      </details>
 
-      <!-- APP DE ESCRITORIO: POKÉDATA LAUNCHER -->
-      <section id="launcher-download-card" class="card section-card" style="margin-top:16px">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🖥️ App de Escritorio — PokéData Launcher (<code>.exe</code> para Windows)</h2>
-            <p class="card-desc">
-              Lanza tu emulador con Auto-Sync en segundo plano (aunque la web esté cerrada), canjea objetos en Boundless Black 2 con backup <code>.bak</code> y re-sellado SHA-256, y recibe actualizaciones automáticas.
-            </p>
+      <details id="python-bridge-card" class="card save-tool-accordion">
+        <summary>🐍 Avanzado: Script Python CLI (Linux / macOS / Firefox)</summary>
+        <div class="save-tool-body">
+          <p class="card-desc" style="margin-bottom:8px">Alternativa por terminal a PokéData Launcher (Python 3.9+, sin dependencias obligatorias).</p>
+          <div class="watcher-cli-box">
+            <code id="watcher-cli-preview" class="watcher-cli-code">python tools/sync_watcher.py --save "TU_SAVE.dsv"</code>
           </div>
-          <span class="meta-pill" data-launcher-ver="1">v2.1.0</span>
-        </div>
-        <div class="watcher-actions-row">
-          <a
-            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe"
-            class="btn btn-primary btn-sm"
-            id="btn-save-download-launcher"
-            data-launcher-dl="1"
-            target="_blank"
-            rel="noopener noreferrer"
-          >⬇ Descargar PokeData-Launcher.exe</a>
-          <a
-            href="https://github.com/aleqpneo07/pokedata-locke/releases/latest"
-            class="btn btn-ghost btn-sm"
-            target="_blank"
-            rel="noopener noreferrer"
-          >📦 Ver versiones en GitHub</a>
-        </div>
-      </section>
-
-      <!-- MÉTODO B: SCRIPT PUENTE LOCAL PYTHON -->
-      <section id="python-bridge-card" class="card section-card watcher-bridge-card" style="margin-top:16px">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🐍 Método B — Script Puente Local (<code>tools/sync_watcher.py</code>)</h2>
-            <p class="card-desc">
-              Alternativa opcional para Windows, Linux y macOS (ideal para Firefox/Safari o segundo plano): vigila tu <code>.sav</code> / <code>.dsv</code> (GBA Gen 3, NDS Gen 4/5 y Boundless Black 2 1 MB) y envía tu progreso directamente a tu sala Firebase sin tocar tu navegador.
-            </p>
+          <div class="watcher-actions-row">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-copy-watcher-cmd">📋 Copiar comando</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-watcher-cmd">🔄 Actualizar comando</button>
+            <span class="dd-sub">Añade <code>--once --dry-run</code> para probar sin subir. Ver <code>tools/README.md</code>.</span>
           </div>
-          <span class="meta-pill">Python 3.9+ · Sin dependencias obligatorias</span>
         </div>
-        <div class="watcher-cli-box">
-          <code id="watcher-cli-preview" class="watcher-cli-code">python tools/sync_watcher.py --save "TU_SAVE.dsv"</code>
-        </div>
-        <div class="watcher-actions-row">
-          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-watcher-cmd">📋 Copiar comando</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-watcher-cmd">🔄 Actualizar comando</button>
-          <span class="dd-sub">Añade <code>--once --dry-run</code> para probar la lectura sin subir nada. Consulta <code>tools/README.md</code>.</span>
-        </div>
-      </section>
-
-      <!-- HINT CUANDO AÚN NO SE HA CARGADO UN SAVE BB2 -->
-      <section id="bb2-editor-hint" class="card section-card bb2-hint-card" style="margin-top:16px">
-        <div class="card-header" style="margin-bottom:0">
-          <div>
-            <h2 class="card-title">🛠️ Editor Boundless Black 2 (Recompensas, Castigos &amp; Re-sellado SHA-256)</h2>
-            <p class="card-desc">
-              ¿Juegas a <strong>Pokémon Boundless Black 2</strong>? Arrastra arriba tu archivo <code>.sav</code> o <code>.dsv</code> de <strong>1 MB</strong> para desbloquear el editor nativo: añade Caramelos Raros u objetos competitivos a la mochila, quita ítems/libera Pokémon por Cartas, inyecta Pokémon Gen 1–9 o sets de Showdown y descarga tu save <strong>re-sellado con SHA-256</strong> listo para DeSmuME/melonDS sin corrupción.
-            </p>
-          </div>
-          <span class="meta-pill">100% Offline · Sin PKHeX</span>
-        </div>
-      </section>
+      </details>
 
       <!-- EDITOR COMPLETO DE BOUNDLESS BLACK 2 -->
       <section id="bb2-editor-card" class="card section-card bb2-editor-card hidden" style="margin-top:16px">
