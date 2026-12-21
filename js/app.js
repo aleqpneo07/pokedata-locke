@@ -143,6 +143,16 @@ import {
   clearArenaAnimations,
 } from "./modules/battleAnimations.js";
 import {
+  ARENA_BACKGROUNDS,
+  loadArenaBgPrefs,
+  saveArenaBgPrefs,
+  pickRandomArenaBackground,
+  getArenaBackgroundById,
+  populateArenaBgSelect,
+  applyArenaBackground,
+  applyArenaWeatherOverlay,
+} from "./modules/battleBackgrounds.js";
+import {
   SHOWDOWN_FORMATS,
   SIDE_COND_ES,
   toShowdownSpriteId,
@@ -285,6 +295,9 @@ const state = {
     lastHandledP2Rqid: null,
     lastGuestReqKey: null,
     p2Request: null,
+    bgMode: "random",
+    bgDynamic: true,
+    activeBgId: null,
   },
   cardsPool: "all",
   cardsFilter: "all",
@@ -6500,10 +6513,28 @@ function renderArenaPreviewStage(view, mySide, oppSide, myReq) {
   });
 }
 
+function rollOrApplyArenaBackground(forcedBgId = null) {
+  let chosen;
+  if (state.arena.bgMode !== "random") {
+    chosen = getArenaBackgroundById(state.arena.bgMode);
+  } else if (forcedBgId && ARENA_BACKGROUNDS.some((b) => b.id === forcedBgId)) {
+    chosen = getArenaBackgroundById(forcedBgId);
+  } else {
+    chosen = pickRandomArenaBackground(state.arena.activeBgId);
+  }
+  state.arena.activeBgId = chosen.id;
+  const centerEl = $("ps-center-arena") || document.querySelector(".ps-center-arena");
+  if (centerEl) {
+    applyArenaBackground(centerEl, chosen.id, { dynamic: state.arena.bgDynamic });
+  }
+  return chosen.id;
+}
+
 function renderArenaDisplayView(view) {
   $("arena-setup-card")?.classList.toggle("in-battle", Boolean(view));
   if (!view) {
     renderArenaPreviewStage(null, null, null, null);
+    applyArenaWeatherOverlay($("ps-bg-weather"), "", false);
     $("arena-battle-shell").classList.add("hidden");
     $("btn-arena-forfeit").classList.add("hidden");
     return;
@@ -6511,6 +6542,11 @@ function renderArenaDisplayView(view) {
 
   $("arena-battle-shell").classList.remove("hidden");
   $("btn-arena-forfeit").classList.remove("hidden");
+
+  if (!state.arena.activeBgId) {
+    rollOrApplyArenaBackground();
+  }
+  applyArenaWeatherOverlay($("ps-bg-weather"), view.weather || "", state.arena.bgDynamic);
 
   $("arena-turn-pill").textContent = view.ended
     ? `🏆 Fin · ${view.winner}`
@@ -7197,6 +7233,7 @@ function handleFirebaseBattleSync(roomData, mySlug) {
       state.arena.lastGuestReqKey = null;
       $("arena-me-zone").dataset.renderedSid = "";
       $("arena-opp-zone").dataset.renderedSid = "";
+      rollOrApplyArenaBackground(meta.bgId || null);
     }
 
     const incomingView = battle.state.view;
@@ -7905,6 +7942,41 @@ function renderArenaTeambuilder() {
 
 function initArenaShowdown() {
   preloadBattleFxSprites();
+  const bgPrefs = loadArenaBgPrefs();
+  state.arena.bgMode = bgPrefs.mode;
+  state.arena.bgDynamic = bgPrefs.dynamic;
+  const bgSel = $("arena-bg-select");
+  const bgDynChk = $("arena-bg-dynamic");
+  if (bgSel) {
+    populateArenaBgSelect(bgSel, state.arena.bgMode);
+    bgSel.addEventListener("change", () => {
+      state.arena.bgMode = bgSel.value || "random";
+      saveArenaBgPrefs({ mode: state.arena.bgMode, dynamic: state.arena.bgDynamic });
+      rollOrApplyArenaBackground();
+    });
+  }
+  if (bgDynChk) {
+    bgDynChk.checked = state.arena.bgDynamic;
+    bgDynChk.addEventListener("change", () => {
+      state.arena.bgDynamic = Boolean(bgDynChk.checked);
+      saveArenaBgPrefs({ mode: state.arena.bgMode, dynamic: state.arena.bgDynamic });
+      const centerEl = $("ps-center-arena") || document.querySelector(".ps-center-arena");
+      if (centerEl && state.arena.activeBgId) {
+        applyArenaBackground(centerEl, state.arena.activeBgId, { dynamic: state.arena.bgDynamic });
+      }
+      const curWeather = state.arena.displayView?.weather || state.arena.view?.weather || "";
+      applyArenaWeatherOverlay($("ps-bg-weather"), curWeather, state.arena.bgDynamic);
+    });
+  }
+  $("btn-arena-reroll-bg")?.addEventListener("click", () => {
+    const nextBg = pickRandomArenaBackground(state.arena.activeBgId);
+    state.arena.activeBgId = nextBg.id;
+    const centerEl = $("ps-center-arena") || document.querySelector(".ps-center-arena");
+    if (centerEl) {
+      applyArenaBackground(centerEl, nextBg.id, { dynamic: state.arena.bgDynamic });
+    }
+  });
+
   const fmtSel = $("arena-format");
   const tbPanel = $("arena-teambuilder-panel");
   fmtSel.innerHTML = SHOWDOWN_FORMATS.map(
@@ -8446,6 +8518,7 @@ function initArenaShowdown() {
     }
 
     resetArenaSession(false);
+    rollOrApplyArenaBackground();
     $("arena-engine-status").textContent = "⏳ Cargando motor @pkmn/sim…";
     try {
       const { sim } = await loadShowdownEngine();
@@ -8511,6 +8584,7 @@ function initArenaShowdown() {
     }
 
     resetArenaSession(false);
+    const chosenBgId = rollOrApplyArenaBackground();
     const battleId = makeLockeUid("bat");
     state.arena.role = "host";
     state.arena.battleId = battleId;
@@ -8520,6 +8594,7 @@ function initArenaShowdown() {
       await state.fbClient.putBattleSubnode("", {
         meta: {
           battleId,
+          bgId: chosenBgId,
           formatId: fmt.id,
           formatLabel: fmt.label,
           hostSlug: state.fbClient.playerSlug,

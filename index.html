@@ -1300,9 +1300,17 @@
             <label for="arena-format">🎮 Formato de combate</label>
             <select id="arena-format" class="select-input"></select>
           </div>
+          <div class="ib-field" style="min-width:210px">
+            <label for="arena-bg-select">🌄 Fondo de combate</label>
+            <select id="arena-bg-select" class="select-input"></select>
+          </div>
           <label class="check-inline" style="margin-bottom:6px">
             <input type="checkbox" id="arena-team-preview" checked />
             <span>🎯 Elegir Pokémon inicial (Team Preview)</span>
+          </label>
+          <label class="check-inline" style="margin-bottom:6px">
+            <input type="checkbox" id="arena-bg-dynamic" checked />
+            <span>✨ Fondo dinámico</span>
           </label>
           <div class="arena-setup-btns">
             <button type="button" class="btn btn-ghost" id="btn-arena-toggle-tb">🛠️ Teambuilder <span id="arena-tb-count">(0/6)</span></button>
@@ -1470,11 +1478,24 @@
               <div class="ps-sidebar ps-leftbar" id="ps-leftbar"></div>
 
               <!-- Center Battlefield (Sky, Floor, Floating Statbars, Animated Sprites) -->
-              <div class="ps-center-arena">
+              <div class="ps-center-arena" id="ps-center-arena">
+                <!-- Dynamic Battle Background Layers -->
+                <div class="ps-bg-layer" id="ps-bg-layer" aria-hidden="true">
+                  <img class="ps-bg-img" id="ps-bg-img" alt="" decoding="async" />
+                  <div class="ps-bg-vignette"></div>
+                </div>
+                <div class="ps-bg-ambient" id="ps-bg-ambient" aria-hidden="true"></div>
+                <div class="ps-bg-weather" id="ps-bg-weather" aria-hidden="true"></div>
+
                 <div class="ps-top-overlay">
                   <span class="ps-turn-badge" id="arena-turn-pill">Turn 1</span>
                   <span class="ps-weather-badge hidden" id="arena-weather-pill"></span>
                   <span class="ps-field-badge hidden" id="arena-field-pill"></span>
+                </div>
+
+                <div class="ps-bg-hud" id="ps-bg-hud">
+                  <span class="ps-bg-hud-name" id="arena-bg-pill-label">🌲 Bosque Esmeralda</span>
+                  <button type="button" class="ps-bg-reroll-btn" id="btn-arena-reroll-bg" title="Cambiar a otro fondo aleatorio">🎲</button>
                 </div>
 
                 <!-- Showdown 6v6 Team Preview Stage -->
