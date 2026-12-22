@@ -1304,6 +1304,13 @@
             <label for="arena-bg-select">🌄 Fondo de combate</label>
             <select id="arena-bg-select" class="select-input"></select>
           </div>
+          <div class="ib-field" style="min-width:175px">
+            <label for="arena-series-mode">🏆 Serie</label>
+            <select id="arena-series-mode" class="select-input">
+              <option value="1">1 Combate (Bo1)</option>
+              <option value="3" selected>Al Mejor de 3 (Bo3)</option>
+            </select>
+          </div>
           <label class="check-inline" style="margin-bottom:6px">
             <input type="checkbox" id="arena-team-preview" checked />
             <span>🎯 Elegir Pokémon inicial (Team Preview)</span>
@@ -1473,6 +1480,7 @@
         <div class="ps-room-grid">
           <!-- Left: Classic Showdown 640x360 Battlefield + Controls -->
           <div class="ps-left-col">
+            <div id="arena-series-bar" class="ps-series-bar hidden"></div>
             <div class="ps-battle-stage" id="ps-battle-stage">
               <!-- Showdown Left Trainer & Team Sidebar (Player) -->
               <div class="ps-sidebar ps-leftbar" id="ps-leftbar"></div>
@@ -1528,6 +1536,7 @@
             <!-- Classic Showdown Controls Panel -->
             <div class="ps-controls-box" id="arena-controls">
               <div class="ps-controls-prompt" id="arena-controls-status">Preparando combate…</div>
+              <div id="arena-series-end-panel" class="ps-series-end-panel hidden"></div>
               <div class="ps-preview-section hidden" id="arena-preview-section">
                 <div class="ps-section-label">Team Preview — Haz clic en el Pokémon que saldrá primero (Lead)</div>
                 <div class="ps-preview-grid" id="arena-preview-grid"></div>

@@ -39,6 +39,7 @@ JS_ORDER = [
     "js/battleEngine.js",
     "js/modules/battleAnimations.js",
     "js/modules/battleBackgrounds.js",
+    "js/modules/arenaSeries.js",
     "js/app.js",
 ]
 

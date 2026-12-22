@@ -153,6 +153,15 @@ import {
   applyArenaWeatherOverlay,
 } from "./modules/battleBackgrounds.js";
 import {
+  loadArenaSeriesMode,
+  saveArenaSeriesMode,
+  createArenaSeries,
+  normalizeArenaSeries,
+  recordArenaSeriesGame,
+  renderArenaSeriesBarHtml,
+  renderArenaSeriesEndPanelHtml,
+} from "./modules/arenaSeries.js";
+import {
   SHOWDOWN_FORMATS,
   SIDE_COND_ES,
   toShowdownSpriteId,
@@ -298,6 +307,14 @@ const state = {
     bgMode: "random",
     bgDynamic: true,
     activeBgId: null,
+    series: null,
+    seriesMode: 3,
+    seriesNextGameLaunching: 0,
+    concededBattleId: null,
+    localFormat: null,
+    onlineMeta: null,
+    onlineP1Packed: null,
+    onlineP2Packed: null,
   },
   cardsPool: "all",
   cardsFilter: "all",
@@ -6573,6 +6590,54 @@ function rollOrApplyArenaBackground(forcedBgId = null) {
   return chosen.id;
 }
 
+function renderArenaSeriesBar() {
+  const barEl = $("arena-series-bar");
+  if (!barEl) return;
+  const series = state.arena.series;
+  if (!series || series.bestOf !== 3 || !state.arena.battleId) {
+    barEl.classList.add("hidden");
+    barEl.innerHTML = "";
+    return;
+  }
+  const amGuest = state.arena.role === "guest";
+  const gameEnded = Boolean(state.arena.view?.ended);
+  const canConcedeGame = amGuest
+    ? Boolean(state.fbClient && state.arena.battleId)
+    : Boolean(state.arena.session);
+  barEl.innerHTML = renderArenaSeriesBarHtml(series, {
+    amGuest,
+    gameEnded,
+    canConcedeGame,
+  });
+  barEl.classList.remove("hidden");
+}
+
+function renderArenaSeriesEndPanel() {
+  const panelEl = $("arena-series-end-panel");
+  if (!panelEl) return;
+  const series = state.arena.series;
+  const view = state.arena.view;
+  if (!view?.ended || state.arena.isPlaying || !series || series.bestOf !== 3) {
+    panelEl.classList.add("hidden");
+    panelEl.innerHTML = "";
+    return;
+  }
+  const amGuest = state.arena.role === "guest";
+  const isOnline = state.arena.role === "host" || state.arena.role === "guest";
+  const nextNum = series.gameNum + 1;
+  const nextReady = state.fbRoomData?.battle?.nextReady || {};
+  const myReady = isOnline && Number(nextReady[amGuest ? "p2" : "p1"]?.gameNum) === nextNum;
+  const oppReady = isOnline && Number(nextReady[amGuest ? "p1" : "p2"]?.gameNum) === nextNum;
+  panelEl.innerHTML = renderArenaSeriesEndPanelHtml(series, {
+    amGuest,
+    isOnline,
+    myReady,
+    oppReady,
+    lastWinner: view.winner || "",
+  });
+  panelEl.classList.remove("hidden");
+}
+
 function renderArenaDisplayView(view) {
   $("arena-setup-card")?.classList.toggle("in-battle", Boolean(view));
   if (!view) {
@@ -6580,11 +6645,14 @@ function renderArenaDisplayView(view) {
     applyArenaWeatherOverlay($("ps-bg-weather"), "", false);
     $("arena-battle-shell").classList.add("hidden");
     $("btn-arena-forfeit").classList.add("hidden");
+    renderArenaSeriesBar();
+    renderArenaSeriesEndPanel();
     return;
   }
 
   $("arena-battle-shell").classList.remove("hidden");
   $("btn-arena-forfeit").classList.remove("hidden");
+  renderArenaSeriesBar();
 
   if (!state.arena.activeBgId) {
     rollOrApplyArenaBackground();
@@ -6826,8 +6894,12 @@ function renderArenaControls() {
     gimmicksEl.classList.add("hidden");
     movesGrid.innerHTML = "";
     switchGrid.innerHTML = "";
+    renderArenaSeriesBar();
+    renderArenaSeriesEndPanel();
     return;
   }
+
+  renderArenaSeriesEndPanel();
 
   if (state.arena.isPlaying) {
     statusEl.textContent = "🎬 Reproduciendo turno…";
@@ -7033,7 +7105,10 @@ function scheduleHostBattlePush() {
   if (state.arena.role !== "host" || !state.fbClient || !state.arena.view) return;
   if (hostBattleSyncTimer) clearTimeout(hostBattleSyncTimer);
   hostBattleSyncTimer = setTimeout(() => {
-    const curMeta = state.fbRoomData?.battle?.meta || {};
+    const baseMeta = {
+      ...(state.fbRoomData?.battle?.meta || {}),
+      ...(state.arena.onlineMeta || {}),
+    };
     const v = state.arena.view;
     const compactView = {
       formatLabel: v.formatLabel || "",
@@ -7045,13 +7120,23 @@ function scheduleHostBattlePush() {
       p1: { name: v.p1?.name || "Host" },
       p2: { name: v.p2?.name || "Rival" },
     };
+    const curSeries = state.arena.series || null;
+    const isBo3Between = Boolean(
+      compactView.ended && curSeries && curSeries.bestOf === 3 && !curSeries.seriesWinnerSide
+    );
+    const nextMeta = {
+      ...baseMeta,
+      battleId: state.arena.battleId,
+      bgId: state.arena.activeBgId || baseMeta.bgId || "",
+      bestOf: curSeries?.bestOf === 3 ? 3 : 1,
+      series: curSeries,
+      status: compactView.ended ? (isBo3Between ? "between_games" : "ended") : "active",
+      winner: compactView.winner,
+    };
+    state.arena.onlineMeta = nextMeta;
     const payload = sanitizeForFirebase({
       battleId: state.arena.battleId,
-      meta: {
-        ...curMeta,
-        status: compactView.ended ? "ended" : "active",
-        winner: compactView.winner,
-      },
+      meta: nextMeta,
       view: compactView,
       p2Request: state.arena.p2Request || null,
       updatedAt: Date.now(),
@@ -7067,7 +7152,7 @@ function scheduleHostBattlePush() {
   }, 120);
 }
 
-function resetArenaSession(clearRemote = false) {
+function cleanupArenaCurrentGameOnly() {
   if (state.arena.session) {
     state.arena.session.destroy();
   }
@@ -7079,6 +7164,7 @@ function resetArenaSession(clearRemote = false) {
     clearTimeout(hostBattleSyncTimer);
     hostBattleSyncTimer = null;
   }
+  clearArenaAnimations();
   state.arena.session = null;
   state.arena.view = null;
   state.arena.displayView = null;
@@ -7088,17 +7174,249 @@ function resetArenaSession(clearRemote = false) {
   state.arena.p2Request = null;
   state.arena.waitingChoice = false;
   state.arena.gimmick = "";
-  state.arena.battleId = null;
-  state.arena.startingBattleId = null;
   state.arena.lastHandledP2Rqid = null;
   state.arena.lastGuestReqKey = null;
-  $("arena-me-zone").dataset.renderedSid = "";
-  $("arena-opp-zone").dataset.renderedSid = "";
+  state.arena.concededBattleId = null;
+  if ($("arena-me-zone")) $("arena-me-zone").dataset.renderedSid = "";
+  if ($("arena-opp-zone")) $("arena-opp-zone").dataset.renderedSid = "";
+}
+
+function resetArenaSession(clearRemote = false) {
+  cleanupArenaCurrentGameOnly();
+  state.arena.battleId = null;
+  state.arena.startingBattleId = null;
+  state.arena.series = null;
+  state.arena.seriesNextGameLaunching = 0;
+  state.arena.localFormat = null;
+  state.arena.onlineMeta = null;
+  state.arena.onlineP1Packed = null;
+  state.arena.onlineP2Packed = null;
 
   if (clearRemote && state.fbClient) {
     state.fbClient.clearBattle().catch(() => {});
   }
   renderArenaBattlefield();
+}
+
+function handleArenaGameConcluded(view) {
+  if (!view || !view.ended) return;
+  const series = state.arena.series;
+  if (series && series.bestOf === 3) {
+    const res = recordArenaSeriesGame(series, {
+      battleId: state.arena.battleId,
+      winnerName: view.winner || "",
+    });
+    if (res.changed) {
+      state.arena.series = res.series;
+      if (state.arena.role === "host" && state.fbClient && state.arena.onlineMeta) {
+        const updatedMeta = {
+          ...state.arena.onlineMeta,
+          battleId: state.arena.battleId,
+          bestOf: 3,
+          series: res.series,
+          status: res.seriesEnded ? "ended" : "between_games",
+          winner: view.winner || "",
+        };
+        state.arena.onlineMeta = updatedMeta;
+        state.fbClient.putBattleSubnode("meta", sanitizeForFirebase(updatedMeta)).catch(() => {});
+        scheduleHostBattlePush();
+      }
+      if (res.seriesEnded) {
+        recordLockeEvent(
+          "match",
+          `Serie Bo3: ${res.series.p1Name} vs ${res.series.p2Name} → Ganó ${res.series.seriesWinnerName} (${res.series.p1Wins}-${res.series.p2Wins})`,
+          view.formatLabel || ""
+        );
+        showUiToast(
+          `🏆 ¡${res.series.seriesWinnerName} gana la serie (${res.series.p1Wins}–${res.series.p2Wins})!`,
+          "success",
+          4200
+        );
+      } else if (res.series.p1Wins === 1 && res.series.p2Wins === 1) {
+        showUiToast("🔥 ¡Empate 1–1! Toca Combate 3 de desempate.", "warn", 3600);
+      }
+    }
+  }
+  if (state.arena.concededBattleId && state.arena.concededBattleId === state.arena.battleId) {
+    state.arena.concededBattleId = null;
+    skipArenaPlayback();
+    return;
+  }
+  renderArenaSeriesBar();
+  if (!state.arena.isPlaying) {
+    renderArenaSeriesEndPanel();
+  }
+}
+
+function concedeCurrentArenaGame() {
+  const series = state.arena.series;
+  if (!series || series.bestOf !== 3 || series.seriesWinnerSide || state.arena.view?.ended) return;
+  if (!state.arena.battleId) return;
+
+  state.arena.concededBattleId = state.arena.battleId;
+  if (state.arena.role === "local" || state.arena.role === "host") {
+    if (state.arena.session) {
+      state.arena.session.forfeit("p1");
+    }
+  } else if (state.arena.role === "guest" && state.fbClient) {
+    state.arena.waitingChoice = true;
+    renderArenaControls();
+    state.fbClient
+      .putBattleSubnode("p2Choice", {
+        battleId: state.arena.battleId,
+        rqid: `forfeit_${Date.now()}`,
+        type: "forfeit",
+        at: Date.now(),
+      })
+      .then(() => {
+        showUiToast(`🏳️ Concediste el Combate ${series.gameNum}.`, "info", 2800);
+      })
+      .catch((err) => {
+        state.arena.concededBattleId = null;
+        state.arena.waitingChoice = false;
+        renderArenaControls();
+        showUiToast(`Error al conceder combate: ${err.message}`, "error", 3600);
+      });
+  }
+}
+
+async function launchLocalArenaGame(fmt, existingSeries = null) {
+  state.arena.localFormat = fmt;
+  cleanupArenaCurrentGameOnly();
+  const battleId = makeLockeUid("loc");
+  state.arena.role = "local";
+  state.arena.battleId = battleId;
+  state.arena.series = existingSeries ? normalizeArenaSeries(existingSeries) : null;
+  state.arena.seriesNextGameLaunching = 0;
+  rollOrApplyArenaBackground(null);
+  renderArenaSeriesBar();
+  renderArenaSeriesEndPanel();
+
+  $("arena-engine-status").textContent = "⏳ Cargando motor @pkmn/sim…";
+  try {
+    const { sim } = await loadShowdownEngine();
+    const p1Packed =
+      fmt.id === "gen9customgame"
+        ? packLockeTeamForSim(sim, state.locke.team, state.byId, state.movesById, state.itemsById, state.abilitiesByClean, state.itemsByClean)
+        : null;
+    const myName =
+      state.arena.series?.p1Name ||
+      $("fb-player-name")?.value.trim() ||
+      "Tú";
+    const oppName = state.arena.series?.p2Name || "IA Showdown";
+
+    state.arena.session = await createShowdownBattleSession({
+      formatId: fmt.id,
+      formatLabel: fmt.label,
+      p1Name: myName,
+      p2Name: oppName,
+      p1PackedTeam: p1Packed,
+      vsAi: true,
+      teamPreview: Boolean($("arena-team-preview")?.checked),
+      movesById: state.movesById,
+      itemsByClean: state.itemsByClean,
+      abilitiesByClean: state.abilitiesByClean,
+      onViewUpdate: (view) => {
+        state.arena.view = view;
+        renderArenaBattlefield();
+        if (view.ended) handleArenaGameConcluded(view);
+      },
+      onP1Request: (req) => {
+        state.arena.myRequest = req;
+        state.arena.waitingChoice = Boolean(req.wait);
+        renderArenaControls();
+      },
+      onP1Error: (errMsg) => {
+        state.arena.waitingChoice = false;
+        renderArenaControls();
+        if ($("arena-controls-status")) {
+          $("arena-controls-status").textContent = `⚠️ ${errMsg}`;
+        }
+      },
+    });
+    $("arena-engine-status").textContent =
+      state.arena.series?.bestOf === 3
+        ? `🟢 Bo3 · Combate ${state.arena.series.gameNum}`
+        : "🟢 Motor @pkmn/sim activo";
+  } catch (err) {
+    $("arena-engine-status").textContent = `🔴 Error: ${err.message}`;
+    console.error(err);
+  }
+}
+
+async function launchHostOnlineGame(meta, p1Packed, p2Packed) {
+  cleanupArenaCurrentGameOnly();
+  const chosenBgId = rollOrApplyArenaBackground(meta.bgId || null);
+  const normSeries = meta.series ? normalizeArenaSeries(meta.series) : null;
+  const fullMeta = {
+    ...meta,
+    bgId: chosenBgId,
+    bestOf: normSeries?.bestOf === 3 ? 3 : 1,
+    series: normSeries,
+    status: "active",
+    winner: "",
+  };
+  state.arena.role = "host";
+  state.arena.battleId = fullMeta.battleId;
+  state.arena.startingBattleId = fullMeta.battleId;
+  state.arena.onlineMeta = fullMeta;
+  state.arena.onlineP1Packed = p1Packed || null;
+  state.arena.onlineP2Packed = p2Packed || null;
+  state.arena.series = normSeries;
+
+  $("arena-engine-status").textContent =
+    normSeries?.bestOf === 3
+      ? `⏳ Preparando Bo3 · Combate ${normSeries.gameNum}…`
+      : "Iniciando @pkmn/sim PvP…";
+
+  await state.fbClient.putBattleSubnode("p2Choice", null).catch(() => {});
+  await state.fbClient.putBattleSubnode("nextReady", null).catch(() => {});
+  await state.fbClient.putBattleSubnode("meta", sanitizeForFirebase(fullMeta));
+  state.arena.seriesNextGameLaunching = 0;
+  renderArenaSeriesBar();
+  renderArenaSeriesEndPanel();
+
+  state.arena.session = await createShowdownBattleSession({
+    formatId: fullMeta.formatId,
+    formatLabel: fullMeta.formatLabel,
+    p1Name: fullMeta.hostName,
+    p2Name: fullMeta.guestName,
+    p1PackedTeam: p1Packed || null,
+    p2PackedTeam: p2Packed || null,
+    vsAi: false,
+    teamPreview: fullMeta.teamPreview !== false,
+    movesById: state.movesById,
+    itemsByClean: state.itemsByClean,
+    abilitiesByClean: state.abilitiesByClean,
+    onViewUpdate: (view) => {
+      state.arena.view = view;
+      renderArenaBattlefield();
+      if (view.ended) handleArenaGameConcluded(view);
+      scheduleHostBattlePush();
+    },
+    onP1Request: (req) => {
+      state.arena.myRequest = req;
+      state.arena.waitingChoice = Boolean(req.wait);
+      renderArenaControls();
+    },
+    onP1Error: (errMsg) => {
+      state.arena.waitingChoice = false;
+      renderArenaControls();
+      if ($("arena-controls-status")) {
+        $("arena-controls-status").textContent = `⚠️ ${errMsg}`;
+      }
+    },
+    onP2Request: (req) => {
+      state.arena.p2Request = req;
+      scheduleHostBattlePush();
+    },
+  });
+
+  $("arena-invite-banner")?.classList.add("hidden");
+  $("arena-engine-status").textContent =
+    normSeries?.bestOf === 3
+      ? `🟢 Online Bo3 · Combate ${normSeries.gameNum}`
+      : "🟢 1v1 Online activo";
 }
 
 function handleFirebaseBattleSync(roomData, mySlug) {
@@ -7118,6 +7436,7 @@ function handleFirebaseBattleSync(roomData, mySlug) {
   const meta = battle.meta;
   const myClientId = getMyClientId();
   const isHost = meta.hostClientId ? meta.hostClientId === myClientId : meta.hostSlug === mySlug;
+  const isBo3Invite = Number(meta.bestOf) === 3 || Number(meta.series?.bestOf) === 3;
 
   // 1) Guest receives a waiting challenge from Host
   if (!isHost && meta.status === "waiting") {
@@ -7137,7 +7456,7 @@ function handleFirebaseBattleSync(roomData, mySlug) {
     inviteBanner.innerHTML = `
       <div>
         <strong>⚔️ ${escapeHtml(meta.hostName)} te reta a un combate 1v1</strong>
-        <div class="dd-sub">Formato: ${escapeHtml(meta.formatLabel)}</div>
+        <div class="dd-sub">Formato: ${escapeHtml(meta.formatLabel)} · ${isBo3Invite ? "🏆 Al Mejor de 3 (Bo3)" : "1 Combate (Bo1)"}</div>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-arena-accept">🤝 Aceptar Combate</button>
     `;
@@ -7156,6 +7475,7 @@ function handleFirebaseBattleSync(roomData, mySlug) {
         resetArenaSession(false);
         state.arena.role = "guest";
         state.arena.battleId = meta.battleId;
+        state.arena.series = meta.series ? normalizeArenaSeries(meta.series) : null;
         await state.fbClient.putBattleSubnode("guestAccept", {
           battleId: meta.battleId,
           guestSlug: mySlug,
@@ -7185,60 +7505,27 @@ function handleFirebaseBattleSync(roomData, mySlug) {
     state.arena.startingBattleId = meta.battleId;
     (async () => {
       try {
-        $("arena-engine-status").textContent = "Iniciando @pkmn/sim PvP…";
-        state.arena.role = "host";
-        state.arena.battleId = meta.battleId;
-        state.arena.lastHandledP2Rqid = null;
-
         let p1Packed = null;
         if (meta.formatId === "gen9customgame") {
           const { sim } = await loadShowdownEngine();
           p1Packed = packLockeTeamForSim(sim, state.locke.team, state.byId, state.movesById, state.itemsById, state.abilitiesByClean, state.itemsByClean);
         }
-
-        await state.fbClient.putBattleSubnode("meta", {
+        const series = isBo3Invite
+          ? createArenaSeries({
+              bestOf: 3,
+              p1Name: meta.hostName,
+              p2Name: ga.guestName,
+            })
+          : null;
+        const fullMeta = {
           ...meta,
           guestSlug: ga.guestSlug,
           guestName: ga.guestName,
+          bestOf: series ? 3 : 1,
+          series,
           status: "active",
-        });
-
-        state.arena.session = await createShowdownBattleSession({
-          formatId: meta.formatId,
-          formatLabel: meta.formatLabel,
-          p1Name: meta.hostName,
-          p2Name: ga.guestName,
-          p1PackedTeam: p1Packed,
-          p2PackedTeam: ga.packedTeam || null,
-          vsAi: false,
-          teamPreview: meta.teamPreview !== false,
-          movesById: state.movesById,
-          itemsByClean: state.itemsByClean,
-          abilitiesByClean: state.abilitiesByClean,
-          onViewUpdate: (view) => {
-            state.arena.view = view;
-            renderArenaBattlefield();
-            scheduleHostBattlePush();
-          },
-          onP1Request: (req) => {
-            state.arena.myRequest = req;
-            state.arena.waitingChoice = Boolean(req.wait);
-            renderArenaControls();
-          },
-          onP1Error: (errMsg) => {
-            state.arena.waitingChoice = false;
-            renderArenaControls();
-            if ($("arena-controls-status")) {
-              $("arena-controls-status").textContent = `⚠️ ${errMsg}`;
-            }
-          },
-          onP2Request: (req) => {
-            state.arena.p2Request = req;
-            scheduleHostBattlePush();
-          },
-        });
-        inviteBanner.classList.add("hidden");
-        $("arena-engine-status").textContent = "🟢 1v1 Online activo";
+        };
+        await launchHostOnlineGame(fullMeta, p1Packed, ga.packedTeam || null);
       } catch (err) {
         state.arena.startingBattleId = null;
         $("arena-engine-status").textContent = `🔴 Error: ${err.message}`;
@@ -7247,16 +7534,77 @@ function handleFirebaseBattleSync(roomData, mySlug) {
     return;
   }
 
-  // 3) Host receives Guest's turn choice -> feed into @pkmn/sim!
+  // 3) Host receives Guest's turn choice (or per-game concede) -> feed into @pkmn/sim!
   if (isHost && state.arena.session && battle.p2Choice) {
-    const { rqid, choice, battleId } = battle.p2Choice;
+    const { rqid, choice, battleId, type } = battle.p2Choice;
     if ((!battleId || battleId === state.arena.battleId) && rqid && rqid !== state.arena.lastHandledP2Rqid) {
       state.arena.lastHandledP2Rqid = rqid;
-      state.arena.session.submitP2Choice(choice);
+      if (type === "forfeit") {
+        state.arena.session.forfeit("p2");
+      } else if (choice) {
+        state.arena.session.submitP2Choice(choice);
+      }
+    }
+  }
+
+  // 3b) Host Bo3 handshake between games: launch Game N+1 once both are ready
+  if (
+    isHost &&
+    state.arena.series &&
+    state.arena.series.bestOf === 3 &&
+    !state.arena.series.seriesWinnerSide &&
+    meta.status === "between_games"
+  ) {
+    const nextNum = state.arena.series.gameNum + 1;
+    const p1Ready = Number(battle.nextReady?.p1?.gameNum) === nextNum;
+    const p2Ready = Number(battle.nextReady?.p2?.gameNum) === nextNum;
+    if (p1Ready && p2Ready && state.arena.seriesNextGameLaunching !== nextNum) {
+      state.arena.seriesNextGameLaunching = nextNum;
+      const nextBg = pickRandomArenaBackground(state.arena.activeBgId)?.id || null;
+      const nextSeries = { ...state.arena.series, gameNum: nextNum };
+      const nextMeta = {
+        ...state.arena.onlineMeta,
+        battleId: makeLockeUid("bat"),
+        bgId: nextBg,
+        status: "active",
+        winner: "",
+        series: nextSeries,
+      };
+      launchHostOnlineGame(nextMeta, state.arena.onlineP1Packed, state.arena.onlineP2Packed).catch((err) => {
+        state.arena.seriesNextGameLaunching = 0;
+        $("arena-engine-status").textContent = `🔴 Error iniciando combate ${nextNum}: ${err.message}`;
+      });
+      return;
+    }
+    if (!state.arena.isPlaying) {
+      renderArenaSeriesEndPanel();
     }
   }
 
   // 4) Guest receives updated view & p2Request from Host
+  if (!isHost) {
+    if (meta.series) {
+      state.arena.series = normalizeArenaSeries(meta.series);
+    } else if (Number(meta.bestOf) !== 3) {
+      state.arena.series = null;
+    }
+
+    if (
+      meta.battleId !== battle.state?.battleId &&
+      (meta.status === "active" || meta.status === "between_games")
+    ) {
+      tabPill.classList.add("hidden");
+      inviteBanner.classList.add("hidden");
+      renderArenaSeriesBar();
+      $("arena-series-end-panel")?.classList.add("hidden");
+      const statusEl = $("arena-controls-status");
+      if (statusEl) {
+        statusEl.textContent = `⏳ Preparando Combate ${state.arena.series?.gameNum || ""}…`;
+      }
+      return;
+    }
+  }
+
   if (!isHost && battle.state && battle.state.view) {
     if (battle.state.battleId && battle.state.battleId !== meta.battleId) {
       return;
@@ -7280,6 +7628,7 @@ function handleFirebaseBattleSync(roomData, mySlug) {
       state.arena.myRequest = null;
       state.arena.waitingChoice = false;
       state.arena.lastGuestReqKey = null;
+      state.arena.concededBattleId = null;
       $("arena-me-zone").dataset.renderedSid = "";
       $("arena-opp-zone").dataset.renderedSid = "";
       rollOrApplyArenaBackground(meta.bgId || null);
@@ -7300,9 +7649,27 @@ function handleFirebaseBattleSync(roomData, mySlug) {
       state.arena.myRequest = nextReq;
       state.arena.waitingChoice = Boolean(nextReq.wait);
     }
+    const bo3Suffix =
+      state.arena.series?.bestOf === 3
+        ? ` · Bo3 Combate ${state.arena.series.gameNum}`
+        : "";
     $("arena-engine-status").textContent = state.arena.view.ended
-      ? "🏆 Combate finalizado"
-      : "🟢 1v1 Online activo";
+      ? state.arena.series?.bestOf === 3 && !state.arena.series.seriesWinnerSide
+        ? `🏁 Fin Combate ${state.arena.series.gameNum}`
+        : "🏆 Combate finalizado"
+      : `🟢 1v1 Online activo${bo3Suffix}`;
+
+    if (
+      state.arena.view.ended &&
+      state.arena.concededBattleId &&
+      state.arena.concededBattleId === state.arena.battleId
+    ) {
+      state.arena.concededBattleId = null;
+      skipArenaPlayback();
+      return;
+    }
+
+    renderArenaSeriesBar();
     renderArenaBattlefield();
     if (!state.arena.isPlaying) {
       renderArenaControls();
@@ -8026,6 +8393,98 @@ function initArenaShowdown() {
     }
   });
 
+  state.arena.seriesMode = loadArenaSeriesMode();
+  const seriesSel = $("arena-series-mode");
+  if (seriesSel) {
+    seriesSel.value = String(state.arena.seriesMode);
+    seriesSel.addEventListener("change", () => {
+      state.arena.seriesMode = Number(seriesSel.value) === 1 ? 1 : 3;
+      saveArenaSeriesMode(state.arena.seriesMode);
+    });
+  }
+
+  $("arena-series-bar")?.addEventListener("click", (e) => {
+    if (e.target.closest("#btn-arena-concede-game")) {
+      concedeCurrentArenaGame();
+    }
+  });
+
+  $("arena-series-end-panel")?.addEventListener("click", async (e) => {
+    if (e.target.closest("#btn-arena-close-series")) {
+      const clearRemote = state.arena.role === "host" || state.arena.role === "guest";
+      resetArenaSession(clearRemote);
+      $("arena-engine-status").textContent = "Listo";
+      return;
+    }
+
+    if (e.target.closest("#btn-arena-rematch-series")) {
+      if (state.arena.role === "local") {
+        const fmt =
+          state.arena.localFormat ||
+          SHOWDOWN_FORMATS.find((f) => f.id === fmtSel.value) ||
+          SHOWDOWN_FORMATS[0];
+        const freshSeries = createArenaSeries({
+          bestOf: 3,
+          p1Name: state.arena.series?.p1Name || $("fb-player-name")?.value.trim() || "Tú",
+          p2Name: state.arena.series?.p2Name || "IA Showdown",
+        });
+        launchLocalArenaGame(fmt, freshSeries);
+      } else if (state.arena.role === "host" && state.fbClient && state.arena.onlineMeta) {
+        const om = state.arena.onlineMeta;
+        const freshSeries = createArenaSeries({
+          bestOf: 3,
+          p1Name: om.hostName,
+          p2Name: om.guestName || "Rival",
+        });
+        const nextBg = pickRandomArenaBackground(state.arena.activeBgId)?.id || null;
+        const freshMeta = {
+          ...om,
+          battleId: makeLockeUid("bat"),
+          bgId: nextBg,
+          bestOf: 3,
+          series: freshSeries,
+          status: "active",
+          winner: "",
+          createdAt: Date.now(),
+        };
+        launchHostOnlineGame(freshMeta, state.arena.onlineP1Packed, state.arena.onlineP2Packed).catch(
+          (err) => {
+            showUiToast(`Error iniciando revancha: ${err.message}`, "error", 3800);
+          }
+        );
+      }
+      return;
+    }
+
+    const nextBtn = e.target.closest("#btn-arena-next-game");
+    if (nextBtn) {
+      const curSeries = state.arena.series;
+      if (!curSeries || curSeries.bestOf !== 3 || curSeries.seriesWinnerSide) return;
+      if (state.arena.role === "local") {
+        const fmt =
+          state.arena.localFormat ||
+          SHOWDOWN_FORMATS.find((f) => f.id === fmtSel.value) ||
+          SHOWDOWN_FORMATS[0];
+        launchLocalArenaGame(fmt, { ...curSeries, gameNum: curSeries.gameNum + 1 });
+        return;
+      }
+      if (!state.fbClient) return;
+      const nextNum = curSeries.gameNum + 1;
+      const sideKey = state.arena.role === "guest" ? "p2" : "p1";
+      nextBtn.disabled = true;
+      try {
+        await state.fbClient.putBattleSubnode(`nextReady/${sideKey}`, {
+          gameNum: nextNum,
+          at: Date.now(),
+        });
+        renderArenaSeriesEndPanel();
+      } catch (err) {
+        nextBtn.disabled = false;
+        showUiToast(`Error marcando listo: ${err.message}`, "error", 3600);
+      }
+    }
+  });
+
   const fmtSel = $("arena-format");
   const tbPanel = $("arena-teambuilder-panel");
   fmtSel.innerHTML = SHOWDOWN_FORMATS.map(
@@ -8566,51 +9025,13 @@ function initArenaShowdown() {
       tbPanel.classList.add("hidden");
     }
 
-    resetArenaSession(false);
-    rollOrApplyArenaBackground();
-    $("arena-engine-status").textContent = "⏳ Cargando motor @pkmn/sim…";
-    try {
-      const { sim } = await loadShowdownEngine();
-      const p1Packed =
-        fmt.id === "gen9customgame"
-          ? packLockeTeamForSim(sim, state.locke.team, state.byId, state.movesById, state.itemsById, state.abilitiesByClean, state.itemsByClean)
-          : null;
-      const myName = $("fb-player-name")?.value.trim() || "Tú";
-
-      state.arena.role = "local";
-      state.arena.session = await createShowdownBattleSession({
-        formatId: fmt.id,
-        formatLabel: fmt.label,
-        p1Name: myName,
-        p2Name: "IA Showdown",
-        p1PackedTeam: p1Packed,
-        vsAi: true,
-        teamPreview: Boolean($("arena-team-preview")?.checked),
-        movesById: state.movesById,
-        itemsByClean: state.itemsByClean,
-        abilitiesByClean: state.abilitiesByClean,
-        onViewUpdate: (view) => {
-          state.arena.view = view;
-          renderArenaBattlefield();
-        },
-        onP1Request: (req) => {
-          state.arena.myRequest = req;
-          state.arena.waitingChoice = Boolean(req.wait);
-          renderArenaControls();
-        },
-        onP1Error: (errMsg) => {
-          state.arena.waitingChoice = false;
-          renderArenaControls();
-          if ($("arena-controls-status")) {
-            $("arena-controls-status").textContent = `⚠️ ${errMsg}`;
-          }
-        },
-      });
-      $("arena-engine-status").textContent = "🟢 Motor @pkmn/sim activo";
-    } catch (err) {
-      $("arena-engine-status").textContent = `🔴 Error: ${err.message}`;
-      console.error(err);
-    }
+    const bestOf = Number($("arena-series-mode")?.value) === 3 ? 3 : 1;
+    const myName = $("fb-player-name")?.value.trim() || "Tú";
+    const series =
+      bestOf === 3
+        ? createArenaSeries({ bestOf: 3, p1Name: myName, p2Name: "IA Showdown" })
+        : null;
+    await launchLocalArenaGame(fmt, series);
   });
 
   $("btn-arena-host").addEventListener("click", async () => {
@@ -8633,30 +9054,38 @@ function initArenaShowdown() {
     }
 
     resetArenaSession(false);
-    const chosenBgId = rollOrApplyArenaBackground();
+    const chosenBgId = rollOrApplyArenaBackground(null);
     const battleId = makeLockeUid("bat");
+    const bestOf = Number($("arena-series-mode")?.value) === 3 ? 3 : 1;
+    const series =
+      bestOf === 3
+        ? createArenaSeries({ bestOf: 3, p1Name: state.fbClient.playerName, p2Name: "Rival" })
+        : null;
     state.arena.role = "host";
     state.arena.battleId = battleId;
+    state.arena.series = series;
     $("arena-engine-status").textContent = "⏳ Esperando al rival…";
 
     try {
       await state.fbClient.putBattleSubnode("", {
-        meta: {
+        meta: sanitizeForFirebase({
           battleId,
           bgId: chosenBgId,
           formatId: fmt.id,
           formatLabel: fmt.label,
+          bestOf,
+          series,
           hostSlug: state.fbClient.playerSlug,
           hostClientId: getMyClientId(),
           hostName: state.fbClient.playerName,
           teamPreview: Boolean($("arena-team-preview")?.checked),
           status: "waiting",
           createdAt: Date.now(),
-        },
+        }),
       });
       const b = $("arena-invite-banner");
       b.classList.remove("hidden");
-      b.innerHTML = `<span>📡 Reto creado en la sala <strong>${escapeHtml(state.fbClient.roomCode)}</strong> (${escapeHtml(fmt.label)}). Esperando a que tu compañero pulse <strong>Aceptar Combate</strong> en su pestaña Arena…</span>`;
+      b.innerHTML = `<span>📡 Reto creado en la sala <strong>${escapeHtml(state.fbClient.roomCode)}</strong> (${escapeHtml(fmt.label)} · ${bestOf === 3 ? "🏆 Mejor de 3" : "1 Combate"}). Esperando a que tu compañero pulse <strong>Aceptar Combate</strong> en su pestaña Arena…</span>`;
     } catch (err) {
       $("arena-engine-status").textContent = `🔴 Error: ${err.message}`;
     }
