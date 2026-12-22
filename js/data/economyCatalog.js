@@ -235,7 +235,6 @@ export const SHOP_CATALOG = [
   { id: "choice_comp_common", name: "Objeto competitivo común a elección", pocket: "nuzlocke", price: 30, action: "choose", previewPool: "compCommon", desc: "Elige 1 objeto competitivo de la gama común." },
   { id: "choice_evo", name: "Objeto evolutivo a elección", pocket: "nuzlocke", price: 30, action: "choose", previewPool: "evoItems", desc: "Elige una piedra u objeto evolutivo." },
   { id: "extra_capture", name: "Captura extra", pocket: "nuzlocke", price: 50, action: "extra_capture", webOnly: true, desc: "Permiso web para capturar un Pokémon adicional en cualquier ruta." },
-  { id: "revive_mon", name: "Revivir un Pokémon", pocket: "nuzlocke", price: 50, action: "revive", directEffect: true, desc: "Rescata a un Pokémon caído del Cementerio y lo devuelve al PC/Equipo." },
   { id: "choice_comp_rare", name: "Objeto competitivo raro a elección", pocket: "nuzlocke", price: 100, action: "choose", previewPool: "compRare", desc: "Elige 1 objeto competitivo raro (Restos, Banda Focus, Mineral Evol., etc.)." },
   { id: "random_tm", name: "MT Aleatoria", pocket: "nuzlocke", price: 100, action: "open_tm", previewPool: "tms", desc: "Abre una MT aleatoria (revela el movimiento en la web)." },
   { id: "choice_comp_leg", name: "Objeto competitivo legendario a elección", pocket: "nuzlocke", price: 200, action: "choose", previewPool: "compLegendary", desc: "Elige 1 objeto top (Vidasfera, Cinta/Gafas/Pañuelo Elección, Botas Gruesas…)." },
@@ -246,25 +245,27 @@ export const SHOP_CATALOG = [
   { id: "token_mystery", name: "Token de Intercambio Misterioso", pocket: "nuzlocke", price: 25, action: "instant", instant: "token_mystery", desc: "Sirve para hacer un Intercambio Misterioso instantáneo." },
 ];
 
-// Tabla exacta de la Ruleta diaria (sala #4562 PokéLocke: 4 rarezas, 10 premios)
+// Tabla de la Ruleta diaria (4 rarezas · 12 premios · suma exacta 100%, sin revivir)
 export const ROULETTE_RARITIES = {
-  common: { label: "Común", pct: 50, color: "#94a3b8" },
+  common: { label: "Común", pct: 54, color: "#94a3b8" },
   rare: { label: "Raro", pct: 30, color: "#3b82f6" },
-  epic: { label: "Épico", pct: 15, color: "#a855f7" },
-  legendary: { label: "Legendario", pct: 5, color: "#f59e0b" },
+  epic: { label: "Épico", pct: 12, color: "#a855f7" },
+  legendary: { label: "Legendario", pct: 4, color: "#f59e0b" },
 };
 
 export const ROULETTE_PRIZES = [
-  { shopId: "heartscale", name: "Escama Corazón", rarity: "rare", weight: 5.0 },
-  { shopId: "spin_voucher", name: "Tirada de Ruleta", rarity: "rare", weight: 7.1 },
-  { shopId: "choice_evo", name: "Objeto evolutivo a elección", rarity: "rare", weight: 17.9 },
-  { shopId: "revive_mon", name: "Revivir un Pokémon", rarity: "epic", weight: 3.4 },
-  { shopId: "random_comp", name: "Objeto competitivo aleatorio", rarity: "epic", weight: 3.6 },
+  { shopId: "ultraball_x5", name: "Ultraball ×5", rarity: "common", weight: 22.0 },
+  { shopId: "sitrusberry_x5", name: "Baya Zidra ×5", rarity: "common", weight: 18.0 },
+  { shopId: "random_mint", name: "Menta aleatoria", rarity: "common", weight: 14.0 },
+  { shopId: "heartscale", name: "Escama Corazón", rarity: "rare", weight: 11.0 },
+  { shopId: "spin_voucher", name: "Tirada de Ruleta", rarity: "rare", weight: 10.0 },
+  { shopId: "choice_evo", name: "Objeto evolutivo a elección", rarity: "rare", weight: 9.0 },
+  { shopId: "random_comp", name: "Objeto competitivo aleatorio", rarity: "epic", weight: 4.5 },
   { shopId: "extra_capture", name: "Captura extra", rarity: "epic", weight: 4.0 },
-  { shopId: "masterball", name: "Master Ball", rarity: "epic", weight: 4.0 },
-  { shopId: "random_egg", name: "Huevo aleatorio", rarity: "legendary", weight: 0.6 },
-  { shopId: "choice_comp_leg", name: "Objeto competitivo legendario a elección", rarity: "legendary", weight: 1.3 },
-  { shopId: "abilitycapsule", name: "Cápsula Habilidad", rarity: "legendary", weight: 3.0 },
+  { shopId: "masterball", name: "Master Ball", rarity: "epic", weight: 3.5 },
+  { shopId: "abilitycapsule", name: "Cápsula Habilidad", rarity: "legendary", weight: 2.0 },
+  { shopId: "choice_comp_leg", name: "Objeto competitivo legendario a elección", rarity: "legendary", weight: 1.2 },
+  { shopId: "random_egg", name: "Huevo aleatorio", rarity: "legendary", weight: 0.8 },
 ];
 
 // Tabla exacta de Rasca y Gana (sala #4562 PokéLocke: 7 símbolos, 3.9% sin premio)
@@ -287,7 +288,7 @@ export const GACHAPON_LETTERS = [
   { letter: "S", coins: 120, weight: 1.5, color: "#f59e0b", label: "Master Ball" },
 ];
 
-// 35 misiones autoverificadas (12 clásicas PokéLocke + 23 ampliadas para runs exigentes)
+// 34 misiones autoverificadas (sin revivir)
 export const AUTO_MISSIONS_CATALOG = [
   // --- Aventura y Medallas ---
   {
@@ -420,7 +421,7 @@ export const AUTO_MISSIONS_CATALOG = [
     title: "Coleccionista (30)",
     desc: "Ten al menos 30 Pokémon vivos entre tu equipo y tus cajas.",
     target: 30,
-    reward: { kind: "shop", shopId: "revive_mon", amount: 1, label: "1× Revivir un Pokémon" },
+    reward: { kind: "shop", shopId: "choice_comp_rare", amount: 1, label: "1× Obj. comp. raro a elección" },
   },
   {
     id: "am_coll_40",
@@ -484,13 +485,6 @@ export const AUTO_MISSIONS_CATALOG = [
     desc: "Consigue un Pokémon shiny en tu equipo o cajas.",
     target: 1,
     reward: { kind: "coins", amount: 100, label: "100 ₽" },
-  },
-  {
-    id: "am_shiny_revive",
-    title: "Caza Shiny (Revivir)",
-    desc: "Consigue un Pokémon shiny en tu equipo o cajas.",
-    target: 1,
-    reward: { kind: "shop", shopId: "revive_mon", amount: 1, label: "1× Revivir un Pokémon" },
   },
 
   // --- Tienda, Intercambios y Reto Diario ---

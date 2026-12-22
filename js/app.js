@@ -3175,8 +3175,8 @@ function renderEconomyTab() {
         state.ecoActiveInvPicker = { kind: "choose_pool", invUid: uid };
         renderEconomyTab();
       } else if (act === "revive") {
-        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: true };
-        renderEconomyTab();
+        showUiToast("🚫 Revivir Pokémon está desactivado en este Locke.", "warn");
+        return;
       } else if (act === "apply_mon") {
         state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: false };
         renderEconomyTab();

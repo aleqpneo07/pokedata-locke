@@ -115,7 +115,6 @@ AUTO_MISSIONS_DEF: list[dict[str, Any]] = [
     {"id": "am_monotype", "title": "Equipo monotipo", "target": 6},
     {"id": "am_final_evos", "title": "Solo evoluciones finales", "target": 6},
     {"id": "am_shiny_coins", "title": "Caza Shiny (Monedas)", "target": 1},
-    {"id": "am_shiny_revive", "title": "Caza Shiny (Revivir)", "target": 1},
     {"id": "am_first_shop", "title": "Primera compra en la Tienda", "target": 1},
     {"id": "am_shop_battle", "title": "Compra un objeto de Batalla", "target": 1},
     {"id": "am_shop_3", "title": "Arsenal en Marcha (3 compras)", "target": 3},
@@ -305,7 +304,7 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
             cur, met = team_items, len(team) == 6 and team_items >= 6
         elif mid == "am_team_nicknames":
             cur, met = team_nicks, len(team) == 6 and team_nicks >= 6
-        elif mid in ("am_shiny_coins", "am_shiny_revive"):
+        elif mid == "am_shiny_coins":
             cur, met = (1 if has_shiny else 0), has_shiny
         elif mid in ("am_first_shop", "am_shop_3"):
             cur, met = len(purchases), len(purchases) >= m["target"]

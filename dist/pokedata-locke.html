@@ -15930,7 +15930,6 @@ const SHOP_CATALOG = [
   { id: "choice_comp_common", name: "Objeto competitivo común a elección", pocket: "nuzlocke", price: 30, action: "choose", previewPool: "compCommon", desc: "Elige 1 objeto competitivo de la gama común." },
   { id: "choice_evo", name: "Objeto evolutivo a elección", pocket: "nuzlocke", price: 30, action: "choose", previewPool: "evoItems", desc: "Elige una piedra u objeto evolutivo." },
   { id: "extra_capture", name: "Captura extra", pocket: "nuzlocke", price: 50, action: "extra_capture", webOnly: true, desc: "Permiso web para capturar un Pokémon adicional en cualquier ruta." },
-  { id: "revive_mon", name: "Revivir un Pokémon", pocket: "nuzlocke", price: 50, action: "revive", directEffect: true, desc: "Rescata a un Pokémon caído del Cementerio y lo devuelve al PC/Equipo." },
   { id: "choice_comp_rare", name: "Objeto competitivo raro a elección", pocket: "nuzlocke", price: 100, action: "choose", previewPool: "compRare", desc: "Elige 1 objeto competitivo raro (Restos, Banda Focus, Mineral Evol., etc.)." },
   { id: "random_tm", name: "MT Aleatoria", pocket: "nuzlocke", price: 100, action: "open_tm", previewPool: "tms", desc: "Abre una MT aleatoria (revela el movimiento en la web)." },
   { id: "choice_comp_leg", name: "Objeto competitivo legendario a elección", pocket: "nuzlocke", price: 200, action: "choose", previewPool: "compLegendary", desc: "Elige 1 objeto top (Vidasfera, Cinta/Gafas/Pañuelo Elección, Botas Gruesas…)." },
@@ -15941,24 +15940,26 @@ const SHOP_CATALOG = [
   { id: "token_mystery", name: "Token de Intercambio Misterioso", pocket: "nuzlocke", price: 25, action: "instant", instant: "token_mystery", desc: "Sirve para hacer un Intercambio Misterioso instantáneo." },
 ];
 
-// Tabla exacta de la Ruleta diaria (sala #4562 PokéLocke: 4 rarezas, 10 premios)
+// Tabla de la Ruleta diaria (4 rarezas · 12 premios · suma exacta 100%, sin revivir)
 const ROULETTE_RARITIES = {
-  common: { label: "Común", pct: 50, color: "#94a3b8" },
+  common: { label: "Común", pct: 54, color: "#94a3b8" },
   rare: { label: "Raro", pct: 30, color: "#3b82f6" },
-  epic: { label: "Épico", pct: 15, color: "#a855f7" },
-  legendary: { label: "Legendario", pct: 5, color: "#f59e0b" },
+  epic: { label: "Épico", pct: 12, color: "#a855f7" },
+  legendary: { label: "Legendario", pct: 4, color: "#f59e0b" },
 };
 const ROULETTE_PRIZES = [
-  { shopId: "heartscale", name: "Escama Corazón", rarity: "rare", weight: 5.0 },
-  { shopId: "spin_voucher", name: "Tirada de Ruleta", rarity: "rare", weight: 7.1 },
-  { shopId: "choice_evo", name: "Objeto evolutivo a elección", rarity: "rare", weight: 17.9 },
-  { shopId: "revive_mon", name: "Revivir un Pokémon", rarity: "epic", weight: 3.4 },
-  { shopId: "random_comp", name: "Objeto competitivo aleatorio", rarity: "epic", weight: 3.6 },
+  { shopId: "ultraball_x5", name: "Ultraball ×5", rarity: "common", weight: 22.0 },
+  { shopId: "sitrusberry_x5", name: "Baya Zidra ×5", rarity: "common", weight: 18.0 },
+  { shopId: "random_mint", name: "Menta aleatoria", rarity: "common", weight: 14.0 },
+  { shopId: "heartscale", name: "Escama Corazón", rarity: "rare", weight: 11.0 },
+  { shopId: "spin_voucher", name: "Tirada de Ruleta", rarity: "rare", weight: 10.0 },
+  { shopId: "choice_evo", name: "Objeto evolutivo a elección", rarity: "rare", weight: 9.0 },
+  { shopId: "random_comp", name: "Objeto competitivo aleatorio", rarity: "epic", weight: 4.5 },
   { shopId: "extra_capture", name: "Captura extra", rarity: "epic", weight: 4.0 },
-  { shopId: "masterball", name: "Master Ball", rarity: "epic", weight: 4.0 },
-  { shopId: "random_egg", name: "Huevo aleatorio", rarity: "legendary", weight: 0.6 },
-  { shopId: "choice_comp_leg", name: "Objeto competitivo legendario a elección", rarity: "legendary", weight: 1.3 },
-  { shopId: "abilitycapsule", name: "Cápsula Habilidad", rarity: "legendary", weight: 3.0 },
+  { shopId: "masterball", name: "Master Ball", rarity: "epic", weight: 3.5 },
+  { shopId: "abilitycapsule", name: "Cápsula Habilidad", rarity: "legendary", weight: 2.0 },
+  { shopId: "choice_comp_leg", name: "Objeto competitivo legendario a elección", rarity: "legendary", weight: 1.2 },
+  { shopId: "random_egg", name: "Huevo aleatorio", rarity: "legendary", weight: 0.8 },
 ];
 
 // Tabla exacta de Rasca y Gana (sala #4562 PokéLocke: 7 símbolos, 3.9% sin premio)
@@ -15981,7 +15982,7 @@ const GACHAPON_LETTERS = [
   { letter: "S", coins: 120, weight: 1.5, color: "#f59e0b", label: "Master Ball" },
 ];
 
-// 35 misiones autoverificadas (12 clásicas PokéLocke + 23 ampliadas para runs exigentes)
+// 34 misiones autoverificadas (sin revivir)
 const AUTO_MISSIONS_CATALOG = [
   // --- Aventura y Medallas ---
   {
@@ -16114,7 +16115,7 @@ const AUTO_MISSIONS_CATALOG = [
     title: "Coleccionista (30)",
     desc: "Ten al menos 30 Pokémon vivos entre tu equipo y tus cajas.",
     target: 30,
-    reward: { kind: "shop", shopId: "revive_mon", amount: 1, label: "1× Revivir un Pokémon" },
+    reward: { kind: "shop", shopId: "choice_comp_rare", amount: 1, label: "1× Obj. comp. raro a elección" },
   },
   {
     id: "am_coll_40",
@@ -16178,13 +16179,6 @@ const AUTO_MISSIONS_CATALOG = [
     desc: "Consigue un Pokémon shiny en tu equipo o cajas.",
     target: 1,
     reward: { kind: "coins", amount: 100, label: "100 ₽" },
-  },
-  {
-    id: "am_shiny_revive",
-    title: "Caza Shiny (Revivir)",
-    desc: "Consigue un Pokémon shiny en tu equipo o cajas.",
-    target: 1,
-    reward: { kind: "shop", shopId: "revive_mon", amount: 1, label: "1× Revivir un Pokémon" },
   },
 
   // --- Tienda, Intercambios y Reto Diario ---
@@ -16814,7 +16808,7 @@ function evaluateAutoMissions(locke, byId) {
     } else if (mission.id === "am_team_nicknames") {
       current = teamNickCount;
       met = team.length === 6 && teamNickCount >= 6;
-    } else if (mission.id === "am_shiny_coins" || mission.id === "am_shiny_revive") {
+    } else if (mission.id === "am_shiny_coins") {
       current = hasShiny ? 1 : 0;
       met = hasShiny;
     } else if (mission.id === "am_first_shop" || mission.id === "am_shop_3") {
@@ -16955,18 +16949,6 @@ function buildRedemptionGuide(kind, payload = {}) {
             : "Si juegas en emulador, recuerda aplicar ese mismo cambio en tu partida o en Locke → Save → Editor BB2.",
         ],
         actions: [{ label: "🎒 Aplicar en Inventario", nav: { subtab: "inventory" } }],
-      };
-    }
-    if (act === "revive") {
-      return {
-        title: `💊 ${itemName} listo en tu Inventario`,
-        subtitle: "Rescata un Pokémon caído de tu Cementerio.",
-        steps: [
-          "Abre Locke → Inventario y pulsa «Revivir».",
-          "Elige el Pokémon del Cementerio para devolverlo a tu Equipo o PC.",
-          "Si juegas en emulador, sácalo también de tu caja de muertos del juego.",
-        ],
-        actions: [{ label: "🎒 Revivir en Inventario", nav: { subtab: "inventory" } }],
       };
     }
     if (act === "extra_capture") {
@@ -18715,7 +18697,7 @@ function _ecoUiRenderInventory(ctx) {
               } else if (item.action === "choose" && !item.opened) {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="choose" data-inv-uid="${esc(item.uid)}">🎯 Elegir objeto</button>`);
               } else if (item.action === "revive") {
-                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="revive" data-inv-uid="${esc(item.uid)}">✨ Revivir Pokémon</button>`);
+                buttons.push(`<span class="meta-pill">🚫 Revivir desactivado</span>`);
               } else if (["mint", "ability_capsule", "ability_capsule_blind", "ability_patch", "ability_patch_blind"].includes(item.action)) {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="apply_mon" data-inv-uid="${esc(item.uid)}">✨ Aplicar a Pokémon</button>`);
                 if (item.bb2ItemId && ctx.hasBb2Save) {
@@ -18752,7 +18734,7 @@ function _ecoUiRenderInventory(ctx) {
       <div class="card-header">
         <div>
           <h2 class="card-title">🎒 Inventario y Canje</h2>
-          <p class="card-desc">Abre huevos y cajas sorpresa, elige tus objetos competitivos o aplica mentas/cápsulas/revivir directamente.</p>
+          <p class="card-desc">Abre huevos y cajas sorpresa, elige tus objetos competitivos o aplica mentas y cápsulas directamente.</p>
         </div>
         <label class="check-inline">
           <input type="checkbox" id="chk-eco-show-used" ${ctx.showUsedInv ? "checked" : ""} />
@@ -18883,7 +18865,7 @@ function _ecoUiRenderMinigames(ctx) {
           ${ctx.lastRouletteResult ? `<span class="eco-result-banner is-win">🎉 Premio: <strong>${esc(ctx.lastRouletteResult)}</strong></span>` : ""}
         </div>
         <details class="fb-guide" style="margin-top:10px">
-          <summary>📊 Tabla de probabilidades (4 rarezas · 10 premios)</summary>
+          <summary>📊 Tabla de probabilidades (4 rarezas · ${ROULETTE_PRIZES.length} premios)</summary>
           <div class="eco-prob-grid">
             ${ROULETTE_PRIZES.map((p) => {
               const r = ROULETTE_RARITIES[p.rarity];
@@ -29027,8 +29009,8 @@ function renderEconomyTab() {
         state.ecoActiveInvPicker = { kind: "choose_pool", invUid: uid };
         renderEconomyTab();
       } else if (act === "revive") {
-        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: true };
-        renderEconomyTab();
+        showUiToast("🚫 Revivir Pokémon está desactivado en este Locke.", "warn");
+        return;
       } else if (act === "apply_mon") {
         state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: false };
         renderEconomyTab();

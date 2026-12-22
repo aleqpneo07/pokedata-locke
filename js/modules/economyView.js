@@ -451,7 +451,7 @@ function _ecoUiRenderInventory(ctx) {
               } else if (item.action === "choose" && !item.opened) {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="choose" data-inv-uid="${esc(item.uid)}">🎯 Elegir objeto</button>`);
               } else if (item.action === "revive") {
-                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="revive" data-inv-uid="${esc(item.uid)}">✨ Revivir Pokémon</button>`);
+                buttons.push(`<span class="meta-pill">🚫 Revivir desactivado</span>`);
               } else if (["mint", "ability_capsule", "ability_capsule_blind", "ability_patch", "ability_patch_blind"].includes(item.action)) {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="apply_mon" data-inv-uid="${esc(item.uid)}">✨ Aplicar a Pokémon</button>`);
                 if (item.bb2ItemId && ctx.hasBb2Save) {
@@ -488,7 +488,7 @@ function _ecoUiRenderInventory(ctx) {
       <div class="card-header">
         <div>
           <h2 class="card-title">🎒 Inventario y Canje</h2>
-          <p class="card-desc">Abre huevos y cajas sorpresa, elige tus objetos competitivos o aplica mentas/cápsulas/revivir directamente.</p>
+          <p class="card-desc">Abre huevos y cajas sorpresa, elige tus objetos competitivos o aplica mentas y cápsulas directamente.</p>
         </div>
         <label class="check-inline">
           <input type="checkbox" id="chk-eco-show-used" ${ctx.showUsedInv ? "checked" : ""} />
@@ -619,7 +619,7 @@ function _ecoUiRenderMinigames(ctx) {
           ${ctx.lastRouletteResult ? `<span class="eco-result-banner is-win">🎉 Premio: <strong>${esc(ctx.lastRouletteResult)}</strong></span>` : ""}
         </div>
         <details class="fb-guide" style="margin-top:10px">
-          <summary>📊 Tabla de probabilidades (4 rarezas · 10 premios)</summary>
+          <summary>📊 Tabla de probabilidades (4 rarezas · ${ROULETTE_PRIZES.length} premios)</summary>
           <div class="eco-prob-grid">
             ${ROULETTE_PRIZES.map((p) => {
               const r = ROULETTE_RARITIES[p.rarity];

@@ -345,7 +345,7 @@ export function evaluateAutoMissions(locke, byId) {
     } else if (mission.id === "am_team_nicknames") {
       current = teamNickCount;
       met = team.length === 6 && teamNickCount >= 6;
-    } else if (mission.id === "am_shiny_coins" || mission.id === "am_shiny_revive") {
+    } else if (mission.id === "am_shiny_coins") {
       current = hasShiny ? 1 : 0;
       met = hasShiny;
     } else if (mission.id === "am_first_shop" || mission.id === "am_shop_3") {
@@ -487,18 +487,6 @@ export function buildRedemptionGuide(kind, payload = {}) {
             : "Si juegas en emulador, recuerda aplicar ese mismo cambio en tu partida o en Locke → Save → Editor BB2.",
         ],
         actions: [{ label: "🎒 Aplicar en Inventario", nav: { subtab: "inventory" } }],
-      };
-    }
-    if (act === "revive") {
-      return {
-        title: `💊 ${itemName} listo en tu Inventario`,
-        subtitle: "Rescata un Pokémon caído de tu Cementerio.",
-        steps: [
-          "Abre Locke → Inventario y pulsa «Revivir».",
-          "Elige el Pokémon del Cementerio para devolverlo a tu Equipo o PC.",
-          "Si juegas en emulador, sácalo también de tu caja de muertos del juego.",
-        ],
-        actions: [{ label: "🎒 Revivir en Inventario", nav: { subtab: "inventory" } }],
       };
     }
     if (act === "extra_capture") {
