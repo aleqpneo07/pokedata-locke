@@ -215,6 +215,7 @@ const state = {
     changelog: [],
     changeCount: 0,
     injTargetSlot: null,
+    pendingMysterySwap: null,
   },
   catalogCategory: "all",
   catalogType1: "",
@@ -3306,6 +3307,7 @@ function renderEconomyTab() {
           }
           mon.nature = entry.natureId;
           entry.usedNote = `Naturaleza → ${NATURES[entry.natureId]?.es || ""}`;
+          bb2ApplyMonEditToSave(mon, { natureId: entry.natureId });
         } else if ((entry.action === "ability_capsule" || entry.action === "ability_capsule_blind") && sp?.abilities) {
           const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
           const otherNormals = normals.filter((a) => a !== mon.ability);
@@ -3321,11 +3323,13 @@ function renderEconomyTab() {
               : otherNormals[0];
           mon.ability = next;
           entry.usedNote = `Habilidad → ${next}`;
+          bb2ApplyMonEditToSave(mon, { abilityName: next });
         } else if ((entry.action === "ability_patch" || entry.action === "ability_patch_blind") && sp?.abilities) {
           const hid = sp.abilities.find((a) => a.isHidden);
           if (hid) {
             mon.ability = hid.name;
             entry.usedNote = `Oculta → ${hid.name}`;
+            bb2ApplyMonEditToSave(mon, { abilityName: hid.name });
           } else {
             showUiToast("Esta especie no tiene habilidad oculta.", "warn");
             state.ecoActiveInvPicker = null;
@@ -3715,6 +3719,12 @@ function renderEconomyTab() {
         return;
       }
       const gaveSp = state.byId.get(mon.speciesId);
+      const gaveInfo = {
+        speciesId: mon.speciesId,
+        level: mon.level,
+        nickname: mon.nickname || "",
+        name: mon.nickname || gaveSp?.name || mon.speciesId,
+      };
       const maxGen = getMaxGenForGameId(state.locke.tracker.gameId);
       const received = rollMysteryTradeMon(mon, state.pokemon, state.byId, state.moves, eco.config.mysteryPoolMode, maxGen);
       removeLivingMonByUid(mon.uid);
@@ -3722,15 +3732,25 @@ function renderEconomyTab() {
       const gotSp = state.byId.get(received.speciesId);
       eco.tradeStats.mysteryCompleted += 1;
       state.ecoLastMysteryResult = {
-        gaveName: mon.nickname || gaveSp?.name || mon.speciesId,
+        gaveName: gaveInfo.name,
         gotName: gotSp?.name || received.speciesId,
         got: received,
       };
       pushEcoTradeHistory(`Intercambio Misterioso: ${state.ecoLastMysteryResult.gaveName} → ${state.ecoLastMysteryResult.gotName} Nv.${received.level}`);
       recordLockeEvent("info", `Intercambio Misterioso: ${state.ecoLastMysteryResult.gaveName} → ${state.ecoLastMysteryResult.gotName} Nv.${received.level}`);
+      const appliedBb2 = bb2ApplyMysterySwapToSave(gaveInfo, received);
+      if (!appliedBb2) {
+        state.bb2.pendingMysterySwap = { gaveInfo, receivedMon: received };
+      }
       persistAndRefreshMeta();
       renderEconomyTab();
-      showUiToast(`🎲 ¡Recibiste ${state.ecoLastMysteryResult.gotName} Nv.${received.level}!`, "success", 3500);
+      showUiToast(
+        appliedBb2
+          ? `🎲 ¡${state.ecoLastMysteryResult.gotName} Nv.${received.level} aplicado en tu Save BB2! Descárgalo en Locke → Save.`
+          : `🎲 ¡Recibiste ${state.ecoLastMysteryResult.gotName} Nv.${received.level}! Carga tu .sav en Locke → Save para aplicarlo al juego.`,
+        "success",
+        4200
+      );
     },
     onDonateMon: async (monUid, targetSlug, isCardFree) => {
       const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
@@ -10649,6 +10669,207 @@ function bb2PlaceMonIntoSave(pk, level, poke) {
   renderBb2BoxesPane();
 }
 
+function bb2ResolveAbilityIdForSave(abName, info) {
+  const cleanAb = cleanLookupKey(abName);
+  if (!cleanAb) return info?.abilities?.[0] || 1;
+  const abCatalog = state.bb2.romMeta?.abilities;
+  if (Array.isArray(abCatalog)) {
+    const idx = abCatalog.findIndex((n) => cleanLookupKey(n) === cleanAb);
+    if (idx > 0) return idx;
+  }
+  const abObj = state.abilitiesByClean.get(cleanAb);
+  if (abObj?.num) return abObj.num;
+  return info?.abilities?.[0] || 1;
+}
+
+function bb2BuildPk5FromMon(save, mon) {
+  const sp = state.byId.get(mon.speciesId);
+  if (!sp?.num) throw new Error("Especie no compatible con BB2.");
+  const romSp = bb2NatDexToRom(sp.num);
+  const info = bb2GetPersonalInfo(romSp, 0, sp);
+  const pk = save.createTemplateMon();
+  pk.species = romSp;
+  pk.form = 0;
+
+  const defaultName = bb2SpeciesDisplayName(romSp, sp);
+  const nick = String(mon.nickname || "").trim();
+  if (nick && nick.toUpperCase() !== defaultName.toUpperCase()) {
+    pk.nickname = nick.slice(0, 10);
+    pk.isNicknamed = true;
+  } else {
+    pk.nickname = defaultName.slice(0, 10);
+    pk.isNicknamed = false;
+  }
+
+  pk.heldItem = 0;
+  const abId = bb2ResolveAbilityIdForSave(mon.ability, info);
+  pk.ability = abId;
+  pk.hiddenAbility =
+    info.abilities?.[2] === abId &&
+    info.abilities?.[0] !== abId &&
+    info.abilities?.[1] !== abId;
+  pk.nature = Number(mon.nature) || 0;
+
+  const mvCatalog = state.bb2.romMeta?.moves;
+  for (let m = 0; m < 4; m++) {
+    const mid = mon.moves?.[m];
+    let romMv = 0;
+    if (mid) {
+      const mvObj = state.movesById.get(mid);
+      if (mvCatalog && mvObj) {
+        const idx = mvCatalog.findIndex((n) => cleanLookupKey(n) === cleanLookupKey(mvObj.name));
+        if (idx > 0) romMv = idx;
+      }
+      if (!romMv && mvObj?.num && mvObj.num <= 559) romMv = mvObj.num;
+    }
+    if (m === 0 && !romMv) romMv = 33;
+    pk.setMove(m, romMv);
+    pk.setPP(m, bb2MoveMaxPP(romMv));
+  }
+
+  for (const r of BB2_PK5_STAT_ROWS) {
+    pk.setIV(r.pkIdx, Number(mon.ivs?.[r.key] ?? 31));
+    pk.setEV(r.pkIdx, Number(mon.evs?.[r.key] ?? 0));
+  }
+  if (mon.isShiny) pk.makeShiny();
+
+  const level = Math.max(1, Math.min(100, Number(mon.level) || 5));
+  pk.exp = bb2ExpForLevel(info.growth, level);
+  pk.setGenderFromRatio(info.genderRatio);
+  return { pk, level, sp, info, defaultName };
+}
+
+function bb2FindSlotByMon(save, { speciesId, level, nickname }) {
+  const sp = state.byId.get(speciesId);
+  const romSp = sp?.num ? bb2NatDexToRom(sp.num) : 0;
+  if (!save || !romSp) return null;
+  const targetLv = Number(level) || 0;
+  const targetNick = String(nickname || "").trim().toLowerCase();
+
+  let best = null;
+  let bestScore = -1;
+  const evalCandidate = (candidate) => {
+    if (!candidate.pk || candidate.pk.isEmpty || candidate.pk.species !== romSp) return;
+    let score = 1;
+    if (targetLv && bb2GetMonLevel(candidate.pk) === targetLv) score += 2;
+    if (targetNick && String(candidate.pk.nickname || "").trim().toLowerCase() === targetNick) {
+      score += 2;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  };
+
+  save.getParty().forEach((pk, idx) => evalCandidate({ inParty: true, box: "party", slot: idx, pk }));
+  for (let b = 0; b < BB2_BOX_COUNT; b++) {
+    for (let s = 0; s < BB2_BOX_SLOTS; s++) {
+      evalCandidate({ inParty: false, box: b, slot: s, pk: save.getBoxMon(b, s) });
+    }
+  }
+  return best;
+}
+
+function bb2ApplyMysterySwapToSave(gaveInfo, receivedMon) {
+  const save = state.bb2.save;
+  if (!save || !gaveInfo || !receivedMon) return false;
+  try {
+    const { pk, level, info, defaultName } = bb2BuildPk5FromMon(save, receivedMon);
+    const hit = bb2FindSlotByMon(save, gaveInfo);
+    if (hit?.inParty) {
+      const party = save.getParty();
+      const stats6 = bb2CalcStats(info.base6, pk.getIVs(), pk.getEVs(), level, pk.nature);
+      pk.setPartyStats(level, stats6);
+      party[hit.slot] = pk;
+      save.setParty(party);
+    } else if (hit) {
+      pk.asStored();
+      save.setBoxMon(hit.box, hit.slot, pk);
+    } else {
+      const free = save.findFirstEmptyBoxSlot();
+      if (!free) return false;
+      pk.asStored();
+      save.setBoxMon(free.box, free.slot, pk);
+    }
+    if (save.dexProblem() === null) {
+      save.setDexCaught(pk.species, info.genderRatio === 254);
+    }
+    state.bb2.pendingMysterySwap = null;
+    bb2PushChange(
+      `Intercambio Misterioso en Save: ${gaveInfo.name || "Pokémon"} → ${defaultName} Nv.${level}`
+    );
+    renderBb2BoxesPane();
+    renderBb2RewardsPane();
+    renderBb2PendingSwapBanner();
+    return true;
+  } catch (err) {
+    console.warn("No se pudo aplicar el intercambio al Save BB2:", err);
+    return false;
+  }
+}
+
+function bb2ApplyMonEditToSave(mon, { natureId = null, abilityName = "" } = {}) {
+  const save = state.bb2.save;
+  if (!save || !mon) return false;
+  const hit = bb2FindSlotByMon(save, mon);
+  if (!hit) return false;
+  const pk = hit.pk;
+  const poke = bb2ResolvePokeFromRomId(pk.species);
+  const info = bb2GetPersonalInfo(pk.species, pk.form, poke);
+  if (Number.isInteger(natureId)) {
+    pk.nature = natureId;
+  }
+  if (abilityName) {
+    const abId = bb2ResolveAbilityIdForSave(abilityName, info);
+    pk.ability = abId;
+    pk.hiddenAbility =
+      info.abilities?.[2] === abId &&
+      info.abilities?.[0] !== abId &&
+      info.abilities?.[1] !== abId;
+  }
+  const lv = bb2GetMonLevel(pk);
+  if (hit.inParty) {
+    const party = save.getParty();
+    const stats6 = bb2CalcStats(info.base6, pk.getIVs(), pk.getEVs(), lv, pk.nature);
+    pk.setPartyStats(lv, stats6);
+    party[hit.slot] = pk;
+    save.setParty(party);
+  } else {
+    pk.asStored();
+    save.setBoxMon(hit.box, hit.slot, pk);
+  }
+  const spName = bb2SpeciesDisplayName(pk.species, poke);
+  const detail = Number.isInteger(natureId)
+    ? `Naturaleza → ${NATURES[natureId]?.es || ""}`
+    : `Habilidad → ${abilityName}`;
+  bb2PushChange(`Editado en Save (${spName}): ${detail}`);
+  renderBb2BoxesPane();
+  return true;
+}
+
+function renderBb2PendingSwapBanner() {
+  const el = $("bb2-pending-swap-banner");
+  if (!el) return;
+  const pending = state.bb2.pendingMysterySwap;
+  if (!state.bb2.save || !pending?.receivedMon) {
+    el.classList.add("hidden");
+    el.innerHTML = "";
+    return;
+  }
+  const sp = state.byId.get(pending.receivedMon.speciesId);
+  const gotName = sp?.name || pending.receivedMon.speciesId;
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%">
+      <div>
+        <strong>🔄 Intercambio Misterioso pendiente de aplicar al Save</strong>
+        <div class="dd-sub">Sustituye a <strong>${escapeHtml(pending.gaveInfo?.name || "Pokémon")}</strong> por <strong>${escapeHtml(gotName)} Nv.${pending.receivedMon.level}</strong> (mote limpio, ataques y habilidad aplicados).</div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-bb2-apply-pending-swap">💾 Aplicar al Save BB2</button>
+    </div>
+  `;
+  el.classList.remove("hidden");
+}
+
 function bb2SwitchSubtab(tabId) {
   const validTab = ["rewards", "bag", "inject"].includes(tabId) ? tabId : "rewards";
   state.bb2.activeSubtab = validTab;
@@ -10666,11 +10887,23 @@ function bb2SwitchSubtab(tabId) {
 function renderBb2Editor() {
   if (!state.bb2.save) return;
   renderBb2HeaderBadges();
+  renderBb2PendingSwapBanner();
   renderBb2BoxesPane();
   bb2SwitchSubtab(state.bb2.activeSubtab || "rewards");
 }
 
 function initBb2Editor() {
+  $("bb2-pending-swap-banner")?.addEventListener("click", (e) => {
+    if (!e.target.closest("#btn-bb2-apply-pending-swap")) return;
+    const p = state.bb2.pendingMysterySwap;
+    if (!p) return;
+    const ok = bb2ApplyMysterySwapToSave(p.gaveInfo, p.receivedMon);
+    if (ok) {
+      showUiToast("💾 ¡Intercambio aplicado al Save BB2! Descarga el archivo actualizado.", "success", 3800);
+    } else {
+      showUiToast("No se pudo aplicar automáticamente al Save BB2.", "warn");
+    }
+  });
   // Menú superior estilo PKHeX (Archivo / Herramientas / Opciones)
   const closePkxMenus = () => {
     document.querySelectorAll(".pkx-menu.open").forEach((m) => m.classList.remove("open"));
