@@ -67,6 +67,8 @@ export function createDefaultEconomyState() {
     cleanStreakClaimedCount: 0,
     dailyCompletedCount: 0,
     autoMissionsClaimed: {},
+    repeatableClaims: {},
+    pendingBb2Edits: [],
     tradeStats: {
       directCompleted: 0,
       mysteryCompleted: 0,
@@ -154,6 +156,19 @@ export function normalizeEconomyState(raw) {
       raw.autoMissionsClaimed && typeof raw.autoMissionsClaimed === "object"
         ? { ...raw.autoMissionsClaimed }
         : {},
+    repeatableClaims: (() => {
+      const out = {};
+      if (raw.repeatableClaims && typeof raw.repeatableClaims === "object") {
+        for (const [k, v] of Object.entries(raw.repeatableClaims)) {
+          const n = Math.floor(Number(v) || 0);
+          if (n > 0) out[k] = n;
+        }
+      }
+      return out;
+    })(),
+    pendingBb2Edits: Array.isArray(raw.pendingBb2Edits)
+      ? raw.pendingBb2Edits.filter((x) => x && typeof x === "object").slice(-25)
+      : [],
     tradeStats: {
       directCompleted: Math.max(0, Number(raw.tradeStats?.directCompleted) || 0),
       mysteryCompleted: Math.max(0, Number(raw.tradeStats?.mysteryCompleted) || 0),
@@ -250,15 +265,134 @@ function _isCustomNick(mon, byId) {
   return !sp || nick.toLowerCase() !== String(sp.name || "").toLowerCase();
 }
 
+function _ecoSrvCleanAb(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function _ecoSrvLookupAb(rawNameOrId, { romMeta = null, abilitiesByNum = null, abilitiesByClean = null } = {}) {
+  if (typeof rawNameOrId === "number" && rawNameOrId > 0) {
+    const romName = Array.isArray(romMeta?.abilities) ? romMeta.abilities[rawNameOrId] : "";
+    const numObj = abilitiesByNum?.get(rawNameOrId) || null;
+    const baseName = romName || numObj?.name || "";
+    const clean = _ecoSrvCleanAb(baseName);
+    const cleanObj = clean ? abilitiesByClean?.get(clean) : null;
+    return {
+      name: cleanObj?.name || baseName,
+      nameEs: cleanObj?.nameEs || numObj?.nameEs || baseName,
+    };
+  }
+  const raw = String(rawNameOrId || "").trim();
+  if (!raw) return { name: "", nameEs: "" };
+  const clean = _ecoSrvCleanAb(raw);
+  const cleanObj = clean ? abilitiesByClean?.get(clean) : null;
+  return {
+    name: cleanObj?.name || raw,
+    nameEs: cleanObj?.nameEs || raw,
+  };
+}
+
+export function resolveMonAbilityOptions(
+  mon,
+  sp,
+  { romMeta = null, natDexToRom = null, abilitiesByNum = null, abilitiesByClean = null } = {}
+) {
+  const ctx = { romMeta, abilitiesByNum, abilitiesByClean };
+  const currentRaw = mon?.ability || mon?.customAbility || sp?.abilities?.[0]?.name || "";
+  const current = _ecoSrvLookupAb(currentRaw, ctx);
+  const curClean = _ecoSrvCleanAb(current.name);
+
+  if (romMeta?.personal && sp?.num && typeof natDexToRom === "function") {
+    const romSp = natDexToRom(sp.num);
+    let p = romMeta.personal[romSp];
+    const formIdx = Number(mon?.form) || 0;
+    if (p && formIdx && p.formIndex && formIdx < p.formCount && p.formIndex + formIdx - 1 < romMeta.personal.length) {
+      p = romMeta.personal[p.formIndex + formIdx - 1];
+    }
+    if (p && Array.isArray(p.abilities) && p.abilities.length > 0) {
+      const seen = new Set();
+      const normalSlots = [];
+      for (const id of [p.abilities[0], p.abilities[1]]) {
+        if (!id) continue;
+        const resolved = _ecoSrvLookupAb(Number(id), ctx);
+        const ck = _ecoSrvCleanAb(resolved.name);
+        if (ck && !seen.has(ck)) {
+          seen.add(ck);
+          normalSlots.push(resolved);
+        }
+      }
+      const otherNormals = normalSlots.filter((a) => _ecoSrvCleanAb(a.name) !== curClean);
+      const hidRaw = p.abilities[2] ? _ecoSrvLookupAb(Number(p.abilities[2]), ctx) : null;
+      const hiddenSlot = hidRaw && hidRaw.name ? hidRaw : null;
+      return {
+        source: "rom",
+        current,
+        normalSlots,
+        otherNormals,
+        hiddenSlot,
+      };
+    }
+  }
+
+  const seen = new Set();
+  const normalSlots = [];
+  let hiddenSlot = null;
+  for (const ab of sp?.abilities || []) {
+    if (!ab?.name) continue;
+    const resolved = _ecoSrvLookupAb(ab.name, ctx);
+    if (ab.isHidden) {
+      if (!hiddenSlot) hiddenSlot = resolved;
+    } else {
+      const ck = _ecoSrvCleanAb(resolved.name);
+      if (ck && !seen.has(ck)) {
+        seen.add(ck);
+        normalSlots.push(resolved);
+      }
+    }
+  }
+  const otherNormals = normalSlots.filter((a) => _ecoSrvCleanAb(a.name) !== curClean);
+  return {
+    source: "vanilla",
+    current,
+    normalSlots,
+    otherNormals,
+    hiddenSlot,
+  };
+}
+
+export function pickRandomValidAbility(allAbilities, excludeNames = []) {
+  const excluded = new Set(
+    ["wonderguard", "noability", ...(excludeNames || [])].map((n) => _ecoSrvCleanAb(n))
+  );
+  const pool = (Array.isArray(allAbilities) ? allAbilities : []).filter((ab) => {
+    const nm = String(ab?.name || "").trim();
+    if (!nm) return false;
+    return !excluded.has(_ecoSrvCleanAb(nm));
+  });
+  if (pool.length === 0) return { name: "", nameEs: "" };
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  return {
+    name: picked.name,
+    nameEs: picked.nameEs || picked.name,
+  };
+}
+
 export function evaluateAutoMissions(locke, byId) {
   const eco = locke.economy || createDefaultEconomyState();
   const team = Array.isArray(locke.team) ? locke.team : [];
   const pc = Array.isArray(locke.pc) ? locke.pc : [];
+  const graveyard = Array.isArray(locke.graveyard) ? locke.graveyard : [];
   const living = [...team, ...pc];
+  const allCaught = [...team, ...pc, ...graveyard];
   const badgesCount = Array.isArray(locke.tracker?.badges) ? locke.tracker.badges.filter(Boolean).length : 0;
 
   const maxLevel = living.reduce((m, mon) => Math.max(m, Number(mon.level) || 0), 0);
+  const livingLv35Count = living.filter((mon) => (Number(mon.level) || 0) >= 35).length;
   const teamLv40Count = team.filter((mon) => (Number(mon.level) || 0) >= 40).length;
+  const teamLv60Count = team.filter((mon) => (Number(mon.level) || 0) >= 60).length;
   const hasBst550 = team.some((mon) => {
     const sp = byId.get(mon.speciesId);
     return sp && (Number(sp.bst) || 0) >= 550;
@@ -290,8 +424,24 @@ export function evaluateAutoMissions(locke, byId) {
   }
   const teamDistinctTypes = allTeamTypes.size;
 
-  // Solo evoluciones finales (cuenta cuántos del equipo activo son evolución final)
+  // Conteo total por tipo entre todas las capturas (equipo + PC + bajas)
+  const typeCountsAll = new Map();
+  for (const mon of allCaught) {
+    const sp = byId.get(mon.speciesId);
+    const types = Array.isArray(mon.customTypes) && mon.customTypes.length > 0 ? mon.customTypes : sp?.types || [];
+    for (const t of new Set(types)) {
+      if (!t) continue;
+      typeCountsAll.set(t, (typeCountsAll.get(t) || 0) + 1);
+    }
+  }
+  const distinctCaughtTypes = typeCountsAll.size;
+
+  // Solo evoluciones finales (equipo activo y todas las capturas)
   const finalEvoCount = team.reduce((acc, mon) => {
+    const sp = byId.get(mon.speciesId);
+    return acc + (sp && isFinalEvolution(sp) ? 1 : 0);
+  }, 0);
+  const allCaughtFinalEvoCount = allCaught.reduce((acc, mon) => {
     const sp = byId.get(mon.speciesId);
     return acc + (sp && isFinalEvolution(sp) ? 1 : 0);
   }, 0);
@@ -308,12 +458,55 @@ export function evaluateAutoMissions(locke, byId) {
     Number(eco.dailyCompletedCount) || 0,
     eco.dailyChallenge?.claimed ? 1 : 0
   );
+  const totalTradesCount =
+    (Number(eco.tradeStats?.directCompleted) || 0) +
+    (Number(eco.tradeStats?.mysteryCompleted) || 0) +
+    (Number(eco.tradeStats?.donationsSent) || 0);
+  const repClaims = eco.repeatableClaims && typeof eco.repeatableClaims === "object" ? eco.repeatableClaims : {};
 
   return AUTO_MISSIONS_CATALOG.map((mission) => {
     let current = 0;
     let met = false;
     let claimed = Boolean(eco.autoMissionsClaimed?.[mission.id]);
     let claimable = false;
+    let claimedCount = claimed ? 1 : 0;
+    let cyclesReady = 0;
+    let totalRaw = 0;
+
+    if (mission.repeatable && Number(mission.repeatStep) > 0) {
+      const step = Number(mission.repeatStep);
+      if (mission.typeTag) {
+        totalRaw = typeCountsAll.get(mission.typeTag) || 0;
+      } else if (mission.id === "rep_catch_10") {
+        totalRaw = allCaught.length;
+      } else if (mission.id === "rep_lv35_3") {
+        totalRaw = livingLv35Count;
+      } else if (mission.id === "rep_evolved_5") {
+        totalRaw = allCaughtFinalEvoCount;
+      } else if (mission.id === "rep_trades_3") {
+        totalRaw = totalTradesCount;
+      } else if (mission.id === "rep_shop_5") {
+        totalRaw = purchases.length;
+      }
+      claimedCount = Math.max(0, Math.floor(Number(repClaims[mission.id]) || 0));
+      const cycleRaw = Math.max(0, totalRaw - claimedCount * step);
+      cyclesReady = Math.floor(cycleRaw / step);
+      current = cyclesReady > 0 ? step : cycleRaw;
+      met = cyclesReady > 0;
+      claimed = false;
+      claimable = cyclesReady > 0;
+      return {
+        mission,
+        current,
+        target: step,
+        met,
+        claimed,
+        claimable,
+        claimedCount,
+        cyclesReady,
+        totalRaw,
+      };
+    }
 
     if (mission.id.startsWith("am_coll_")) {
       current = living.length;
@@ -330,6 +523,21 @@ export function evaluateAutoMissions(locke, byId) {
     } else if (mission.id === "am_team_lv40") {
       current = teamLv40Count;
       met = teamLv40Count >= 6;
+    } else if (mission.id === "am_team_lv60") {
+      current = teamLv60Count;
+      met = teamLv60Count >= 6;
+    } else if (mission.id === "am_types_12_box") {
+      current = distinctCaughtTypes;
+      met = distinctCaughtTypes >= 12;
+    } else if (mission.id === "am_types_all_18") {
+      current = distinctCaughtTypes;
+      met = distinctCaughtTypes >= 18;
+    } else if (mission.id === "am_daily_3") {
+      current = dailyDoneCount;
+      met = dailyDoneCount >= 3;
+    } else if (mission.id === "am_daily_7") {
+      current = dailyDoneCount;
+      met = dailyDoneCount >= 7;
     } else if (mission.id === "am_bst_550") {
       current = hasBst550 ? 1 : 0;
       met = hasBst550;
@@ -377,6 +585,7 @@ export function evaluateAutoMissions(locke, byId) {
       current = avail;
       met = avail > 0;
       claimed = false;
+      claimedCount = eco.cleanStreakClaimedCount;
     }
 
     claimable = met && !claimed;
@@ -387,7 +596,9 @@ export function evaluateAutoMissions(locke, byId) {
       met,
       claimed,
       claimable,
-      claimedCount: mission.id === "am_clean_streak" ? eco.cleanStreakClaimedCount : claimed ? 1 : 0,
+      claimedCount,
+      cyclesReady: claimable ? 1 : 0,
+      totalRaw: current,
     };
   });
 }

@@ -10907,6 +10907,340 @@ textarea:focus-visible {
   }
 }
 
+/* =========================================================
+ * CANJE DE OBJETOS MEJORADO (SPRITES, HABILIDADES RANDOMLOCKE, 2 PASOS)
+ * ========================================================= */
+.eco-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.eco-picker-head strong {
+  display: block;
+  font-size: 0.96rem;
+}
+
+.eco-rom-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.12);
+  color: #dbeafe;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.eco-rom-banner.is-rom {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.12);
+  color: #bbf7d0;
+}
+
+[data-theme="light"] .eco-rom-banner {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+[data-theme="light"] .eco-rom-banner.is-rom {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.eco-pick-search-wrap {
+  margin-bottom: 10px;
+}
+
+.eco-mon-section-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 10px 0 6px;
+}
+
+.eco-mon-picker-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.eco-mon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.eco-mon-pick-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.eco-mon-pick-card:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+.eco-mon-pick-card.is-disabled,
+.eco-mon-pick-card:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.eco-pick-mon-sprite {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.eco-pick-mon-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.eco-pick-mon-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.eco-pick-mon-name {
+  font-size: 0.86rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eco-pick-lvl {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.eco-pick-transition {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eco-pick-transition strong {
+  color: var(--text);
+}
+
+.eco-pick-badge-done {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  border-radius: 999px;
+  padding: 1px 6px;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+[data-theme="light"] .eco-pick-badge-done {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fcd34d;
+}
+
+/* Paso 2: Confirmación y selector de habilidad */
+.eco-confirm-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.eco-confirm-sprite {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.eco-confirm-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.eco-confirm-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.eco-before-after-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.eco-ba-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.eco-ba-pill.is-new {
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.16);
+  color: #bbf7d0;
+}
+
+[data-theme="light"] .eco-ba-pill.is-new {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.eco-ab-picker-box {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.eco-ab-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.eco-ab-search-row .text-input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.eco-ab-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.eco-ab-option-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.eco-ab-option-chip:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.eco-ab-option-chip.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.eco-ab-option-chip strong {
+  font-size: 0.82rem;
+}
+
+.eco-ab-option-chip small {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.eco-confirm-save-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.eco-confirm-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .eco-confirm-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .eco-mon-picker-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 </style>
   
 </head>
@@ -15984,7 +16318,7 @@ const GACHAPON_LETTERS = [
   { letter: "S", coins: 120, weight: 1.5, color: "#f59e0b", label: "Master Ball" },
 ];
 
-// 34 misiones autoverificadas (sin revivir)
+// 62 misiones autoverificadas (38 hitos + 24 repetibles, sin revivir)
 const AUTO_MISSIONS_CATALOG = [
   // --- Aventura y Medallas ---
   {
@@ -16239,6 +16573,276 @@ const AUTO_MISSIONS_CATALOG = [
     target: 1,
     reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
     ctaAction: { subtab: "missions", missionsView: "daily", label: "🧩 Ir al Reto Diario" },
+  },
+
+  // --- Nuevos hitos avanzados ---
+  {
+    id: "am_team_lv60",
+    title: "Escuadrón de Élite (6 a Nv. 60+)",
+    desc: "Lleva los 6 Pokémon de tu equipo activo a nivel 60 o superior.",
+    target: 6,
+    reward: { kind: "shop", shopId: "abilitycapsule", amount: 1, label: "1× Cápsula Habilidad" },
+  },
+  {
+    id: "am_types_12_box",
+    title: "Enciclopedia Viva (12 tipos)",
+    desc: "Captura Pokémon que cubran al menos 12 tipos distintos en tu run.",
+    target: 12,
+    reward: { kind: "shop", shopId: "random_comp", amount: 1, label: "1× Obj. competitivo aleatorio" },
+  },
+  {
+    id: "am_types_all_18",
+    title: "Maestro Elemental (18 tipos)",
+    desc: "Captura al menos 1 Pokémon de cada uno de los 18 tipos oficiales.",
+    target: 18,
+    reward: { kind: "shop", shopId: "choice_comp_leg", amount: 1, label: "1× Obj. comp. legendario a elección" },
+  },
+  {
+    id: "am_daily_3",
+    title: "Constancia Diaria (3 Retos)",
+    desc: "Completa el Reto Diario 3 días distintos.",
+    target: 3,
+    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
+    ctaAction: { subtab: "missions", missionsView: "daily", label: "🧩 Ir al Reto Diario" },
+  },
+  {
+    id: "am_daily_7",
+    title: "Semana Perfecta (7 Retos)",
+    desc: "Completa el Reto Diario 7 días distintos.",
+    target: 7,
+    reward: { kind: "shop", shopId: "choice_comp_rare", amount: 1, label: "1× Obj. comp. raro a elección" },
+    ctaAction: { subtab: "missions", missionsView: "daily", label: "🧩 Ir al Reto Diario" },
+  },
+
+  // --- 18 Misiones repetibles por tipo (cada 5 capturas) ---
+  {
+    id: "rep_type_grass",
+    title: "🌿 Botánico (5 Planta)",
+    desc: "Captura 5 Pokémon de tipo Planta (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Grass",
+    reward: { kind: "coins", amount: 45, label: "45 ₽" },
+  },
+  {
+    id: "rep_type_water",
+    title: "💧 Pescador (5 Agua)",
+    desc: "Captura 5 Pokémon de tipo Agua (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Water",
+    reward: { kind: "coins", amount: 45, label: "45 ₽" },
+  },
+  {
+    id: "rep_type_normal",
+    title: "⭐ Cazador Normal (5 Normal)",
+    desc: "Captura 5 Pokémon de tipo Normal (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Normal",
+    reward: { kind: "coins", amount: 40, label: "40 ₽" },
+  },
+  {
+    id: "rep_type_flying",
+    title: "🪽 Ornitólogo (5 Volador)",
+    desc: "Captura 5 Pokémon de tipo Volador (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Flying",
+    reward: { kind: "coins", amount: 45, label: "45 ₽" },
+  },
+  {
+    id: "rep_type_bug",
+    title: "🐛 Cazabichos (5 Bicho)",
+    desc: "Captura 5 Pokémon de tipo Bicho (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Bug",
+    reward: { kind: "coins", amount: 45, label: "45 ₽" },
+  },
+  {
+    id: "rep_type_poison",
+    title: "☠️ Alquimista (5 Veneno)",
+    desc: "Captura 5 Pokémon de tipo Veneno (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Poison",
+    reward: { kind: "coins", amount: 50, label: "50 ₽" },
+  },
+  {
+    id: "rep_type_ground",
+    title: "🏜️ Geólogo (5 Tierra)",
+    desc: "Captura 5 Pokémon de tipo Tierra (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Ground",
+    reward: { kind: "coins", amount: 55, label: "55 ₽" },
+  },
+  {
+    id: "rep_type_rock",
+    title: "🪨 Montañero (5 Roca)",
+    desc: "Captura 5 Pokémon de tipo Roca (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Rock",
+    reward: { kind: "coins", amount: 55, label: "55 ₽" },
+  },
+  {
+    id: "rep_type_fire",
+    title: "🔥 Pirómano (5 Fuego)",
+    desc: "Captura 5 Pokémon de tipo Fuego (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Fire",
+    reward: { kind: "shop", shopId: "rarecandy_x5", amount: 1, label: "1× Caramelo Raro ×5" },
+  },
+  {
+    id: "rep_type_electric",
+    title: "⚡ Técnico Voltio (5 Eléctrico)",
+    desc: "Captura 5 Pokémon de tipo Eléctrico (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Electric",
+    reward: { kind: "shop", shopId: "random_mint", amount: 1, label: "1× Menta aleatoria" },
+  },
+  {
+    id: "rep_type_fighting",
+    title: "🥊 Karateka (5 Lucha)",
+    desc: "Captura 5 Pokémon de tipo Lucha (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Fighting",
+    reward: { kind: "shop", shopId: "random_mint", amount: 1, label: "1× Menta aleatoria" },
+  },
+  {
+    id: "rep_type_psychic",
+    title: "🔮 Médium (5 Psíquico)",
+    desc: "Captura 5 Pokémon de tipo Psíquico (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Psychic",
+    reward: { kind: "shop", shopId: "choice_mint", amount: 1, label: "1× Menta a elección" },
+  },
+  {
+    id: "rep_type_dark",
+    title: "🌑 Sombra Nocturna (5 Siniestro)",
+    desc: "Captura 5 Pokémon de tipo Siniestro (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Dark",
+    reward: { kind: "coins", amount: 65, label: "65 ₽" },
+  },
+  {
+    id: "rep_type_steel",
+    title: "🛡️ Forjador (5 Acero)",
+    desc: "Captura 5 Pokémon de tipo Acero (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Steel",
+    reward: { kind: "shop", shopId: "choice_evo", amount: 1, label: "1× Obj. evolutivo a elección" },
+  },
+  {
+    id: "rep_type_ice",
+    title: "❄️ Glaciar (5 Hielo)",
+    desc: "Captura 5 Pokémon de tipo Hielo (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Ice",
+    reward: { kind: "shop", shopId: "random_comp", amount: 1, label: "1× Obj. competitivo aleatorio" },
+  },
+  {
+    id: "rep_type_ghost",
+    title: "👻 Exorcista (5 Fantasma)",
+    desc: "Captura 5 Pokémon de tipo Fantasma (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Ghost",
+    reward: { kind: "shop", shopId: "random_comp", amount: 1, label: "1× Obj. competitivo aleatorio" },
+  },
+  {
+    id: "rep_type_fairy",
+    title: "✨ Encantador (5 Hada)",
+    desc: "Captura 5 Pokémon de tipo Hada (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Fairy",
+    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
+  },
+  {
+    id: "rep_type_dragon",
+    title: "🐉 Domadragones (5 Dragón)",
+    desc: "Captura 5 Pokémon de tipo Dragón (se reinicia al canjear para los siguientes 5).",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    typeTag: "Dragon",
+    reward: { kind: "shop", shopId: "choice_comp_rare", amount: 1, label: "1× Obj. comp. raro a elección" },
+  },
+
+  // --- 5 Misiones repetibles generales ---
+  {
+    id: "rep_catch_10",
+    title: "🎯 Cazador Incansable (cada 10 capturas)",
+    desc: "Captura 10 Pokémon en total (equipo, cajas y bajas). Se reinicia al canjear.",
+    target: 10,
+    repeatStep: 10,
+    repeatable: true,
+    reward: { kind: "spins", amount: 1, label: "1 tirada de ruleta" },
+  },
+  {
+    id: "rep_lv35_3",
+    title: "📈 Entrenamiento Constante (cada 3 a Nv. 35+)",
+    desc: "Sube 3 Pokémon vivos a nivel 35 o más. Se reinicia al canjear.",
+    target: 3,
+    repeatStep: 3,
+    repeatable: true,
+    reward: { kind: "shop", shopId: "rarecandy_x5", amount: 1, label: "1× Caramelo Raro ×5" },
+  },
+  {
+    id: "rep_evolved_5",
+    title: "🌟 Maestro Evolutivo (cada 5 evos finales)",
+    desc: "Consigue 5 Pokémon en su última etapa evolutiva. Se reinicia al canjear.",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    reward: { kind: "coins", amount: 70, label: "70 ₽" },
+  },
+  {
+    id: "rep_trades_3",
+    title: "🤝 Comerciante Experto (cada 3 intercambios)",
+    desc: "Completa 3 intercambios o donaciones entre compañeros o misteriosos.",
+    target: 3,
+    repeatStep: 3,
+    repeatable: true,
+    reward: { kind: "shop", shopId: "token_general", amount: 1, label: "1× Token general" },
+    ctaAction: { subtab: "trades", tradeMode: "direct", label: "🤝 Ir a Intercambios" },
+  },
+  {
+    id: "rep_shop_5",
+    title: "🛍️ Cliente VIP (cada 5 compras)",
+    desc: "Realiza 5 compras en la Tienda de la sala. Se reinicia al canjear.",
+    target: 5,
+    repeatStep: 5,
+    repeatable: true,
+    reward: { kind: "shop", shopId: "random_mint", amount: 1, label: "1× Menta aleatoria" },
+    ctaAction: { subtab: "shop", pocket: "all", label: "🏪 Ir a la Tienda" },
   },
 ];
 
@@ -16539,6 +17143,8 @@ function createDefaultEconomyState() {
     cleanStreakClaimedCount: 0,
     dailyCompletedCount: 0,
     autoMissionsClaimed: {},
+    repeatableClaims: {},
+    pendingBb2Edits: [],
     tradeStats: {
       directCompleted: 0,
       mysteryCompleted: 0,
@@ -16625,6 +17231,19 @@ function normalizeEconomyState(raw) {
       raw.autoMissionsClaimed && typeof raw.autoMissionsClaimed === "object"
         ? { ...raw.autoMissionsClaimed }
         : {},
+    repeatableClaims: (() => {
+      const out = {};
+      if (raw.repeatableClaims && typeof raw.repeatableClaims === "object") {
+        for (const [k, v] of Object.entries(raw.repeatableClaims)) {
+          const n = Math.floor(Number(v) || 0);
+          if (n > 0) out[k] = n;
+        }
+      }
+      return out;
+    })(),
+    pendingBb2Edits: Array.isArray(raw.pendingBb2Edits)
+      ? raw.pendingBb2Edits.filter((x) => x && typeof x === "object").slice(-25)
+      : [],
     tradeStats: {
       directCompleted: Math.max(0, Number(raw.tradeStats?.directCompleted) || 0),
       mysteryCompleted: Math.max(0, Number(raw.tradeStats?.mysteryCompleted) || 0),
@@ -16715,15 +17334,132 @@ function _isCustomNick(mon, byId) {
   const sp = byId.get(mon.speciesId);
   return !sp || nick.toLowerCase() !== String(sp.name || "").toLowerCase();
 }
+
+function _ecoSrvCleanAb(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function _ecoSrvLookupAb(rawNameOrId, { romMeta = null, abilitiesByNum = null, abilitiesByClean = null } = {}) {
+  if (typeof rawNameOrId === "number" && rawNameOrId > 0) {
+    const romName = Array.isArray(romMeta?.abilities) ? romMeta.abilities[rawNameOrId] : "";
+    const numObj = abilitiesByNum?.get(rawNameOrId) || null;
+    const baseName = romName || numObj?.name || "";
+    const clean = _ecoSrvCleanAb(baseName);
+    const cleanObj = clean ? abilitiesByClean?.get(clean) : null;
+    return {
+      name: cleanObj?.name || baseName,
+      nameEs: cleanObj?.nameEs || numObj?.nameEs || baseName,
+    };
+  }
+  const raw = String(rawNameOrId || "").trim();
+  if (!raw) return { name: "", nameEs: "" };
+  const clean = _ecoSrvCleanAb(raw);
+  const cleanObj = clean ? abilitiesByClean?.get(clean) : null;
+  return {
+    name: cleanObj?.name || raw,
+    nameEs: cleanObj?.nameEs || raw,
+  };
+}
+function resolveMonAbilityOptions(
+  mon,
+  sp,
+  { romMeta = null, natDexToRom = null, abilitiesByNum = null, abilitiesByClean = null } = {}
+) {
+  const ctx = { romMeta, abilitiesByNum, abilitiesByClean };
+  const currentRaw = mon?.ability || mon?.customAbility || sp?.abilities?.[0]?.name || "";
+  const current = _ecoSrvLookupAb(currentRaw, ctx);
+  const curClean = _ecoSrvCleanAb(current.name);
+
+  if (romMeta?.personal && sp?.num && typeof natDexToRom === "function") {
+    const romSp = natDexToRom(sp.num);
+    let p = romMeta.personal[romSp];
+    const formIdx = Number(mon?.form) || 0;
+    if (p && formIdx && p.formIndex && formIdx < p.formCount && p.formIndex + formIdx - 1 < romMeta.personal.length) {
+      p = romMeta.personal[p.formIndex + formIdx - 1];
+    }
+    if (p && Array.isArray(p.abilities) && p.abilities.length > 0) {
+      const seen = new Set();
+      const normalSlots = [];
+      for (const id of [p.abilities[0], p.abilities[1]]) {
+        if (!id) continue;
+        const resolved = _ecoSrvLookupAb(Number(id), ctx);
+        const ck = _ecoSrvCleanAb(resolved.name);
+        if (ck && !seen.has(ck)) {
+          seen.add(ck);
+          normalSlots.push(resolved);
+        }
+      }
+      const otherNormals = normalSlots.filter((a) => _ecoSrvCleanAb(a.name) !== curClean);
+      const hidRaw = p.abilities[2] ? _ecoSrvLookupAb(Number(p.abilities[2]), ctx) : null;
+      const hiddenSlot = hidRaw && hidRaw.name ? hidRaw : null;
+      return {
+        source: "rom",
+        current,
+        normalSlots,
+        otherNormals,
+        hiddenSlot,
+      };
+    }
+  }
+
+  const seen = new Set();
+  const normalSlots = [];
+  let hiddenSlot = null;
+  for (const ab of sp?.abilities || []) {
+    if (!ab?.name) continue;
+    const resolved = _ecoSrvLookupAb(ab.name, ctx);
+    if (ab.isHidden) {
+      if (!hiddenSlot) hiddenSlot = resolved;
+    } else {
+      const ck = _ecoSrvCleanAb(resolved.name);
+      if (ck && !seen.has(ck)) {
+        seen.add(ck);
+        normalSlots.push(resolved);
+      }
+    }
+  }
+  const otherNormals = normalSlots.filter((a) => _ecoSrvCleanAb(a.name) !== curClean);
+  return {
+    source: "vanilla",
+    current,
+    normalSlots,
+    otherNormals,
+    hiddenSlot,
+  };
+}
+function pickRandomValidAbility(allAbilities, excludeNames = []) {
+  const excluded = new Set(
+    ["wonderguard", "noability", ...(excludeNames || [])].map((n) => _ecoSrvCleanAb(n))
+  );
+  const pool = (Array.isArray(allAbilities) ? allAbilities : []).filter((ab) => {
+    const nm = String(ab?.name || "").trim();
+    if (!nm) return false;
+    return !excluded.has(_ecoSrvCleanAb(nm));
+  });
+  if (pool.length === 0) return { name: "", nameEs: "" };
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  return {
+    name: picked.name,
+    nameEs: picked.nameEs || picked.name,
+  };
+}
 function evaluateAutoMissions(locke, byId) {
   const eco = locke.economy || createDefaultEconomyState();
   const team = Array.isArray(locke.team) ? locke.team : [];
   const pc = Array.isArray(locke.pc) ? locke.pc : [];
+  const graveyard = Array.isArray(locke.graveyard) ? locke.graveyard : [];
   const living = [...team, ...pc];
+  const allCaught = [...team, ...pc, ...graveyard];
   const badgesCount = Array.isArray(locke.tracker?.badges) ? locke.tracker.badges.filter(Boolean).length : 0;
 
   const maxLevel = living.reduce((m, mon) => Math.max(m, Number(mon.level) || 0), 0);
+  const livingLv35Count = living.filter((mon) => (Number(mon.level) || 0) >= 35).length;
   const teamLv40Count = team.filter((mon) => (Number(mon.level) || 0) >= 40).length;
+  const teamLv60Count = team.filter((mon) => (Number(mon.level) || 0) >= 60).length;
   const hasBst550 = team.some((mon) => {
     const sp = byId.get(mon.speciesId);
     return sp && (Number(sp.bst) || 0) >= 550;
@@ -16755,8 +17491,24 @@ function evaluateAutoMissions(locke, byId) {
   }
   const teamDistinctTypes = allTeamTypes.size;
 
-  // Solo evoluciones finales (cuenta cuántos del equipo activo son evolución final)
+  // Conteo total por tipo entre todas las capturas (equipo + PC + bajas)
+  const typeCountsAll = new Map();
+  for (const mon of allCaught) {
+    const sp = byId.get(mon.speciesId);
+    const types = Array.isArray(mon.customTypes) && mon.customTypes.length > 0 ? mon.customTypes : sp?.types || [];
+    for (const t of new Set(types)) {
+      if (!t) continue;
+      typeCountsAll.set(t, (typeCountsAll.get(t) || 0) + 1);
+    }
+  }
+  const distinctCaughtTypes = typeCountsAll.size;
+
+  // Solo evoluciones finales (equipo activo y todas las capturas)
   const finalEvoCount = team.reduce((acc, mon) => {
+    const sp = byId.get(mon.speciesId);
+    return acc + (sp && isFinalEvolution(sp) ? 1 : 0);
+  }, 0);
+  const allCaughtFinalEvoCount = allCaught.reduce((acc, mon) => {
     const sp = byId.get(mon.speciesId);
     return acc + (sp && isFinalEvolution(sp) ? 1 : 0);
   }, 0);
@@ -16773,12 +17525,55 @@ function evaluateAutoMissions(locke, byId) {
     Number(eco.dailyCompletedCount) || 0,
     eco.dailyChallenge?.claimed ? 1 : 0
   );
+  const totalTradesCount =
+    (Number(eco.tradeStats?.directCompleted) || 0) +
+    (Number(eco.tradeStats?.mysteryCompleted) || 0) +
+    (Number(eco.tradeStats?.donationsSent) || 0);
+  const repClaims = eco.repeatableClaims && typeof eco.repeatableClaims === "object" ? eco.repeatableClaims : {};
 
   return AUTO_MISSIONS_CATALOG.map((mission) => {
     let current = 0;
     let met = false;
     let claimed = Boolean(eco.autoMissionsClaimed?.[mission.id]);
     let claimable = false;
+    let claimedCount = claimed ? 1 : 0;
+    let cyclesReady = 0;
+    let totalRaw = 0;
+
+    if (mission.repeatable && Number(mission.repeatStep) > 0) {
+      const step = Number(mission.repeatStep);
+      if (mission.typeTag) {
+        totalRaw = typeCountsAll.get(mission.typeTag) || 0;
+      } else if (mission.id === "rep_catch_10") {
+        totalRaw = allCaught.length;
+      } else if (mission.id === "rep_lv35_3") {
+        totalRaw = livingLv35Count;
+      } else if (mission.id === "rep_evolved_5") {
+        totalRaw = allCaughtFinalEvoCount;
+      } else if (mission.id === "rep_trades_3") {
+        totalRaw = totalTradesCount;
+      } else if (mission.id === "rep_shop_5") {
+        totalRaw = purchases.length;
+      }
+      claimedCount = Math.max(0, Math.floor(Number(repClaims[mission.id]) || 0));
+      const cycleRaw = Math.max(0, totalRaw - claimedCount * step);
+      cyclesReady = Math.floor(cycleRaw / step);
+      current = cyclesReady > 0 ? step : cycleRaw;
+      met = cyclesReady > 0;
+      claimed = false;
+      claimable = cyclesReady > 0;
+      return {
+        mission,
+        current,
+        target: step,
+        met,
+        claimed,
+        claimable,
+        claimedCount,
+        cyclesReady,
+        totalRaw,
+      };
+    }
 
     if (mission.id.startsWith("am_coll_")) {
       current = living.length;
@@ -16795,6 +17590,21 @@ function evaluateAutoMissions(locke, byId) {
     } else if (mission.id === "am_team_lv40") {
       current = teamLv40Count;
       met = teamLv40Count >= 6;
+    } else if (mission.id === "am_team_lv60") {
+      current = teamLv60Count;
+      met = teamLv60Count >= 6;
+    } else if (mission.id === "am_types_12_box") {
+      current = distinctCaughtTypes;
+      met = distinctCaughtTypes >= 12;
+    } else if (mission.id === "am_types_all_18") {
+      current = distinctCaughtTypes;
+      met = distinctCaughtTypes >= 18;
+    } else if (mission.id === "am_daily_3") {
+      current = dailyDoneCount;
+      met = dailyDoneCount >= 3;
+    } else if (mission.id === "am_daily_7") {
+      current = dailyDoneCount;
+      met = dailyDoneCount >= 7;
     } else if (mission.id === "am_bst_550") {
       current = hasBst550 ? 1 : 0;
       met = hasBst550;
@@ -16842,6 +17652,7 @@ function evaluateAutoMissions(locke, byId) {
       current = avail;
       met = avail > 0;
       claimed = false;
+      claimedCount = eco.cleanStreakClaimedCount;
     }
 
     claimable = met && !claimed;
@@ -16852,7 +17663,9 @@ function evaluateAutoMissions(locke, byId) {
       met,
       claimed,
       claimable,
-      claimedCount: mission.id === "am_clean_streak" ? eco.cleanStreakClaimedCount : claimed ? 1 : 0,
+      claimedCount,
+      cyclesReady: claimable ? 1 : 0,
+      totalRaw: current,
     };
   });
 }
@@ -18646,36 +19459,320 @@ function _ecoUiRenderInventory(ctx) {
             </div>
           `;
         }
+        const isAbilityAction = [
+          "ability_capsule",
+          "ability_capsule_blind",
+          "ability_patch",
+          "ability_patch_blind",
+        ].includes(item.action);
+        const isBlindAbility =
+          item.action === "ability_capsule_blind" || item.action === "ability_patch_blind";
+        const itemDisplayName = item.opened && item.revealed?.name ? item.revealed.name : item.name;
+        const _normAb = (s) =>
+          String(s || "")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]/g, "");
+        const getAbInfo = (m) => {
+          if (typeof ctx.getMonAbilityOptions === "function") return ctx.getMonAbilityOptions(m);
+          const sp = ctx.byId.get(m.speciesId);
+          const curName = m.ability || m.customAbility || sp?.abilities?.[0]?.name || "";
+          return {
+            source: "vanilla",
+            current: { name: curName, nameEs: curName },
+            normalSlots: [],
+            otherNormals: [],
+            hiddenSlot: null,
+          };
+        };
+        const romBannerHtml = isAbilityAction
+          ? ctx.hasRomMeta
+            ? `<div class="eco-rom-banner is-rom"><span>🟢 ROM randomizada cargada — habilidades leídas directamente de tu ROM.</span></div>`
+            : `<div class="eco-rom-banner"><span>🎲 Modo Randomlocke (sin ROM .nds cargada) — se muestra la habilidad actual de tu save; al elegir Pokémon podrás escoger o sortear la habilidad randomizada.</span><button type="button" class="mini-btn" id="btn-eco-goto-save-rom">📂 Cargar ROM en Save</button></div>`
+          : "";
+
         if (pk.kind === "pick_mon") {
-          const source = pk.fromGraveyard ? ctx.locke.graveyard : [...ctx.locke.team, ...ctx.locke.pc];
+          const teamList = Array.isArray(ctx.locke.team) ? ctx.locke.team : [];
+          const pcList = Array.isArray(ctx.locke.pc) ? ctx.locke.pc : [];
+          const totalLiving = teamList.length + pcList.length;
+          const rawQ = String(pk.monQuery || "").trim();
+          const qNorm = rawQ.toLowerCase();
+          const matchesMon = (m) => {
+            if (!qNorm) return true;
+            const sp = ctx.byId.get(m.speciesId);
+            const hay = `${m.nickname || ""} ${sp?.name || ""} ${sp?.nameEs || ""} ${m.speciesId || ""}`.toLowerCase();
+            return hay.includes(qNorm);
+          };
+          const filteredTeam = teamList.filter(matchesMon);
+          const filteredPc = pcList.filter(matchesMon);
+          const targetNatObj =
+            item.action === "mint" && Number.isInteger(item.natureId) ? NATURES[item.natureId] : null;
+          const mintStatHint = (() => {
+            if (!targetNatObj || !targetNatObj.up || !targetNatObj.down || targetNatObj.up === targetNatObj.down) return "";
+            const lbl = { atk: "Ataque", def: "Defensa", spa: "At. Esp.", spd: "Def. Esp.", spe: "Velocidad" };
+            return `+${lbl[targetNatObj.up] || targetNatObj.up} / −${lbl[targetNatObj.down] || targetNatObj.down}`;
+          })();
+
+          const renderMonCard = (m) => {
+            const sp = ctx.byId.get(m.speciesId);
+            const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
+            let alreadyHas = false;
+            let transitionHtml = "";
+            if (item.action === "mint" && targetNatObj) {
+              const curNatEs = NATURES[Number(m.nature) || 0]?.es || "Fuerte";
+              alreadyHas = Number(m.nature) === Number(item.natureId);
+              transitionHtml = `${esc(curNatEs)} → <strong>${esc(targetNatObj.es)}</strong>`;
+            } else if (isAbilityAction) {
+              const abInfo = getAbInfo(m);
+              const curLabel = abInfo.current.nameEs || abInfo.current.name || "—";
+              if (item.action === "ability_capsule") {
+                const nextLbl =
+                  abInfo.source === "rom" && abInfo.otherNormals[0]
+                    ? abInfo.otherNormals[0].nameEs || abInfo.otherNormals[0].name
+                    : "Elegir habilidad";
+                transitionHtml = `${esc(curLabel)} → <strong>${esc(nextLbl)}</strong>`;
+              } else if (item.action === "ability_capsule_blind") {
+                transitionHtml = `${esc(curLabel)} → <strong>❓ Sorpresa</strong>`;
+              } else if (item.action === "ability_patch") {
+                const nextLbl =
+                  abInfo.source === "rom" && abInfo.hiddenSlot
+                    ? abInfo.hiddenSlot.nameEs || abInfo.hiddenSlot.name
+                    : "Elegir oculta";
+                transitionHtml = `${esc(curLabel)} → <strong>${esc(nextLbl)}</strong>`;
+              } else if (item.action === "ability_patch_blind") {
+                transitionHtml = `${esc(curLabel)} → <strong>❓ Oculta sorpresa</strong>`;
+              }
+            } else {
+              transitionHtml = `Nv.${m.level || 5}`;
+            }
+
+            return `
+              <button type="button" class="eco-mon-pick-card ${alreadyHas ? "is-disabled" : ""}" data-eco-pick-mon="${esc(m.uid)}" ${alreadyHas ? "disabled" : ""}>
+                <img data-eco-sp="${esc(m.speciesId)}" data-eco-shiny="${m.isShiny ? "1" : "0"}" alt="${esc(sp?.name || m.speciesId)}" class="eco-pick-mon-sprite" />
+                <div class="eco-pick-mon-meta">
+                  <div class="eco-pick-mon-top">
+                    <span class="eco-pick-mon-name" title="${esc(nm)}">${esc(nm)}</span>
+                    <span class="eco-pick-lvl">Nv.${m.level || 5}</span>
+                  </div>
+                  <div class="eco-pick-transition">${transitionHtml}</div>
+                  ${alreadyHas ? `<span class="eco-pick-badge-done">Ya la tiene</span>` : ""}
+                </div>
+              </button>
+            `;
+          };
+
+          const searchHtml =
+            totalLiving > 6
+              ? `<div class="eco-pick-search-wrap"><input type="text" id="eco-pick-mon-search" class="text-input" value="${esc(pk.monQuery || "")}" placeholder="🔍 Buscar Pokémon por nombre o mote…" autocomplete="off" /></div>`
+              : "";
+
+          const groupsHtml =
+            totalLiving === 0
+              ? `<p class="card-desc">No tienes Pokémon en Equipo ni PC.</p>`
+              : filteredTeam.length === 0 && filteredPc.length === 0
+              ? `<p class="card-desc">No hay Pokémon que coincidan con «${esc(rawQ)}».</p>`
+              : `<div class="eco-mon-picker-scroll">
+                  ${
+                    filteredTeam.length > 0
+                      ? `<div class="eco-mon-section-title">⚔️ Equipo Activo (${filteredTeam.length})</div><div class="eco-mon-picker-grid">${filteredTeam.map(renderMonCard).join("")}</div>`
+                      : ""
+                  }
+                  ${
+                    filteredPc.length > 0
+                      ? `<div class="eco-mon-section-title">📦 Cajas del PC (${filteredPc.length})</div><div class="eco-mon-picker-grid">${filteredPc.map(renderMonCard).join("")}</div>`
+                      : ""
+                  }
+                </div>`;
+
           return `
             <div class="eco-action-modal-box">
-              <strong>${pk.fromGraveyard ? "🪦 Elige el Pokémon a revivir" : `✨ Elige el Pokémon para ${esc(item.name)}`}</strong>
-              ${
-                source.length === 0
-                  ? `<p class="card-desc">${pk.fromGraveyard ? "No hay Pokémon caídos en el Cementerio." : "No tienes Pokémon en Equipo ni PC."}</p>`
-                  : `<div class="eco-choice-grid">
-                      ${source
-                        .map((m) => {
-                          const sp = ctx.byId.get(m.speciesId);
-                          const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
-                          let previewHint = "";
-                          if (item.action === "mint" && Number.isInteger(item.natureId)) {
-                            previewHint = ` → ${NATURES[item.natureId]?.es || ""}`;
-                          } else if (item.action === "ability_capsule" && sp?.abilities) {
-                            const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
-                            const nextAb = normals.find((a) => a !== m.ability) || normals[0];
-                            if (nextAb) previewHint = ` → ${nextAb}`;
-                          } else if (item.action === "ability_patch" && sp?.abilities) {
-                            const hid = sp.abilities.find((a) => a.isHidden);
-                            if (hid) previewHint = ` → ${hid.name}`;
-                          }
-                          return `<button type="button" class="mini-btn" data-eco-pick-mon="${esc(m.uid)}">${esc(nm)} Nv.${m.level || 5}${esc(previewHint)}</button>`;
-                        })
-                        .join("")}
-                    </div>`
+              <div class="eco-picker-head">
+                ${_ecoUiRenderItemThumb(item, item.pocket, "is-sm")}
+                <div>
+                  <strong>✨ Elige el Pokémon para ${esc(itemDisplayName)}</strong>
+                  <div class="dd-sub">${
+                    targetNatObj
+                      ? `Naturaleza objetivo: ${esc(targetNatObj.es)}${mintStatHint ? ` (${esc(mintStatHint)})` : ""}`
+                      : isAbilityAction
+                      ? "Selecciona el Pokémon y después confirmarás la habilidad antes de gastar el objeto."
+                      : "Selecciona el Pokémon al que quieres aplicar este objeto."
+                  }</div>
+                </div>
+              </div>
+              ${romBannerHtml}
+              ${searchHtml}
+              ${groupsHtml}
+              <div class="eco-confirm-actions" style="margin-top:10px">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action">Cancelar</button>
+              </div>
+            </div>
+          `;
+        }
+
+        if (pk.kind === "confirm_mon") {
+          const teamList = Array.isArray(ctx.locke.team) ? ctx.locke.team : [];
+          const pcList = Array.isArray(ctx.locke.pc) ? ctx.locke.pc : [];
+          const inTeam = teamList.some((m) => m.uid === pk.monUid);
+          const mon = [...teamList, ...pcList].find((m) => m.uid === pk.monUid);
+          if (!mon) return "";
+          const sp = ctx.byId.get(mon.speciesId);
+          const nm = mon.nickname ? `${mon.nickname} (${sp?.name || mon.speciesId})` : sp?.name || mon.speciesId;
+          const abInfo = getAbInfo(mon);
+          const curAbNorm = _normAb(abInfo.current.name);
+          const selectedAb = String(pk.selectedAbility || "").trim();
+          const selectedAbObj = selectedAb
+            ? (ctx.abilities || []).find((a) => _normAb(a.name) === _normAb(selectedAb)) || {
+                name: selectedAb,
+                nameEs: selectedAb,
               }
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action" style="margin-top:8px">Cancelar</button>
+            : null;
+
+          let beforeLabel = "";
+          let afterLabel = "";
+          let abilityPickerHtml = "";
+          let canConfirm = true;
+          let confirmBtnText = "✅ Confirmar y aplicar";
+
+          if (item.action === "mint" && Number.isInteger(item.natureId)) {
+            const curNat = NATURES[Number(mon.nature) || 0] || NATURES[0];
+            const tgtNat = NATURES[item.natureId] || NATURES[0];
+            const lbl = { atk: "Ataque", def: "Defensa", spa: "At. Esp.", spd: "Def. Esp.", spe: "Velocidad" };
+            const diffTxt =
+              !tgtNat.up || !tgtNat.down || tgtNat.up === tgtNat.down
+                ? "Neutra"
+                : `+${lbl[tgtNat.up] || tgtNat.up} / −${lbl[tgtNat.down] || tgtNat.down}`;
+            beforeLabel = `Naturaleza: ${curNat.es}`;
+            afterLabel = `Naturaleza: ${tgtNat.es} (${diffTxt})`;
+            canConfirm = Number(mon.nature) !== Number(item.natureId);
+          } else if (isBlindAbility) {
+            beforeLabel = `Actual: ${abInfo.current.nameEs || abInfo.current.name || "—"}`;
+            afterLabel =
+              item.action === "ability_patch_blind"
+                ? "❓ Oculta sorpresa (se sorteará al confirmar)"
+                : "❓ Sorpresa (se sorteará al confirmar)";
+            confirmBtnText = "🎲 Confirmar y aplicar a ciegas";
+            canConfirm = true;
+          } else if (isAbilityAction) {
+            beforeLabel = `Actual: ${abInfo.current.nameEs || abInfo.current.name || "—"}`;
+            afterLabel = selectedAbObj
+              ? `Nueva: ${selectedAbObj.nameEs || selectedAbObj.name}`
+              : "Elige una habilidad abajo";
+            canConfirm = Boolean(selectedAbObj && _normAb(selectedAbObj.name) !== curAbNorm);
+
+            const renderSearchableAbPicker = () => {
+              const qRaw = String(pk.abQuery || "").trim();
+              const qNorm = qRaw
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+              const vanillaSet = new Set(
+                [...(abInfo.normalSlots || []), abInfo.hiddenSlot]
+                  .filter(Boolean)
+                  .map((a) => _normAb(a.name))
+              );
+              const allAbs = Array.isArray(ctx.abilities) ? ctx.abilities : [];
+              const filtered = allAbs
+                .filter((ab) => {
+                  if (!ab?.name) return false;
+                  const ck = _normAb(ab.name);
+                  if (ck === curAbNorm || ck === "noability") return false;
+                  if (!qNorm) return true;
+                  const hay = `${ab.nameEs || ""} ${ab.name || ""}`
+                    .toLowerCase()
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "");
+                  return hay.includes(qNorm);
+                })
+                .slice(0, 24);
+              const chipsHtml =
+                filtered.length === 0
+                  ? `<p class="card-desc">No se encontraron habilidades para «${esc(qRaw)}».</p>`
+                  : `<div class="eco-ab-options-grid">${filtered
+                      .map((ab) => {
+                        const isSel = _normAb(ab.name) === _normAb(selectedAb);
+                        const isBase = abInfo.source !== "rom" && vanillaSet.has(_normAb(ab.name));
+                        return `<button type="button" class="eco-ab-option-chip ${isSel ? "is-selected" : ""}" data-eco-pick-ab="${esc(ab.name)}"><strong>${esc(ab.nameEs || ab.name)}${isBase ? " (Base)" : ""}</strong><small>${esc(ab.name)}</small></button>`;
+                      })
+                      .join("")}</div>`;
+              return `
+                <div class="eco-ab-picker-box">
+                  <div class="eco-ab-search-row">
+                    <input type="text" id="eco-pick-ab-search" class="text-input" value="${esc(pk.abQuery || "")}" placeholder="🔍 Buscar habilidad (ej. Intimidación, Levitación, Sequía…)" autocomplete="off" />
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-roll-ab">🎲 Sortear habilidad</button>
+                  </div>
+                  ${chipsHtml}
+                </div>
+              `;
+            };
+
+            if (abInfo.source === "rom") {
+              const romCandidates =
+                item.action === "ability_patch"
+                  ? abInfo.hiddenSlot && _normAb(abInfo.hiddenSlot.name) !== curAbNorm
+                    ? [abInfo.hiddenSlot]
+                    : []
+                  : abInfo.otherNormals || [];
+              const romChipsHtml =
+                romCandidates.length > 0
+                  ? `<div class="eco-ab-options-grid" style="margin-bottom:8px">${romCandidates
+                      .map((ab) => {
+                        const isSel = _normAb(ab.name) === _normAb(selectedAb);
+                        return `<button type="button" class="eco-ab-option-chip ${isSel ? "is-selected" : ""}" data-eco-pick-ab="${esc(ab.name)}"><strong>${esc(ab.nameEs || ab.name)}</strong><small>${esc(ab.name)} · ROM</small></button>`;
+                      })
+                      .join("")}</div>`
+                  : `<p class="card-desc" style="margin-bottom:8px">No hay otra habilidad distinta en este slot de la ROM; puedes elegir una manualmente abajo.</p>`;
+              abilityPickerHtml = `
+                <div class="eco-ab-picker-box">
+                  <div class="dd-sub" style="margin-bottom:6px"><strong>Habilidad${romCandidates.length > 1 ? "es" : ""} de tu ROM randomizada:</strong></div>
+                  ${romChipsHtml}
+                  <details class="fb-guide" ${romCandidates.length === 0 ? "open" : ""}>
+                    <summary>O elegir otra habilidad manual (Randomlocke)</summary>
+                    <div style="margin-top:8px">${renderSearchableAbPicker()}</div>
+                  </details>
+                </div>
+              `;
+            } else {
+              abilityPickerHtml = renderSearchableAbPicker();
+            }
+          }
+
+          const saveNote = ctx.hasBb2Save
+            ? "💾 Se actualizará también en tu Save BB2 cargado."
+            : "💾 Se guardará pendiente para aplicar en un clic al cargar tu .sav en Save.";
+
+          return `
+            <div class="eco-action-modal-box">
+              <div class="eco-picker-head">
+                ${_ecoUiRenderItemThumb(item, item.pocket, "is-sm")}
+                <div>
+                  <strong>✅ Confirmar: ${esc(itemDisplayName)}</strong>
+                  <div class="dd-sub">Revisa el cambio antes de consumir el objeto.</div>
+                </div>
+              </div>
+              ${romBannerHtml}
+              <div class="eco-confirm-card">
+                <img data-eco-sp="${esc(mon.speciesId)}" data-eco-shiny="${mon.isShiny ? "1" : "0"}" alt="${esc(sp?.name || mon.speciesId)}" class="eco-confirm-sprite" />
+                <div class="eco-confirm-meta">
+                  <div class="eco-confirm-title-row">
+                    <strong>${esc(nm)}</strong>
+                    <span class="eco-pick-lvl">Nv.${mon.level || 5}</span>
+                    <span class="meta-pill">${inTeam ? "⚔️ Equipo" : "📦 PC"}</span>
+                  </div>
+                  <div class="eco-before-after-row">
+                    <span class="eco-ba-pill">${esc(beforeLabel)}</span>
+                    <span aria-hidden="true">→</span>
+                    <span class="eco-ba-pill is-new">${esc(afterLabel)}</span>
+                  </div>
+                </div>
+              </div>
+              ${abilityPickerHtml}
+              <div class="eco-confirm-save-note">${saveNote}</div>
+              <div class="eco-confirm-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-eco-confirm-apply" ${canConfirm ? "" : "disabled"}>${confirmBtnText}</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-back-pick-mon">← Elegir otro Pokémon</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action">Cancelar</button>
+              </div>
             </div>
           `;
         }
@@ -18716,13 +19813,21 @@ function _ecoUiRenderInventory(ctx) {
               }
             }
 
+            const baseTitle = item.opened && item.revealed?.name ? item.revealed.name : item.name;
+            const qtySuffix = item.qty > 1 && !/[×x]\s*\d+\s*$/i.test(String(baseTitle)) ? ` ×${item.qty}` : "";
+            const subLine = item.used
+              ? `Usado · ${esc(item.usedNote || "")}`
+              : item.opened && item.revealed?.name
+              ? esc(item.revealed.desc || item.name)
+              : _ecoUiFormatTime(item.acquiredAt);
+
             return `
               <article class="inv-card ${item.used ? "is-used" : ""}">
                 <div class="shop-card-head">
                   ${_ecoUiRenderItemThumb(item, item.pocket)}
                   <div class="shop-card-title-wrap">
-                    <strong>${esc(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ""}</strong>
-                    <div class="dd-sub">${item.used ? `Usado · ${esc(item.usedNote || "")}` : item.revealed ? `Revelado: ${esc(item.revealed.name || item.revealed)}` : _ecoUiFormatTime(item.acquiredAt)}</div>
+                    <strong>${esc(baseTitle)}${qtySuffix}</strong>
+                    <div class="dd-sub">${subLine}</div>
                   </div>
                 </div>
                 <div class="inv-actions">${buttons.join("")}</div>
@@ -19074,8 +20179,10 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
     return pb - pa;
   });
 
+  const repeatableCount = missionsRows.filter((r) => Boolean(r.mission.repeatable)).length;
   const visibleMissions = sortedRows.filter((r) => {
     if (missionsFilter === "ready") return r.claimable;
+    if (missionsFilter === "repeatable") return Boolean(r.mission.repeatable);
     if (missionsFilter === "all") return true;
     return !r.claimed || r.claimable;
   });
@@ -19091,11 +20198,18 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
           .map((r) => {
             const m = r.mission;
             const pct = Math.min(100, Math.round((Math.min(r.current, r.target) / Math.max(1, r.target)) * 100));
+            const progLabel =
+              m.repeatable && Number(m.repeatStep) > 0
+                ? `${Math.min(r.current, r.target)} / ${r.target} · Canjeadas: ${r.claimedCount}${r.cyclesReady > 1 ? ` (×${r.cyclesReady} listas)` : ""}`
+                : m.repeatable
+                ? `Disp.: ${r.current} · Canj.: ${r.claimedCount}`
+                : `${Math.min(r.current, r.target)} / ${r.target}`;
             return `
               <article class="auto-mission-card ${r.claimable ? "is-claimable" : r.claimed ? "is-claimed" : ""}">
                 <div class="auto-mission-card-top">
                   <div class="auto-mission-title-wrap">
                     <strong>${esc(m.title)}</strong>
+                    ${m.typeTag ? _ecoUiAttachTypeChip(m.typeTag) : ""}
                     ${m.repeatable ? `<span class="eco-tag">Repetible</span>` : ""}
                   </div>
                   ${
@@ -19110,7 +20224,7 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
                     <div class="dash-bar-track">
                       <div class="dash-bar-fill ${r.met ? "is-ok" : "is-accent"}" style="width:${pct}%"></div>
                     </div>
-                    <small class="dd-sub">${m.repeatable ? `Disp.: ${r.current} · Canj.: ${r.claimedCount}` : `${Math.min(r.current, r.target)} / ${r.target}`}</small>
+                    <small class="dd-sub">${progLabel}</small>
                   </div>
                   <div class="auto-mission-action">
                     ${
@@ -19238,6 +20352,7 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
           <div class="mission-filter-pills" role="group" aria-label="Filtrar misiones">
             <button type="button" class="mini-btn ${missionsFilter === "pending" ? "active" : ""}" data-eco-missions-filter="pending">Pendientes</button>
             <button type="button" class="mini-btn ${missionsFilter === "ready" ? "active" : ""}" data-eco-missions-filter="ready">Listas (${missionsTabBadge})</button>
+            <button type="button" class="mini-btn ${missionsFilter === "repeatable" ? "active" : ""}" data-eco-missions-filter="repeatable">🔁 Repetibles (${repeatableCount})</button>
             <button type="button" class="mini-btn ${missionsFilter === "all" ? "active" : ""}" data-eco-missions-filter="all">Todas (${missionsRows.length})</button>
           </div>
         </div>
@@ -19590,9 +20705,24 @@ function renderEconomyHub(container, ctx) {
   container.querySelectorAll("[data-eco-choose-val]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onPickPoolChoice?.(btn.dataset.ecoChooseVal, btn.dataset.ecoChooseLabel));
   });
-  container.querySelectorAll("[data-eco-pick-mon]").forEach((btn) => {
-    btn.addEventListener("click", () => ctx.onPickInvMon?.(btn.dataset.ecoPickMon));
+  container.querySelector("#btn-eco-goto-save-rom")?.addEventListener("click", () => {
+    ctx.onGuideNavigate?.({ tab: "save" });
   });
+  container.querySelector("#eco-pick-mon-search")?.addEventListener("input", (e) => {
+    ctx.onPickMonFilter?.(e.target.value);
+  });
+  container.querySelectorAll("[data-eco-pick-mon]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onSelectInvMon?.(btn.dataset.ecoPickMon));
+  });
+  container.querySelector("#eco-pick-ab-search")?.addEventListener("input", (e) => {
+    ctx.onSearchInvAbility?.(e.target.value);
+  });
+  container.querySelectorAll("[data-eco-pick-ab]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onSelectInvAbility?.(btn.dataset.ecoPickAb));
+  });
+  container.querySelector("#btn-eco-roll-ab")?.addEventListener("click", () => ctx.onRollInvAbility?.());
+  container.querySelector("#btn-eco-back-pick-mon")?.addEventListener("click", () => ctx.onBackToPickMon?.());
+  container.querySelector("#btn-eco-confirm-apply")?.addEventListener("click", () => ctx.onConfirmInvApply?.());
 
   // Minigames handlers
   container.querySelector("#btn-eco-spin-roulette")?.addEventListener("click", () => ctx.onSpinRoulette?.());
@@ -28869,6 +29999,15 @@ function renderEconomyTab() {
     lastMysteryResult: state.ecoLastMysteryResult,
     eggCrackState: state.ecoEggCrackState,
     activeInvPicker: state.ecoActiveInvPicker,
+    hasRomMeta: Boolean(state.bb2.romMeta?.personal),
+    abilities: state.abilities,
+    getMonAbilityOptions: (mon) =>
+      resolveMonAbilityOptions(mon, state.byId.get(mon?.speciesId), {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      }),
     attachSpeciesPicker: attachEcoSpeciesAutocomplete,
 
     onCloseRedeemGuide: () => {
@@ -29015,7 +30154,7 @@ function renderEconomyTab() {
         showUiToast("🚫 Revivir Pokémon está desactivado en este Locke.", "warn");
         return;
       } else if (act === "apply_mon") {
-        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: false };
+        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, monQuery: "" };
         renderEconomyTab();
       } else if (act === "inject_bb2") {
         const itemId = entry.revealed?.bb2ItemId || entry.bb2ItemId;
@@ -29108,82 +30247,198 @@ function renderEconomyTab() {
       renderEconomyTab();
       showUiToast(`Elegiste ${valLabel}.`, "success");
     },
-    onPickInvMon: (monUid) => {
+    onPickMonFilter: (q) => {
+      if (!state.ecoActiveInvPicker || state.ecoActiveInvPicker.kind !== "pick_mon") return;
+      state.ecoActiveInvPicker.monQuery = q;
+      const pos = $("eco-pick-mon-search")?.selectionStart ?? q.length;
+      renderEconomyTab();
+      const inp = $("eco-pick-mon-search");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    },
+    onSelectInvMon: (monUid) => {
       const pk = state.ecoActiveInvPicker;
       if (!pk) return;
       const entry = eco.inventory.find((x) => x.uid === pk.invUid);
-      if (!entry) return;
-      if (pk.fromGraveyard) {
-        const idx = state.locke.graveyard.findIndex((m) => m.uid === monUid);
-        if (idx === -1) return;
-        const mon = state.locke.graveyard.splice(idx, 1)[0];
-        mon.deathCause = "";
-        mon.deathDate = "";
-        mon.deathRoute = "";
-        addLivingMon(mon);
-        const sp = state.byId.get(mon.speciesId);
-        entry.used = true;
-        entry.usedNote = `Revivió a ${sp?.name || mon.speciesId}`;
-        pushEcoInvHistory(`Reviviste a ${mon.nickname || sp?.name || mon.speciesId}.`);
-        state.ecoRedeemGuide = buildRedemptionGuide("inv_revived", {
-          title: `✨ ${mon.nickname || sp?.name || mon.speciesId} revivido`,
-          subtitle: "Ha vuelto del Cementerio a tu Equipo / PC.",
-        });
-        showUiToast(`✨ ¡${mon.nickname || sp?.name || mon.speciesId} volvió del Cementerio!`, "success");
-      } else {
-        const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
-        if (!mon) return;
-        const sp = state.byId.get(mon.speciesId);
-        if (entry.action === "mint" && Number.isInteger(entry.natureId)) {
-          if (mon.nature === entry.natureId) {
-            showUiToast("Este Pokémon ya tiene esa naturaleza.", "warn");
-            state.ecoActiveInvPicker = null;
-            renderEconomyTab();
-            return;
-          }
-          mon.nature = entry.natureId;
-          entry.usedNote = `Naturaleza → ${NATURES[entry.natureId]?.es || ""}`;
-          bb2ApplyMonEditToSave(mon, { natureId: entry.natureId });
-        } else if ((entry.action === "ability_capsule" || entry.action === "ability_capsule_blind") && sp?.abilities) {
-          const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
-          const otherNormals = normals.filter((a) => a !== mon.ability);
-          if (otherNormals.length === 0) {
-            showUiToast("Esta especie solo tiene una habilidad normal.", "warn");
-            state.ecoActiveInvPicker = null;
-            renderEconomyTab();
-            return;
-          }
-          const next =
-            entry.action === "ability_capsule_blind"
-              ? otherNormals[Math.floor(Math.random() * otherNormals.length)]
-              : otherNormals[0];
-          mon.ability = next;
-          entry.usedNote = `Habilidad → ${next}`;
-          bb2ApplyMonEditToSave(mon, { abilityName: next });
-        } else if ((entry.action === "ability_patch" || entry.action === "ability_patch_blind") && sp?.abilities) {
-          const hid = sp.abilities.find((a) => a.isHidden);
-          if (hid) {
-            mon.ability = hid.name;
-            entry.usedNote = `Oculta → ${hid.name}`;
-            bb2ApplyMonEditToSave(mon, { abilityName: hid.name });
-          } else {
-            showUiToast("Esta especie no tiene habilidad oculta.", "warn");
-            state.ecoActiveInvPicker = null;
-            renderEconomyTab();
-            return;
-          }
-        }
-        entry.used = true;
-        pushEcoInvHistory(`Aplicaste ${entry.name} a ${mon.nickname || sp?.name || mon.speciesId} (${entry.usedNote}).`);
-        state.ecoRedeemGuide = buildRedemptionGuide("inv_applied_mon", {
-          title: `✨ ${entry.name} aplicado a ${mon.nickname || sp?.name || mon.speciesId}`,
-          subtitle: entry.usedNote,
-        });
-        showUiToast(`✨ ${entry.usedNote}`, "success");
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
+      if (!entry || entry.used || !mon) return;
+      if (entry.action === "mint" && Number.isInteger(entry.natureId) && Number(mon.nature) === Number(entry.natureId)) {
+        showUiToast("Este Pokémon ya tiene esa naturaleza.", "warn");
+        return;
       }
-      state.ecoActiveInvPicker = null;
-      persistAndRefreshMeta();
+      const sp = state.byId.get(mon.speciesId);
+      const abInfo = resolveMonAbilityOptions(mon, sp, {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      });
+      let defaultAbility = "";
+      if (entry.action === "ability_capsule" && abInfo.source === "rom" && abInfo.otherNormals[0]?.name) {
+        defaultAbility = abInfo.otherNormals[0].name;
+      } else if (entry.action === "ability_patch" && abInfo.source === "rom" && abInfo.hiddenSlot?.name) {
+        if (cleanLookupKey(abInfo.hiddenSlot.name) !== cleanLookupKey(abInfo.current.name)) {
+          defaultAbility = abInfo.hiddenSlot.name;
+        }
+      }
+      state.ecoActiveInvPicker = {
+        kind: "confirm_mon",
+        invUid: pk.invUid,
+        monUid,
+        selectedAbility: defaultAbility,
+        abQuery: "",
+      };
       renderEconomyTab();
+    },
+    onSearchInvAbility: (q) => {
+      if (!state.ecoActiveInvPicker || state.ecoActiveInvPicker.kind !== "confirm_mon") return;
+      state.ecoActiveInvPicker.abQuery = q;
+      const pos = $("eco-pick-ab-search")?.selectionStart ?? q.length;
+      renderEconomyTab();
+      const inp = $("eco-pick-ab-search");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    },
+    onSelectInvAbility: (abName) => {
+      if (!state.ecoActiveInvPicker || state.ecoActiveInvPicker.kind !== "confirm_mon") return;
+      state.ecoActiveInvPicker.selectedAbility = String(abName || "").trim();
+      renderEconomyTab();
+    },
+    onRollInvAbility: () => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk || pk.kind !== "confirm_mon") return;
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === pk.monUid);
+      if (!mon) return;
+      const sp = state.byId.get(mon.speciesId);
+      const abInfo = resolveMonAbilityOptions(mon, sp, {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      });
+      const rolled = pickRandomValidAbility(state.abilities, [abInfo.current.name, pk.selectedAbility]);
+      if (!rolled.name) return;
+      pk.selectedAbility = rolled.name;
+      renderEconomyTab();
+    },
+    onBackToPickMon: () => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk) return;
+      state.ecoActiveInvPicker = { kind: "pick_mon", invUid: pk.invUid, monQuery: "" };
+      renderEconomyTab();
+    },
+    onConfirmInvApply: () => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk || pk.kind !== "confirm_mon") return;
+      const entry = eco.inventory.find((x) => x.uid === pk.invUid);
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === pk.monUid);
+      if (!entry || entry.used || !mon) return;
+      const sp = state.byId.get(mon.speciesId);
+      const abInfo = resolveMonAbilityOptions(mon, sp, {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      });
+      const curClean = cleanLookupKey(abInfo.current.name);
+      const itemLabel = entry.opened && entry.revealed?.name ? entry.revealed.name : entry.name;
+      let editPayload = null;
+
+      if (entry.action === "mint" && Number.isInteger(entry.natureId)) {
+        if (Number(mon.nature) === Number(entry.natureId)) {
+          showUiToast("Este Pokémon ya tiene esa naturaleza.", "warn");
+          return;
+        }
+        mon.nature = entry.natureId;
+        editPayload = { natureId: entry.natureId };
+        entry.usedNote = `Naturaleza → ${NATURES[entry.natureId]?.es || ""}`;
+      } else if (entry.action === "ability_capsule" || entry.action === "ability_patch") {
+        const chosenRaw = String(pk.selectedAbility || "").trim();
+        if (!chosenRaw || cleanLookupKey(chosenRaw) === curClean) {
+          showUiToast("Elige una habilidad distinta a la actual.", "warn");
+          return;
+        }
+        const chosenObj = state.abilitiesByClean.get(cleanLookupKey(chosenRaw));
+        const chosenName = chosenObj?.name || chosenRaw;
+        const chosenEs = chosenObj?.nameEs || chosenName;
+        mon.ability = chosenName;
+        mon.customAbility = "";
+        editPayload = { abilityName: chosenName };
+        entry.usedNote =
+          entry.action === "ability_patch" ? `Oculta → ${chosenEs}` : `Habilidad → ${chosenEs}`;
+      } else if (entry.action === "ability_capsule_blind") {
+        let picked = null;
+        if (abInfo.source === "rom" && abInfo.otherNormals.length > 0) {
+          picked = abInfo.otherNormals[Math.floor(Math.random() * abInfo.otherNormals.length)];
+        } else {
+          picked = pickRandomValidAbility(state.abilities, [abInfo.current.name]);
+        }
+        if (!picked?.name) {
+          showUiToast("No se encontró ninguna habilidad alternativa disponible.", "warn");
+          return;
+        }
+        mon.ability = picked.name;
+        mon.customAbility = "";
+        editPayload = { abilityName: picked.name };
+        entry.usedNote = `Habilidad → ${picked.nameEs || picked.name}`;
+      } else if (entry.action === "ability_patch_blind") {
+        let picked = null;
+        if (abInfo.hiddenSlot && cleanLookupKey(abInfo.hiddenSlot.name) !== curClean) {
+          picked = abInfo.hiddenSlot;
+        } else {
+          picked = pickRandomValidAbility(state.abilities, [abInfo.current.name]);
+        }
+        if (!picked?.name) {
+          showUiToast("No se encontró ninguna habilidad alternativa disponible.", "warn");
+          return;
+        }
+        mon.ability = picked.name;
+        mon.customAbility = "";
+        editPayload = { abilityName: picked.name };
+        entry.usedNote = `Oculta → ${picked.nameEs || picked.name}`;
+      } else {
+        return;
+      }
+
+      // Persistir primero antes de sincronizar con Save BB2 para evitar desincronización
+      entry.used = true;
+      const monDisplayName = mon.nickname || sp?.name || mon.speciesId;
+      pushEcoInvHistory(`Aplicaste ${itemLabel} a ${monDisplayName} (${entry.usedNote}).`);
+      state.ecoActiveInvPicker = null;
+      state.ecoRedeemGuide = buildRedemptionGuide("inv_applied_mon", {
+        title: `✨ ${itemLabel} aplicado a ${monDisplayName}`,
+        subtitle: entry.usedNote,
+      });
+      persistAndRefreshMeta();
+
+      const appliedBb2 = editPayload ? bb2ApplyMonEditToSave(mon, editPayload) : false;
+      if (!appliedBb2 && editPayload) {
+        if (!Array.isArray(eco.pendingBb2Edits)) eco.pendingBb2Edits = [];
+        eco.pendingBb2Edits.push({
+          uid: makeLockeUid("ped"),
+          speciesId: mon.speciesId,
+          level: mon.level,
+          nickname: mon.nickname || "",
+          name: monDisplayName,
+          ...editPayload,
+          label: entry.usedNote,
+        });
+        if (eco.pendingBb2Edits.length > 25) eco.pendingBb2Edits = eco.pendingBb2Edits.slice(-25);
+        persistAndRefreshMeta();
+      }
+      renderEconomyTab();
+      if (state.activeTab === "team") renderTeamTab();
+      showUiToast(
+        appliedBb2
+          ? `✨ ${entry.usedNote} (aplicado también en Save BB2)`
+          : `✨ ${entry.usedNote}`,
+        "success",
+        3400
+      );
     },
 
     // Minijuegos
@@ -29393,6 +30648,11 @@ function renderEconomyTab() {
       }
       if (missionId === "am_clean_streak") {
         eco.cleanStreakClaimedCount += 1;
+      } else if (row.mission.repeatable && Number(row.mission.repeatStep) > 0) {
+        if (!eco.repeatableClaims || typeof eco.repeatableClaims !== "object") {
+          eco.repeatableClaims = {};
+        }
+        eco.repeatableClaims[missionId] = (Number(eco.repeatableClaims[missionId]) || 0) + 1;
       } else {
         eco.autoMissionsClaimed[missionId] = true;
       }
@@ -36686,19 +37946,39 @@ function bb2ApplyMonEditToSave(mon, { natureId = null, abilityName = "" } = {}) 
 function renderBb2PendingSwapBanner() {
   const el = $("bb2-pending-swap-banner");
   if (!el) return;
-  const pending = state.bb2.pendingMysterySwap;
-  if (!state.bb2.save || !pending?.receivedMon) {
+  const pendingSwap = state.bb2.pendingMysterySwap;
+  const pendingEdits = Array.isArray(state.locke.economy?.pendingBb2Edits)
+    ? state.locke.economy.pendingBb2Edits
+    : [];
+  const hasSwap = Boolean(pendingSwap?.receivedMon);
+  const hasEdits = pendingEdits.length > 0;
+  if (!state.bb2.save || (!hasSwap && !hasEdits)) {
     el.classList.add("hidden");
     el.innerHTML = "";
     return;
   }
-  const sp = state.byId.get(pending.receivedMon.speciesId);
-  const gotName = sp?.name || pending.receivedMon.speciesId;
+  const lines = [];
+  if (hasSwap) {
+    const sp = state.byId.get(pendingSwap.receivedMon.speciesId);
+    const gotName = sp?.name || pendingSwap.receivedMon.speciesId;
+    lines.push(
+      `Intercambio Misterioso: <strong>${escapeHtml(pendingSwap.gaveInfo?.name || "Pokémon")}</strong> → <strong>${escapeHtml(gotName)} Nv.${pendingSwap.receivedMon.level}</strong>`
+    );
+  }
+  if (hasEdits) {
+    const editSummary = pendingEdits
+      .slice(-4)
+      .map((e) => `${escapeHtml(e.name || e.speciesId)} (${escapeHtml(e.label || "cambio")})`)
+      .join(" · ");
+    lines.push(
+      `${pendingEdits.length} cambio(s) de Inventario: ${editSummary}${pendingEdits.length > 4 ? "…" : ""}`
+    );
+  }
   el.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%">
       <div>
-        <strong>🔄 Intercambio Misterioso pendiente de aplicar al Save</strong>
-        <div class="dd-sub">Sustituye a <strong>${escapeHtml(pending.gaveInfo?.name || "Pokémon")}</strong> por <strong>${escapeHtml(gotName)} Nv.${pending.receivedMon.level}</strong> (mote limpio, ataques y habilidad aplicados).</div>
+        <strong>🔄 Cambios pendientes de aplicar al Save BB2</strong>
+        <div class="dd-sub">${lines.join("<br />")}</div>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-bb2-apply-pending-swap">💾 Aplicar al Save BB2</button>
     </div>
@@ -36731,13 +38011,37 @@ function renderBb2Editor() {
 function initBb2Editor() {
   $("bb2-pending-swap-banner")?.addEventListener("click", (e) => {
     if (!e.target.closest("#btn-bb2-apply-pending-swap")) return;
+    let appliedCount = 0;
+    let remainingEdits = [];
     const p = state.bb2.pendingMysterySwap;
-    if (!p) return;
-    const ok = bb2ApplyMysterySwapToSave(p.gaveInfo, p.receivedMon);
-    if (ok) {
-      showUiToast("💾 ¡Intercambio aplicado al Save BB2! Descarga el archivo actualizado.", "success", 3800);
+    if (p?.receivedMon) {
+      if (bb2ApplyMysterySwapToSave(p.gaveInfo, p.receivedMon)) {
+        appliedCount += 1;
+      }
+    }
+    const eco = state.locke.economy;
+    const pendingEdits = Array.isArray(eco?.pendingBb2Edits) ? eco.pendingBb2Edits : [];
+    for (const ed of pendingEdits) {
+      const ok = bb2ApplyMonEditToSave(ed, {
+        natureId: Number.isInteger(ed.natureId) ? ed.natureId : null,
+        abilityName: ed.abilityName || "",
+      });
+      if (ok) appliedCount += 1;
+      else remainingEdits.push(ed);
+    }
+    if (eco) {
+      eco.pendingBb2Edits = remainingEdits;
+      persistAndRefreshMeta();
+    }
+    renderBb2PendingSwapBanner();
+    if (appliedCount > 0) {
+      showUiToast(
+        `💾 ${appliedCount} cambio(s) aplicados al Save BB2${remainingEdits.length ? ` (${remainingEdits.length} sin coincidencia)` : ""}. Descarga el .sav actualizado.`,
+        "success",
+        4000
+      );
     } else {
-      showUiToast("No se pudo aplicar automáticamente al Save BB2.", "warn");
+      showUiToast("No se encontró coincidencia en el Save BB2 para los cambios pendientes.", "warn", 3600);
     }
   });
   // Menú superior estilo PKHeX (Archivo / Herramientas / Opciones)

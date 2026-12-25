@@ -398,36 +398,320 @@ function _ecoUiRenderInventory(ctx) {
             </div>
           `;
         }
+        const isAbilityAction = [
+          "ability_capsule",
+          "ability_capsule_blind",
+          "ability_patch",
+          "ability_patch_blind",
+        ].includes(item.action);
+        const isBlindAbility =
+          item.action === "ability_capsule_blind" || item.action === "ability_patch_blind";
+        const itemDisplayName = item.opened && item.revealed?.name ? item.revealed.name : item.name;
+        const _normAb = (s) =>
+          String(s || "")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]/g, "");
+        const getAbInfo = (m) => {
+          if (typeof ctx.getMonAbilityOptions === "function") return ctx.getMonAbilityOptions(m);
+          const sp = ctx.byId.get(m.speciesId);
+          const curName = m.ability || m.customAbility || sp?.abilities?.[0]?.name || "";
+          return {
+            source: "vanilla",
+            current: { name: curName, nameEs: curName },
+            normalSlots: [],
+            otherNormals: [],
+            hiddenSlot: null,
+          };
+        };
+        const romBannerHtml = isAbilityAction
+          ? ctx.hasRomMeta
+            ? `<div class="eco-rom-banner is-rom"><span>🟢 ROM randomizada cargada — habilidades leídas directamente de tu ROM.</span></div>`
+            : `<div class="eco-rom-banner"><span>🎲 Modo Randomlocke (sin ROM .nds cargada) — se muestra la habilidad actual de tu save; al elegir Pokémon podrás escoger o sortear la habilidad randomizada.</span><button type="button" class="mini-btn" id="btn-eco-goto-save-rom">📂 Cargar ROM en Save</button></div>`
+          : "";
+
         if (pk.kind === "pick_mon") {
-          const source = pk.fromGraveyard ? ctx.locke.graveyard : [...ctx.locke.team, ...ctx.locke.pc];
+          const teamList = Array.isArray(ctx.locke.team) ? ctx.locke.team : [];
+          const pcList = Array.isArray(ctx.locke.pc) ? ctx.locke.pc : [];
+          const totalLiving = teamList.length + pcList.length;
+          const rawQ = String(pk.monQuery || "").trim();
+          const qNorm = rawQ.toLowerCase();
+          const matchesMon = (m) => {
+            if (!qNorm) return true;
+            const sp = ctx.byId.get(m.speciesId);
+            const hay = `${m.nickname || ""} ${sp?.name || ""} ${sp?.nameEs || ""} ${m.speciesId || ""}`.toLowerCase();
+            return hay.includes(qNorm);
+          };
+          const filteredTeam = teamList.filter(matchesMon);
+          const filteredPc = pcList.filter(matchesMon);
+          const targetNatObj =
+            item.action === "mint" && Number.isInteger(item.natureId) ? NATURES[item.natureId] : null;
+          const mintStatHint = (() => {
+            if (!targetNatObj || !targetNatObj.up || !targetNatObj.down || targetNatObj.up === targetNatObj.down) return "";
+            const lbl = { atk: "Ataque", def: "Defensa", spa: "At. Esp.", spd: "Def. Esp.", spe: "Velocidad" };
+            return `+${lbl[targetNatObj.up] || targetNatObj.up} / −${lbl[targetNatObj.down] || targetNatObj.down}`;
+          })();
+
+          const renderMonCard = (m) => {
+            const sp = ctx.byId.get(m.speciesId);
+            const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
+            let alreadyHas = false;
+            let transitionHtml = "";
+            if (item.action === "mint" && targetNatObj) {
+              const curNatEs = NATURES[Number(m.nature) || 0]?.es || "Fuerte";
+              alreadyHas = Number(m.nature) === Number(item.natureId);
+              transitionHtml = `${esc(curNatEs)} → <strong>${esc(targetNatObj.es)}</strong>`;
+            } else if (isAbilityAction) {
+              const abInfo = getAbInfo(m);
+              const curLabel = abInfo.current.nameEs || abInfo.current.name || "—";
+              if (item.action === "ability_capsule") {
+                const nextLbl =
+                  abInfo.source === "rom" && abInfo.otherNormals[0]
+                    ? abInfo.otherNormals[0].nameEs || abInfo.otherNormals[0].name
+                    : "Elegir habilidad";
+                transitionHtml = `${esc(curLabel)} → <strong>${esc(nextLbl)}</strong>`;
+              } else if (item.action === "ability_capsule_blind") {
+                transitionHtml = `${esc(curLabel)} → <strong>❓ Sorpresa</strong>`;
+              } else if (item.action === "ability_patch") {
+                const nextLbl =
+                  abInfo.source === "rom" && abInfo.hiddenSlot
+                    ? abInfo.hiddenSlot.nameEs || abInfo.hiddenSlot.name
+                    : "Elegir oculta";
+                transitionHtml = `${esc(curLabel)} → <strong>${esc(nextLbl)}</strong>`;
+              } else if (item.action === "ability_patch_blind") {
+                transitionHtml = `${esc(curLabel)} → <strong>❓ Oculta sorpresa</strong>`;
+              }
+            } else {
+              transitionHtml = `Nv.${m.level || 5}`;
+            }
+
+            return `
+              <button type="button" class="eco-mon-pick-card ${alreadyHas ? "is-disabled" : ""}" data-eco-pick-mon="${esc(m.uid)}" ${alreadyHas ? "disabled" : ""}>
+                <img data-eco-sp="${esc(m.speciesId)}" data-eco-shiny="${m.isShiny ? "1" : "0"}" alt="${esc(sp?.name || m.speciesId)}" class="eco-pick-mon-sprite" />
+                <div class="eco-pick-mon-meta">
+                  <div class="eco-pick-mon-top">
+                    <span class="eco-pick-mon-name" title="${esc(nm)}">${esc(nm)}</span>
+                    <span class="eco-pick-lvl">Nv.${m.level || 5}</span>
+                  </div>
+                  <div class="eco-pick-transition">${transitionHtml}</div>
+                  ${alreadyHas ? `<span class="eco-pick-badge-done">Ya la tiene</span>` : ""}
+                </div>
+              </button>
+            `;
+          };
+
+          const searchHtml =
+            totalLiving > 6
+              ? `<div class="eco-pick-search-wrap"><input type="text" id="eco-pick-mon-search" class="text-input" value="${esc(pk.monQuery || "")}" placeholder="🔍 Buscar Pokémon por nombre o mote…" autocomplete="off" /></div>`
+              : "";
+
+          const groupsHtml =
+            totalLiving === 0
+              ? `<p class="card-desc">No tienes Pokémon en Equipo ni PC.</p>`
+              : filteredTeam.length === 0 && filteredPc.length === 0
+              ? `<p class="card-desc">No hay Pokémon que coincidan con «${esc(rawQ)}».</p>`
+              : `<div class="eco-mon-picker-scroll">
+                  ${
+                    filteredTeam.length > 0
+                      ? `<div class="eco-mon-section-title">⚔️ Equipo Activo (${filteredTeam.length})</div><div class="eco-mon-picker-grid">${filteredTeam.map(renderMonCard).join("")}</div>`
+                      : ""
+                  }
+                  ${
+                    filteredPc.length > 0
+                      ? `<div class="eco-mon-section-title">📦 Cajas del PC (${filteredPc.length})</div><div class="eco-mon-picker-grid">${filteredPc.map(renderMonCard).join("")}</div>`
+                      : ""
+                  }
+                </div>`;
+
           return `
             <div class="eco-action-modal-box">
-              <strong>${pk.fromGraveyard ? "🪦 Elige el Pokémon a revivir" : `✨ Elige el Pokémon para ${esc(item.name)}`}</strong>
-              ${
-                source.length === 0
-                  ? `<p class="card-desc">${pk.fromGraveyard ? "No hay Pokémon caídos en el Cementerio." : "No tienes Pokémon en Equipo ni PC."}</p>`
-                  : `<div class="eco-choice-grid">
-                      ${source
-                        .map((m) => {
-                          const sp = ctx.byId.get(m.speciesId);
-                          const nm = m.nickname ? `${m.nickname} (${sp?.name || m.speciesId})` : sp?.name || m.speciesId;
-                          let previewHint = "";
-                          if (item.action === "mint" && Number.isInteger(item.natureId)) {
-                            previewHint = ` → ${NATURES[item.natureId]?.es || ""}`;
-                          } else if (item.action === "ability_capsule" && sp?.abilities) {
-                            const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
-                            const nextAb = normals.find((a) => a !== m.ability) || normals[0];
-                            if (nextAb) previewHint = ` → ${nextAb}`;
-                          } else if (item.action === "ability_patch" && sp?.abilities) {
-                            const hid = sp.abilities.find((a) => a.isHidden);
-                            if (hid) previewHint = ` → ${hid.name}`;
-                          }
-                          return `<button type="button" class="mini-btn" data-eco-pick-mon="${esc(m.uid)}">${esc(nm)} Nv.${m.level || 5}${esc(previewHint)}</button>`;
-                        })
-                        .join("")}
-                    </div>`
+              <div class="eco-picker-head">
+                ${_ecoUiRenderItemThumb(item, item.pocket, "is-sm")}
+                <div>
+                  <strong>✨ Elige el Pokémon para ${esc(itemDisplayName)}</strong>
+                  <div class="dd-sub">${
+                    targetNatObj
+                      ? `Naturaleza objetivo: ${esc(targetNatObj.es)}${mintStatHint ? ` (${esc(mintStatHint)})` : ""}`
+                      : isAbilityAction
+                      ? "Selecciona el Pokémon y después confirmarás la habilidad antes de gastar el objeto."
+                      : "Selecciona el Pokémon al que quieres aplicar este objeto."
+                  }</div>
+                </div>
+              </div>
+              ${romBannerHtml}
+              ${searchHtml}
+              ${groupsHtml}
+              <div class="eco-confirm-actions" style="margin-top:10px">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action">Cancelar</button>
+              </div>
+            </div>
+          `;
+        }
+
+        if (pk.kind === "confirm_mon") {
+          const teamList = Array.isArray(ctx.locke.team) ? ctx.locke.team : [];
+          const pcList = Array.isArray(ctx.locke.pc) ? ctx.locke.pc : [];
+          const inTeam = teamList.some((m) => m.uid === pk.monUid);
+          const mon = [...teamList, ...pcList].find((m) => m.uid === pk.monUid);
+          if (!mon) return "";
+          const sp = ctx.byId.get(mon.speciesId);
+          const nm = mon.nickname ? `${mon.nickname} (${sp?.name || mon.speciesId})` : sp?.name || mon.speciesId;
+          const abInfo = getAbInfo(mon);
+          const curAbNorm = _normAb(abInfo.current.name);
+          const selectedAb = String(pk.selectedAbility || "").trim();
+          const selectedAbObj = selectedAb
+            ? (ctx.abilities || []).find((a) => _normAb(a.name) === _normAb(selectedAb)) || {
+                name: selectedAb,
+                nameEs: selectedAb,
               }
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action" style="margin-top:8px">Cancelar</button>
+            : null;
+
+          let beforeLabel = "";
+          let afterLabel = "";
+          let abilityPickerHtml = "";
+          let canConfirm = true;
+          let confirmBtnText = "✅ Confirmar y aplicar";
+
+          if (item.action === "mint" && Number.isInteger(item.natureId)) {
+            const curNat = NATURES[Number(mon.nature) || 0] || NATURES[0];
+            const tgtNat = NATURES[item.natureId] || NATURES[0];
+            const lbl = { atk: "Ataque", def: "Defensa", spa: "At. Esp.", spd: "Def. Esp.", spe: "Velocidad" };
+            const diffTxt =
+              !tgtNat.up || !tgtNat.down || tgtNat.up === tgtNat.down
+                ? "Neutra"
+                : `+${lbl[tgtNat.up] || tgtNat.up} / −${lbl[tgtNat.down] || tgtNat.down}`;
+            beforeLabel = `Naturaleza: ${curNat.es}`;
+            afterLabel = `Naturaleza: ${tgtNat.es} (${diffTxt})`;
+            canConfirm = Number(mon.nature) !== Number(item.natureId);
+          } else if (isBlindAbility) {
+            beforeLabel = `Actual: ${abInfo.current.nameEs || abInfo.current.name || "—"}`;
+            afterLabel =
+              item.action === "ability_patch_blind"
+                ? "❓ Oculta sorpresa (se sorteará al confirmar)"
+                : "❓ Sorpresa (se sorteará al confirmar)";
+            confirmBtnText = "🎲 Confirmar y aplicar a ciegas";
+            canConfirm = true;
+          } else if (isAbilityAction) {
+            beforeLabel = `Actual: ${abInfo.current.nameEs || abInfo.current.name || "—"}`;
+            afterLabel = selectedAbObj
+              ? `Nueva: ${selectedAbObj.nameEs || selectedAbObj.name}`
+              : "Elige una habilidad abajo";
+            canConfirm = Boolean(selectedAbObj && _normAb(selectedAbObj.name) !== curAbNorm);
+
+            const renderSearchableAbPicker = () => {
+              const qRaw = String(pk.abQuery || "").trim();
+              const qNorm = qRaw
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+              const vanillaSet = new Set(
+                [...(abInfo.normalSlots || []), abInfo.hiddenSlot]
+                  .filter(Boolean)
+                  .map((a) => _normAb(a.name))
+              );
+              const allAbs = Array.isArray(ctx.abilities) ? ctx.abilities : [];
+              const filtered = allAbs
+                .filter((ab) => {
+                  if (!ab?.name) return false;
+                  const ck = _normAb(ab.name);
+                  if (ck === curAbNorm || ck === "noability") return false;
+                  if (!qNorm) return true;
+                  const hay = `${ab.nameEs || ""} ${ab.name || ""}`
+                    .toLowerCase()
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "");
+                  return hay.includes(qNorm);
+                })
+                .slice(0, 24);
+              const chipsHtml =
+                filtered.length === 0
+                  ? `<p class="card-desc">No se encontraron habilidades para «${esc(qRaw)}».</p>`
+                  : `<div class="eco-ab-options-grid">${filtered
+                      .map((ab) => {
+                        const isSel = _normAb(ab.name) === _normAb(selectedAb);
+                        const isBase = abInfo.source !== "rom" && vanillaSet.has(_normAb(ab.name));
+                        return `<button type="button" class="eco-ab-option-chip ${isSel ? "is-selected" : ""}" data-eco-pick-ab="${esc(ab.name)}"><strong>${esc(ab.nameEs || ab.name)}${isBase ? " (Base)" : ""}</strong><small>${esc(ab.name)}</small></button>`;
+                      })
+                      .join("")}</div>`;
+              return `
+                <div class="eco-ab-picker-box">
+                  <div class="eco-ab-search-row">
+                    <input type="text" id="eco-pick-ab-search" class="text-input" value="${esc(pk.abQuery || "")}" placeholder="🔍 Buscar habilidad (ej. Intimidación, Levitación, Sequía…)" autocomplete="off" />
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-roll-ab">🎲 Sortear habilidad</button>
+                  </div>
+                  ${chipsHtml}
+                </div>
+              `;
+            };
+
+            if (abInfo.source === "rom") {
+              const romCandidates =
+                item.action === "ability_patch"
+                  ? abInfo.hiddenSlot && _normAb(abInfo.hiddenSlot.name) !== curAbNorm
+                    ? [abInfo.hiddenSlot]
+                    : []
+                  : abInfo.otherNormals || [];
+              const romChipsHtml =
+                romCandidates.length > 0
+                  ? `<div class="eco-ab-options-grid" style="margin-bottom:8px">${romCandidates
+                      .map((ab) => {
+                        const isSel = _normAb(ab.name) === _normAb(selectedAb);
+                        return `<button type="button" class="eco-ab-option-chip ${isSel ? "is-selected" : ""}" data-eco-pick-ab="${esc(ab.name)}"><strong>${esc(ab.nameEs || ab.name)}</strong><small>${esc(ab.name)} · ROM</small></button>`;
+                      })
+                      .join("")}</div>`
+                  : `<p class="card-desc" style="margin-bottom:8px">No hay otra habilidad distinta en este slot de la ROM; puedes elegir una manualmente abajo.</p>`;
+              abilityPickerHtml = `
+                <div class="eco-ab-picker-box">
+                  <div class="dd-sub" style="margin-bottom:6px"><strong>Habilidad${romCandidates.length > 1 ? "es" : ""} de tu ROM randomizada:</strong></div>
+                  ${romChipsHtml}
+                  <details class="fb-guide" ${romCandidates.length === 0 ? "open" : ""}>
+                    <summary>O elegir otra habilidad manual (Randomlocke)</summary>
+                    <div style="margin-top:8px">${renderSearchableAbPicker()}</div>
+                  </details>
+                </div>
+              `;
+            } else {
+              abilityPickerHtml = renderSearchableAbPicker();
+            }
+          }
+
+          const saveNote = ctx.hasBb2Save
+            ? "💾 Se actualizará también en tu Save BB2 cargado."
+            : "💾 Se guardará pendiente para aplicar en un clic al cargar tu .sav en Save.";
+
+          return `
+            <div class="eco-action-modal-box">
+              <div class="eco-picker-head">
+                ${_ecoUiRenderItemThumb(item, item.pocket, "is-sm")}
+                <div>
+                  <strong>✅ Confirmar: ${esc(itemDisplayName)}</strong>
+                  <div class="dd-sub">Revisa el cambio antes de consumir el objeto.</div>
+                </div>
+              </div>
+              ${romBannerHtml}
+              <div class="eco-confirm-card">
+                <img data-eco-sp="${esc(mon.speciesId)}" data-eco-shiny="${mon.isShiny ? "1" : "0"}" alt="${esc(sp?.name || mon.speciesId)}" class="eco-confirm-sprite" />
+                <div class="eco-confirm-meta">
+                  <div class="eco-confirm-title-row">
+                    <strong>${esc(nm)}</strong>
+                    <span class="eco-pick-lvl">Nv.${mon.level || 5}</span>
+                    <span class="meta-pill">${inTeam ? "⚔️ Equipo" : "📦 PC"}</span>
+                  </div>
+                  <div class="eco-before-after-row">
+                    <span class="eco-ba-pill">${esc(beforeLabel)}</span>
+                    <span aria-hidden="true">→</span>
+                    <span class="eco-ba-pill is-new">${esc(afterLabel)}</span>
+                  </div>
+                </div>
+              </div>
+              ${abilityPickerHtml}
+              <div class="eco-confirm-save-note">${saveNote}</div>
+              <div class="eco-confirm-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-eco-confirm-apply" ${canConfirm ? "" : "disabled"}>${confirmBtnText}</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-back-pick-mon">← Elegir otro Pokémon</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-eco-cancel-action">Cancelar</button>
+              </div>
             </div>
           `;
         }
@@ -468,13 +752,21 @@ function _ecoUiRenderInventory(ctx) {
               }
             }
 
+            const baseTitle = item.opened && item.revealed?.name ? item.revealed.name : item.name;
+            const qtySuffix = item.qty > 1 && !/[×x]\s*\d+\s*$/i.test(String(baseTitle)) ? ` ×${item.qty}` : "";
+            const subLine = item.used
+              ? `Usado · ${esc(item.usedNote || "")}`
+              : item.opened && item.revealed?.name
+              ? esc(item.revealed.desc || item.name)
+              : _ecoUiFormatTime(item.acquiredAt);
+
             return `
               <article class="inv-card ${item.used ? "is-used" : ""}">
                 <div class="shop-card-head">
                   ${_ecoUiRenderItemThumb(item, item.pocket)}
                   <div class="shop-card-title-wrap">
-                    <strong>${esc(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ""}</strong>
-                    <div class="dd-sub">${item.used ? `Usado · ${esc(item.usedNote || "")}` : item.revealed ? `Revelado: ${esc(item.revealed.name || item.revealed)}` : _ecoUiFormatTime(item.acquiredAt)}</div>
+                    <strong>${esc(baseTitle)}${qtySuffix}</strong>
+                    <div class="dd-sub">${subLine}</div>
                   </div>
                 </div>
                 <div class="inv-actions">${buttons.join("")}</div>
@@ -826,8 +1118,10 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
     return pb - pa;
   });
 
+  const repeatableCount = missionsRows.filter((r) => Boolean(r.mission.repeatable)).length;
   const visibleMissions = sortedRows.filter((r) => {
     if (missionsFilter === "ready") return r.claimable;
+    if (missionsFilter === "repeatable") return Boolean(r.mission.repeatable);
     if (missionsFilter === "all") return true;
     return !r.claimed || r.claimable;
   });
@@ -843,11 +1137,18 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
           .map((r) => {
             const m = r.mission;
             const pct = Math.min(100, Math.round((Math.min(r.current, r.target) / Math.max(1, r.target)) * 100));
+            const progLabel =
+              m.repeatable && Number(m.repeatStep) > 0
+                ? `${Math.min(r.current, r.target)} / ${r.target} · Canjeadas: ${r.claimedCount}${r.cyclesReady > 1 ? ` (×${r.cyclesReady} listas)` : ""}`
+                : m.repeatable
+                ? `Disp.: ${r.current} · Canj.: ${r.claimedCount}`
+                : `${Math.min(r.current, r.target)} / ${r.target}`;
             return `
               <article class="auto-mission-card ${r.claimable ? "is-claimable" : r.claimed ? "is-claimed" : ""}">
                 <div class="auto-mission-card-top">
                   <div class="auto-mission-title-wrap">
                     <strong>${esc(m.title)}</strong>
+                    ${m.typeTag ? _ecoUiAttachTypeChip(m.typeTag) : ""}
                     ${m.repeatable ? `<span class="eco-tag">Repetible</span>` : ""}
                   </div>
                   ${
@@ -862,7 +1163,7 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
                     <div class="dash-bar-track">
                       <div class="dash-bar-fill ${r.met ? "is-ok" : "is-accent"}" style="width:${pct}%"></div>
                     </div>
-                    <small class="dd-sub">${m.repeatable ? `Disp.: ${r.current} · Canj.: ${r.claimedCount}` : `${Math.min(r.current, r.target)} / ${r.target}`}</small>
+                    <small class="dd-sub">${progLabel}</small>
                   </div>
                   <div class="auto-mission-action">
                     ${
@@ -990,6 +1291,7 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
           <div class="mission-filter-pills" role="group" aria-label="Filtrar misiones">
             <button type="button" class="mini-btn ${missionsFilter === "pending" ? "active" : ""}" data-eco-missions-filter="pending">Pendientes</button>
             <button type="button" class="mini-btn ${missionsFilter === "ready" ? "active" : ""}" data-eco-missions-filter="ready">Listas (${missionsTabBadge})</button>
+            <button type="button" class="mini-btn ${missionsFilter === "repeatable" ? "active" : ""}" data-eco-missions-filter="repeatable">🔁 Repetibles (${repeatableCount})</button>
             <button type="button" class="mini-btn ${missionsFilter === "all" ? "active" : ""}" data-eco-missions-filter="all">Todas (${missionsRows.length})</button>
           </div>
         </div>
@@ -1343,9 +1645,24 @@ export function renderEconomyHub(container, ctx) {
   container.querySelectorAll("[data-eco-choose-val]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onPickPoolChoice?.(btn.dataset.ecoChooseVal, btn.dataset.ecoChooseLabel));
   });
-  container.querySelectorAll("[data-eco-pick-mon]").forEach((btn) => {
-    btn.addEventListener("click", () => ctx.onPickInvMon?.(btn.dataset.ecoPickMon));
+  container.querySelector("#btn-eco-goto-save-rom")?.addEventListener("click", () => {
+    ctx.onGuideNavigate?.({ tab: "save" });
   });
+  container.querySelector("#eco-pick-mon-search")?.addEventListener("input", (e) => {
+    ctx.onPickMonFilter?.(e.target.value);
+  });
+  container.querySelectorAll("[data-eco-pick-mon]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onSelectInvMon?.(btn.dataset.ecoPickMon));
+  });
+  container.querySelector("#eco-pick-ab-search")?.addEventListener("input", (e) => {
+    ctx.onSearchInvAbility?.(e.target.value);
+  });
+  container.querySelectorAll("[data-eco-pick-ab]").forEach((btn) => {
+    btn.addEventListener("click", () => ctx.onSelectInvAbility?.(btn.dataset.ecoPickAb));
+  });
+  container.querySelector("#btn-eco-roll-ab")?.addEventListener("click", () => ctx.onRollInvAbility?.());
+  container.querySelector("#btn-eco-back-pick-mon")?.addEventListener("click", () => ctx.onBackToPickMon?.());
+  container.querySelector("#btn-eco-confirm-apply")?.addEventListener("click", () => ctx.onConfirmInvApply?.());
 
   // Minigames handlers
   container.querySelector("#btn-eco-spin-roulette")?.addEventListener("click", () => ctx.onSpinRoulette?.());

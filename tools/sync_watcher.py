@@ -1081,6 +1081,8 @@ def create_default_economy_state() -> dict[str, Any]:
         "cleanStreakClaimedCount": 0,
         "dailyCompletedCount": 0,
         "autoMissionsClaimed": {},
+        "repeatableClaims": {},
+        "pendingBb2Edits": [],
         "tradeStats": {
             "directCompleted": 0,
             "mysteryCompleted": 0,
@@ -1139,6 +1141,10 @@ def _merge_economy(raw: Any) -> dict[str, Any]:
     out["leagueRewarded"] = bool(out.get("leagueRewarded", False))
     if not isinstance(out.get("autoMissionsClaimed"), dict):
         out["autoMissionsClaimed"] = {}
+    if not isinstance(out.get("repeatableClaims"), dict):
+        out["repeatableClaims"] = {}
+    if not isinstance(out.get("pendingBb2Edits"), list):
+        out["pendingBb2Edits"] = []
     return out
 
 

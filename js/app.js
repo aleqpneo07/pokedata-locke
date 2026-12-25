@@ -133,6 +133,8 @@ import {
   pickRandomEggSpecies,
   evaluateAutoMissions,
   buildRedemptionGuide,
+  resolveMonAbilityOptions,
+  pickRandomValidAbility,
 } from "./services/economyService.js";
 import { renderEconomyHub } from "./modules/economyView.js";
 import { renderHomeView, renderChangelogView, fetchLatestLauncherRelease } from "./modules/homeAndChangelogView.js";
@@ -3033,6 +3035,15 @@ function renderEconomyTab() {
     lastMysteryResult: state.ecoLastMysteryResult,
     eggCrackState: state.ecoEggCrackState,
     activeInvPicker: state.ecoActiveInvPicker,
+    hasRomMeta: Boolean(state.bb2.romMeta?.personal),
+    abilities: state.abilities,
+    getMonAbilityOptions: (mon) =>
+      resolveMonAbilityOptions(mon, state.byId.get(mon?.speciesId), {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      }),
     attachSpeciesPicker: attachEcoSpeciesAutocomplete,
 
     onCloseRedeemGuide: () => {
@@ -3179,7 +3190,7 @@ function renderEconomyTab() {
         showUiToast("🚫 Revivir Pokémon está desactivado en este Locke.", "warn");
         return;
       } else if (act === "apply_mon") {
-        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, fromGraveyard: false };
+        state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, monQuery: "" };
         renderEconomyTab();
       } else if (act === "inject_bb2") {
         const itemId = entry.revealed?.bb2ItemId || entry.bb2ItemId;
@@ -3272,82 +3283,198 @@ function renderEconomyTab() {
       renderEconomyTab();
       showUiToast(`Elegiste ${valLabel}.`, "success");
     },
-    onPickInvMon: (monUid) => {
+    onPickMonFilter: (q) => {
+      if (!state.ecoActiveInvPicker || state.ecoActiveInvPicker.kind !== "pick_mon") return;
+      state.ecoActiveInvPicker.monQuery = q;
+      const pos = $("eco-pick-mon-search")?.selectionStart ?? q.length;
+      renderEconomyTab();
+      const inp = $("eco-pick-mon-search");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    },
+    onSelectInvMon: (monUid) => {
       const pk = state.ecoActiveInvPicker;
       if (!pk) return;
       const entry = eco.inventory.find((x) => x.uid === pk.invUid);
-      if (!entry) return;
-      if (pk.fromGraveyard) {
-        const idx = state.locke.graveyard.findIndex((m) => m.uid === monUid);
-        if (idx === -1) return;
-        const mon = state.locke.graveyard.splice(idx, 1)[0];
-        mon.deathCause = "";
-        mon.deathDate = "";
-        mon.deathRoute = "";
-        addLivingMon(mon);
-        const sp = state.byId.get(mon.speciesId);
-        entry.used = true;
-        entry.usedNote = `Revivió a ${sp?.name || mon.speciesId}`;
-        pushEcoInvHistory(`Reviviste a ${mon.nickname || sp?.name || mon.speciesId}.`);
-        state.ecoRedeemGuide = buildRedemptionGuide("inv_revived", {
-          title: `✨ ${mon.nickname || sp?.name || mon.speciesId} revivido`,
-          subtitle: "Ha vuelto del Cementerio a tu Equipo / PC.",
-        });
-        showUiToast(`✨ ¡${mon.nickname || sp?.name || mon.speciesId} volvió del Cementerio!`, "success");
-      } else {
-        const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
-        if (!mon) return;
-        const sp = state.byId.get(mon.speciesId);
-        if (entry.action === "mint" && Number.isInteger(entry.natureId)) {
-          if (mon.nature === entry.natureId) {
-            showUiToast("Este Pokémon ya tiene esa naturaleza.", "warn");
-            state.ecoActiveInvPicker = null;
-            renderEconomyTab();
-            return;
-          }
-          mon.nature = entry.natureId;
-          entry.usedNote = `Naturaleza → ${NATURES[entry.natureId]?.es || ""}`;
-          bb2ApplyMonEditToSave(mon, { natureId: entry.natureId });
-        } else if ((entry.action === "ability_capsule" || entry.action === "ability_capsule_blind") && sp?.abilities) {
-          const normals = sp.abilities.filter((a) => !a.isHidden).map((a) => a.name);
-          const otherNormals = normals.filter((a) => a !== mon.ability);
-          if (otherNormals.length === 0) {
-            showUiToast("Esta especie solo tiene una habilidad normal.", "warn");
-            state.ecoActiveInvPicker = null;
-            renderEconomyTab();
-            return;
-          }
-          const next =
-            entry.action === "ability_capsule_blind"
-              ? otherNormals[Math.floor(Math.random() * otherNormals.length)]
-              : otherNormals[0];
-          mon.ability = next;
-          entry.usedNote = `Habilidad → ${next}`;
-          bb2ApplyMonEditToSave(mon, { abilityName: next });
-        } else if ((entry.action === "ability_patch" || entry.action === "ability_patch_blind") && sp?.abilities) {
-          const hid = sp.abilities.find((a) => a.isHidden);
-          if (hid) {
-            mon.ability = hid.name;
-            entry.usedNote = `Oculta → ${hid.name}`;
-            bb2ApplyMonEditToSave(mon, { abilityName: hid.name });
-          } else {
-            showUiToast("Esta especie no tiene habilidad oculta.", "warn");
-            state.ecoActiveInvPicker = null;
-            renderEconomyTab();
-            return;
-          }
-        }
-        entry.used = true;
-        pushEcoInvHistory(`Aplicaste ${entry.name} a ${mon.nickname || sp?.name || mon.speciesId} (${entry.usedNote}).`);
-        state.ecoRedeemGuide = buildRedemptionGuide("inv_applied_mon", {
-          title: `✨ ${entry.name} aplicado a ${mon.nickname || sp?.name || mon.speciesId}`,
-          subtitle: entry.usedNote,
-        });
-        showUiToast(`✨ ${entry.usedNote}`, "success");
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === monUid);
+      if (!entry || entry.used || !mon) return;
+      if (entry.action === "mint" && Number.isInteger(entry.natureId) && Number(mon.nature) === Number(entry.natureId)) {
+        showUiToast("Este Pokémon ya tiene esa naturaleza.", "warn");
+        return;
       }
-      state.ecoActiveInvPicker = null;
-      persistAndRefreshMeta();
+      const sp = state.byId.get(mon.speciesId);
+      const abInfo = resolveMonAbilityOptions(mon, sp, {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      });
+      let defaultAbility = "";
+      if (entry.action === "ability_capsule" && abInfo.source === "rom" && abInfo.otherNormals[0]?.name) {
+        defaultAbility = abInfo.otherNormals[0].name;
+      } else if (entry.action === "ability_patch" && abInfo.source === "rom" && abInfo.hiddenSlot?.name) {
+        if (cleanLookupKey(abInfo.hiddenSlot.name) !== cleanLookupKey(abInfo.current.name)) {
+          defaultAbility = abInfo.hiddenSlot.name;
+        }
+      }
+      state.ecoActiveInvPicker = {
+        kind: "confirm_mon",
+        invUid: pk.invUid,
+        monUid,
+        selectedAbility: defaultAbility,
+        abQuery: "",
+      };
       renderEconomyTab();
+    },
+    onSearchInvAbility: (q) => {
+      if (!state.ecoActiveInvPicker || state.ecoActiveInvPicker.kind !== "confirm_mon") return;
+      state.ecoActiveInvPicker.abQuery = q;
+      const pos = $("eco-pick-ab-search")?.selectionStart ?? q.length;
+      renderEconomyTab();
+      const inp = $("eco-pick-ab-search");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    },
+    onSelectInvAbility: (abName) => {
+      if (!state.ecoActiveInvPicker || state.ecoActiveInvPicker.kind !== "confirm_mon") return;
+      state.ecoActiveInvPicker.selectedAbility = String(abName || "").trim();
+      renderEconomyTab();
+    },
+    onRollInvAbility: () => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk || pk.kind !== "confirm_mon") return;
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === pk.monUid);
+      if (!mon) return;
+      const sp = state.byId.get(mon.speciesId);
+      const abInfo = resolveMonAbilityOptions(mon, sp, {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      });
+      const rolled = pickRandomValidAbility(state.abilities, [abInfo.current.name, pk.selectedAbility]);
+      if (!rolled.name) return;
+      pk.selectedAbility = rolled.name;
+      renderEconomyTab();
+    },
+    onBackToPickMon: () => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk) return;
+      state.ecoActiveInvPicker = { kind: "pick_mon", invUid: pk.invUid, monQuery: "" };
+      renderEconomyTab();
+    },
+    onConfirmInvApply: () => {
+      const pk = state.ecoActiveInvPicker;
+      if (!pk || pk.kind !== "confirm_mon") return;
+      const entry = eco.inventory.find((x) => x.uid === pk.invUid);
+      const mon = [...state.locke.team, ...state.locke.pc].find((m) => m.uid === pk.monUid);
+      if (!entry || entry.used || !mon) return;
+      const sp = state.byId.get(mon.speciesId);
+      const abInfo = resolveMonAbilityOptions(mon, sp, {
+        romMeta: state.bb2.romMeta,
+        natDexToRom: bb2NatDexToRom,
+        abilitiesByNum: state.abilitiesByNum,
+        abilitiesByClean: state.abilitiesByClean,
+      });
+      const curClean = cleanLookupKey(abInfo.current.name);
+      const itemLabel = entry.opened && entry.revealed?.name ? entry.revealed.name : entry.name;
+      let editPayload = null;
+
+      if (entry.action === "mint" && Number.isInteger(entry.natureId)) {
+        if (Number(mon.nature) === Number(entry.natureId)) {
+          showUiToast("Este Pokémon ya tiene esa naturaleza.", "warn");
+          return;
+        }
+        mon.nature = entry.natureId;
+        editPayload = { natureId: entry.natureId };
+        entry.usedNote = `Naturaleza → ${NATURES[entry.natureId]?.es || ""}`;
+      } else if (entry.action === "ability_capsule" || entry.action === "ability_patch") {
+        const chosenRaw = String(pk.selectedAbility || "").trim();
+        if (!chosenRaw || cleanLookupKey(chosenRaw) === curClean) {
+          showUiToast("Elige una habilidad distinta a la actual.", "warn");
+          return;
+        }
+        const chosenObj = state.abilitiesByClean.get(cleanLookupKey(chosenRaw));
+        const chosenName = chosenObj?.name || chosenRaw;
+        const chosenEs = chosenObj?.nameEs || chosenName;
+        mon.ability = chosenName;
+        mon.customAbility = "";
+        editPayload = { abilityName: chosenName };
+        entry.usedNote =
+          entry.action === "ability_patch" ? `Oculta → ${chosenEs}` : `Habilidad → ${chosenEs}`;
+      } else if (entry.action === "ability_capsule_blind") {
+        let picked = null;
+        if (abInfo.source === "rom" && abInfo.otherNormals.length > 0) {
+          picked = abInfo.otherNormals[Math.floor(Math.random() * abInfo.otherNormals.length)];
+        } else {
+          picked = pickRandomValidAbility(state.abilities, [abInfo.current.name]);
+        }
+        if (!picked?.name) {
+          showUiToast("No se encontró ninguna habilidad alternativa disponible.", "warn");
+          return;
+        }
+        mon.ability = picked.name;
+        mon.customAbility = "";
+        editPayload = { abilityName: picked.name };
+        entry.usedNote = `Habilidad → ${picked.nameEs || picked.name}`;
+      } else if (entry.action === "ability_patch_blind") {
+        let picked = null;
+        if (abInfo.hiddenSlot && cleanLookupKey(abInfo.hiddenSlot.name) !== curClean) {
+          picked = abInfo.hiddenSlot;
+        } else {
+          picked = pickRandomValidAbility(state.abilities, [abInfo.current.name]);
+        }
+        if (!picked?.name) {
+          showUiToast("No se encontró ninguna habilidad alternativa disponible.", "warn");
+          return;
+        }
+        mon.ability = picked.name;
+        mon.customAbility = "";
+        editPayload = { abilityName: picked.name };
+        entry.usedNote = `Oculta → ${picked.nameEs || picked.name}`;
+      } else {
+        return;
+      }
+
+      // Persistir primero antes de sincronizar con Save BB2 para evitar desincronización
+      entry.used = true;
+      const monDisplayName = mon.nickname || sp?.name || mon.speciesId;
+      pushEcoInvHistory(`Aplicaste ${itemLabel} a ${monDisplayName} (${entry.usedNote}).`);
+      state.ecoActiveInvPicker = null;
+      state.ecoRedeemGuide = buildRedemptionGuide("inv_applied_mon", {
+        title: `✨ ${itemLabel} aplicado a ${monDisplayName}`,
+        subtitle: entry.usedNote,
+      });
+      persistAndRefreshMeta();
+
+      const appliedBb2 = editPayload ? bb2ApplyMonEditToSave(mon, editPayload) : false;
+      if (!appliedBb2 && editPayload) {
+        if (!Array.isArray(eco.pendingBb2Edits)) eco.pendingBb2Edits = [];
+        eco.pendingBb2Edits.push({
+          uid: makeLockeUid("ped"),
+          speciesId: mon.speciesId,
+          level: mon.level,
+          nickname: mon.nickname || "",
+          name: monDisplayName,
+          ...editPayload,
+          label: entry.usedNote,
+        });
+        if (eco.pendingBb2Edits.length > 25) eco.pendingBb2Edits = eco.pendingBb2Edits.slice(-25);
+        persistAndRefreshMeta();
+      }
+      renderEconomyTab();
+      if (state.activeTab === "team") renderTeamTab();
+      showUiToast(
+        appliedBb2
+          ? `✨ ${entry.usedNote} (aplicado también en Save BB2)`
+          : `✨ ${entry.usedNote}`,
+        "success",
+        3400
+      );
     },
 
     // Minijuegos
@@ -3557,6 +3684,11 @@ function renderEconomyTab() {
       }
       if (missionId === "am_clean_streak") {
         eco.cleanStreakClaimedCount += 1;
+      } else if (row.mission.repeatable && Number(row.mission.repeatStep) > 0) {
+        if (!eco.repeatableClaims || typeof eco.repeatableClaims !== "object") {
+          eco.repeatableClaims = {};
+        }
+        eco.repeatableClaims[missionId] = (Number(eco.repeatableClaims[missionId]) || 0) + 1;
       } else {
         eco.autoMissionsClaimed[missionId] = true;
       }
@@ -10850,19 +10982,39 @@ function bb2ApplyMonEditToSave(mon, { natureId = null, abilityName = "" } = {}) 
 function renderBb2PendingSwapBanner() {
   const el = $("bb2-pending-swap-banner");
   if (!el) return;
-  const pending = state.bb2.pendingMysterySwap;
-  if (!state.bb2.save || !pending?.receivedMon) {
+  const pendingSwap = state.bb2.pendingMysterySwap;
+  const pendingEdits = Array.isArray(state.locke.economy?.pendingBb2Edits)
+    ? state.locke.economy.pendingBb2Edits
+    : [];
+  const hasSwap = Boolean(pendingSwap?.receivedMon);
+  const hasEdits = pendingEdits.length > 0;
+  if (!state.bb2.save || (!hasSwap && !hasEdits)) {
     el.classList.add("hidden");
     el.innerHTML = "";
     return;
   }
-  const sp = state.byId.get(pending.receivedMon.speciesId);
-  const gotName = sp?.name || pending.receivedMon.speciesId;
+  const lines = [];
+  if (hasSwap) {
+    const sp = state.byId.get(pendingSwap.receivedMon.speciesId);
+    const gotName = sp?.name || pendingSwap.receivedMon.speciesId;
+    lines.push(
+      `Intercambio Misterioso: <strong>${escapeHtml(pendingSwap.gaveInfo?.name || "Pokémon")}</strong> → <strong>${escapeHtml(gotName)} Nv.${pendingSwap.receivedMon.level}</strong>`
+    );
+  }
+  if (hasEdits) {
+    const editSummary = pendingEdits
+      .slice(-4)
+      .map((e) => `${escapeHtml(e.name || e.speciesId)} (${escapeHtml(e.label || "cambio")})`)
+      .join(" · ");
+    lines.push(
+      `${pendingEdits.length} cambio(s) de Inventario: ${editSummary}${pendingEdits.length > 4 ? "…" : ""}`
+    );
+  }
   el.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%">
       <div>
-        <strong>🔄 Intercambio Misterioso pendiente de aplicar al Save</strong>
-        <div class="dd-sub">Sustituye a <strong>${escapeHtml(pending.gaveInfo?.name || "Pokémon")}</strong> por <strong>${escapeHtml(gotName)} Nv.${pending.receivedMon.level}</strong> (mote limpio, ataques y habilidad aplicados).</div>
+        <strong>🔄 Cambios pendientes de aplicar al Save BB2</strong>
+        <div class="dd-sub">${lines.join("<br />")}</div>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-bb2-apply-pending-swap">💾 Aplicar al Save BB2</button>
     </div>
@@ -10895,13 +11047,37 @@ function renderBb2Editor() {
 function initBb2Editor() {
   $("bb2-pending-swap-banner")?.addEventListener("click", (e) => {
     if (!e.target.closest("#btn-bb2-apply-pending-swap")) return;
+    let appliedCount = 0;
+    let remainingEdits = [];
     const p = state.bb2.pendingMysterySwap;
-    if (!p) return;
-    const ok = bb2ApplyMysterySwapToSave(p.gaveInfo, p.receivedMon);
-    if (ok) {
-      showUiToast("💾 ¡Intercambio aplicado al Save BB2! Descarga el archivo actualizado.", "success", 3800);
+    if (p?.receivedMon) {
+      if (bb2ApplyMysterySwapToSave(p.gaveInfo, p.receivedMon)) {
+        appliedCount += 1;
+      }
+    }
+    const eco = state.locke.economy;
+    const pendingEdits = Array.isArray(eco?.pendingBb2Edits) ? eco.pendingBb2Edits : [];
+    for (const ed of pendingEdits) {
+      const ok = bb2ApplyMonEditToSave(ed, {
+        natureId: Number.isInteger(ed.natureId) ? ed.natureId : null,
+        abilityName: ed.abilityName || "",
+      });
+      if (ok) appliedCount += 1;
+      else remainingEdits.push(ed);
+    }
+    if (eco) {
+      eco.pendingBb2Edits = remainingEdits;
+      persistAndRefreshMeta();
+    }
+    renderBb2PendingSwapBanner();
+    if (appliedCount > 0) {
+      showUiToast(
+        `💾 ${appliedCount} cambio(s) aplicados al Save BB2${remainingEdits.length ? ` (${remainingEdits.length} sin coincidencia)` : ""}. Descarga el .sav actualizado.`,
+        "success",
+        4000
+      );
     } else {
-      showUiToast("No se pudo aplicar automáticamente al Save BB2.", "warn");
+      showUiToast("No se encontró coincidencia en el Save BB2 para los cambios pendientes.", "warn", 3600);
     }
   });
   // Menú superior estilo PKHeX (Archivo / Herramientas / Opciones)

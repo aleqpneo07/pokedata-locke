@@ -122,6 +122,34 @@ AUTO_MISSIONS_DEF: list[dict[str, Any]] = [
     {"id": "am_mystery_trade", "title": "Primer Intercambio Misterioso", "target": 1},
     {"id": "am_donate_mon", "title": "Espíritu Generoso", "target": 1},
     {"id": "am_daily_first", "title": "Mente Maestra (Reto Diario)", "target": 1},
+    {"id": "am_team_lv60", "title": "Escuadrón de Élite (6 a Nv. 60+)", "target": 6},
+    {"id": "am_types_12_box", "title": "Enciclopedia Viva (12 tipos)", "target": 12},
+    {"id": "am_types_all_18", "title": "Maestro Elemental (18 tipos)", "target": 18},
+    {"id": "am_daily_3", "title": "Constancia Diaria (3 Retos)", "target": 3},
+    {"id": "am_daily_7", "title": "Semana Perfecta (7 Retos)", "target": 7},
+    {"id": "rep_type_grass", "title": "Botánico (5 Planta)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Grass"},
+    {"id": "rep_type_water", "title": "Pescador (5 Agua)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Water"},
+    {"id": "rep_type_normal", "title": "Cazador Normal (5 Normal)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Normal"},
+    {"id": "rep_type_flying", "title": "Ornitólogo (5 Volador)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Flying"},
+    {"id": "rep_type_bug", "title": "Cazabichos (5 Bicho)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Bug"},
+    {"id": "rep_type_poison", "title": "Alquimista (5 Veneno)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Poison"},
+    {"id": "rep_type_ground", "title": "Geólogo (5 Tierra)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Ground"},
+    {"id": "rep_type_rock", "title": "Montañero (5 Roca)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Rock"},
+    {"id": "rep_type_fire", "title": "Pirómano (5 Fuego)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Fire"},
+    {"id": "rep_type_electric", "title": "Técnico Voltio (5 Eléctrico)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Electric"},
+    {"id": "rep_type_fighting", "title": "Karateka (5 Lucha)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Fighting"},
+    {"id": "rep_type_psychic", "title": "Médium (5 Psíquico)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Psychic"},
+    {"id": "rep_type_dark", "title": "Sombra Nocturna (5 Siniestro)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Dark"},
+    {"id": "rep_type_steel", "title": "Forjador (5 Acero)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Steel"},
+    {"id": "rep_type_ice", "title": "Glaciar (5 Hielo)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Ice"},
+    {"id": "rep_type_ghost", "title": "Exorcista (5 Fantasma)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Ghost"},
+    {"id": "rep_type_fairy", "title": "Encantador (5 Hada)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Fairy"},
+    {"id": "rep_type_dragon", "title": "Domadragones (5 Dragón)", "target": 5, "repeatable": True, "repeatStep": 5, "typeTag": "Dragon"},
+    {"id": "rep_catch_10", "title": "Cazador Incansable (cada 10 capturas)", "target": 10, "repeatable": True, "repeatStep": 10},
+    {"id": "rep_lv35_3", "title": "Entrenamiento Constante (cada 3 a Nv. 35+)", "target": 3, "repeatable": True, "repeatStep": 3},
+    {"id": "rep_evolved_5", "title": "Maestro Evolutivo (cada 5 evos finales)", "target": 5, "repeatable": True, "repeatStep": 5},
+    {"id": "rep_trades_3", "title": "Comerciante Experto (cada 3 intercambios)", "target": 3, "repeatable": True, "repeatStep": 3},
+    {"id": "rep_shop_5", "title": "Cliente VIP (cada 5 compras)", "target": 5, "repeatable": True, "repeatStep": 5},
 ]
 
 
@@ -227,7 +255,9 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
     eco = sw._merge_economy(pl.get("economy"))
     team = pl.get("team") if isinstance(pl.get("team"), list) else []
     pc = pl.get("pc") if isinstance(pl.get("pc"), list) else []
+    graveyard = pl.get("graveyard") if isinstance(pl.get("graveyard"), list) else []
     living = list(team) + list(pc)
+    all_caught = list(living) + list(graveyard)
     tracker = pl.get("tracker") if isinstance(pl.get("tracker"), dict) else {}
     badges_cnt = sum(1 for b in (tracker.get("badges") or []) if b)
 
@@ -239,7 +269,9 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
         return (not sp) or nick.lower() != str(sp.get("name") or "").lower()
 
     max_lvl = max((int(m.get("level") or 0) for m in living if isinstance(m, dict)), default=0)
+    living_lv35 = sum(1 for m in living if isinstance(m, dict) and int(m.get("level") or 0) >= 35)
     team_lv40 = sum(1 for m in team if isinstance(m, dict) and int(m.get("level") or 0) >= 40)
+    team_lv60 = sum(1 for m in team if isinstance(m, dict) and int(m.get("level") or 0) >= 60)
     has_bst550 = any(
         isinstance(m, dict) and (sp := species_by_id.get(str(m.get("speciesId") or ""))) and int(sp.get("bst") or 0) >= 550
         for m in team
@@ -265,8 +297,22 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
             all_types.add(ts)
             counts[ts] = counts.get(ts, 0) + 1
             best_shared = max(best_shared, counts[ts])
+    type_counts_all: dict[str, int] = {}
+    for m in all_caught:
+        if not isinstance(m, dict):
+            continue
+        sp = species_by_id.get(str(m.get("speciesId") or ""))
+        types = m.get("customTypes") or (sp.get("types") if sp else [])
+        for t in set(types or []):
+            if not t:
+                continue
+            ts = str(t)
+            type_counts_all[ts] = type_counts_all.get(ts, 0) + 1
     final_evo_cnt = sum(
         1 for m in team if isinstance(m, dict) and (sp := species_by_id.get(str(m.get("speciesId") or ""))) and not (sp.get("evos") or [])
+    )
+    all_final_evo_cnt = sum(
+        1 for m in all_caught if isinstance(m, dict) and (sp := species_by_id.get(str(m.get("speciesId") or ""))) and not (sp.get("evos") or [])
     )
     purchases = eco.get("purchaseHistory") if isinstance(eco.get("purchaseHistory"), list) else []
     battle_names = {"vidasfera", "restos", "pañuelo elección", "banda focus"}
@@ -277,12 +323,36 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
     daily_chal = eco.get("dailyChallenge") if isinstance(eco.get("dailyChallenge"), dict) else {}
     daily_done = max(int(eco.get("dailyCompletedCount") or 0), 1 if daily_chal.get("claimed") else 0)
     claimed = eco.get("autoMissionsClaimed") if isinstance(eco.get("autoMissionsClaimed"), dict) else {}
+    rep_claims = eco.get("repeatableClaims") if isinstance(eco.get("repeatableClaims"), dict) else {}
     tstats = eco.get("tradeStats") if isinstance(eco.get("tradeStats"), dict) else {}
+    total_trades = int(tstats.get("directCompleted") or 0) + int(tstats.get("mysteryCompleted") or 0) + int(tstats.get("donationsSent") or 0)
     clean_avail = max(0, int(eco.get("cleanStreakCount") or 0) - int(eco.get("cleanStreakClaimedCount") or 0))
 
     rows: list[dict[str, Any]] = []
     for m in AUTO_MISSIONS_DEF:
         mid = m["id"]
+        if m.get("repeatable") and m.get("repeatStep"):
+            step = int(m["repeatStep"])
+            if m.get("typeTag"):
+                raw_tot = type_counts_all.get(str(m["typeTag"]), 0)
+            elif mid == "rep_catch_10":
+                raw_tot = len(all_caught)
+            elif mid == "rep_lv35_3":
+                raw_tot = living_lv35
+            elif mid == "rep_evolved_5":
+                raw_tot = all_final_evo_cnt
+            elif mid == "rep_trades_3":
+                raw_tot = total_trades
+            elif mid == "rep_shop_5":
+                raw_tot = len(purchases)
+            else:
+                raw_tot = 0
+            c_cnt = max(0, int(rep_claims.get(mid) or 0))
+            cyc_raw = max(0, raw_tot - c_cnt * step)
+            cyc_ready = cyc_raw // step
+            cur = step if cyc_ready > 0 else cyc_raw
+            rows.append({**m, "current": cur, "met": cyc_ready > 0, "claimed": False, "claimedCount": c_cnt})
+            continue
         cur, met = 0, False
         if mid.startswith("am_coll_"):
             cur, met = len(living), len(living) >= m["target"]
@@ -294,6 +364,14 @@ def evaluate_auto_missions_py(player: dict[str, Any] | None, species_by_id: dict
             cur, met = max_lvl, max_lvl >= m["target"]
         elif mid == "am_team_lv40":
             cur, met = team_lv40, team_lv40 >= 6
+        elif mid == "am_team_lv60":
+            cur, met = team_lv60, team_lv60 >= 6
+        elif mid == "am_types_12_box":
+            cur, met = len(type_counts_all), len(type_counts_all) >= 12
+        elif mid == "am_types_all_18":
+            cur, met = len(type_counts_all), len(type_counts_all) >= 18
+        elif mid in ("am_daily_3", "am_daily_7"):
+            cur, met = daily_done, daily_done >= m["target"]
         elif mid == "am_bst_550":
             cur, met = (1 if has_bst550 else 0), has_bst550
         elif mid == "am_monotype":
