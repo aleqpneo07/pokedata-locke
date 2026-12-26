@@ -89,9 +89,58 @@
     281: "black-sludge", 287: "choice-scarf", 297: "choice-specs", 321: "protector",
     322: "electirizer", 323: "magmarizer", 324: "dubious-disc", 325: "reaper-cloth",
     326: "razor-claw", 327: "razor-fang", 537: "prism-scale", 538: "eviolite",
-    540: "rocky-helmet", 541: "air-balloon", 632: "shiny-charm", 639: "weakness-policy",
-    640: "assault-vest", 645: "ability-capsule", 650: "safety-goggles",
+    540: "rocky-helmet", 541: "air-balloon", 632: "shiny-charm",
+    639: "gengarite", 640: "gardevoirite", 641: "ampharosite", 642: "venusaurite",
+    643: "charizardite-x", 644: "blastoisinite", 647: "blazikenite", 648: "medichamite",
+    649: "houndoominite", 650: "aggronite", 651: "banettite", 652: "tyranitarite",
+    653: "scizorite", 654: "pinsirite", 655: "aerodactylite", 656: "lucarionite",
+    657: "abomasite", 658: "kangaskhanite", 659: "gyaradosite", 660: "absolite",
+    661: "charizardite-y", 662: "alakazite", 663: "heracronite", 664: "mawilite",
+    665: "manectite", 666: "garchompite",
+    742: "booster-energy",
+    749: "lonely-mint", 750: "adamant-mint", 751: "naughty-mint", 752: "brave-mint",
+    753: "bold-mint", 754: "impish-mint", 755: "lax-mint", 756: "relaxed-mint",
+    757: "modest-mint", 758: "mild-mint", 759: "rash-mint", 760: "quiet-mint",
+    761: "calm-mint", 762: "gentle-mint", 763: "careful-mint", 764: "sassy-mint",
+    765: "timid-mint", 766: "hasty-mint", 767: "jolly-mint", 768: "naive-mint",
+    769: "serious-mint", 770: "ability-capsule", 771: "ability-patch",
+    813: "assault-vest", 814: "heavy-duty-boots", 815: "weakness-policy", 816: "safety-goggles",
   };
+
+  const BB2_CANONICAL_ID_BY_KEY = {
+    lonelymint: 749, adamantmint: 750, naughtymint: 751, bravemint: 752,
+    boldmint: 753, impishmint: 754, laxmint: 755, relaxedmint: 756,
+    modestmint: 757, mildmint: 758, rashmint: 759, quietmint: 760,
+    calmmint: 761, gentlemint: 762, carefulmint: 763, sassymint: 764,
+    timidmint: 765, hastymint: 766, jollymint: 767, naivemint: 768,
+    seriousmint: 769,
+    abilitycapsule: 770, abilitycapsule_nerfed: 770,
+    abilitypatch: 771, abilitypatch_nerfed: 771,
+    boosterenergy: 742, assaultvest: 813, heavydutyboots: 814,
+    weaknesspolicy: 815, safetygoggles: 816,
+    gengarite: 639, gardevoirite: 640, ampharosite: 641, venusaurite: 642,
+    charizarditex: 643, blastoisinite: 644, blazikenite: 647, medichamite: 648,
+    houndoominite: 649, aggronite: 650, banettite: 651, tyranitarite: 652,
+    scizorite: 653, pinsirite: 654, aerodactylite: 655, lucarionite: 656,
+    abomasite: 657, kangaskhanite: 658, gyaradosite: 659, absolite: 660,
+    charizarditey: 661, alakazite: 662, heracronite: 663, mawilite: 664,
+    manectite: 665, garchompite: 666,
+  };
+
+  function resolveEntryBb2Id(it) {
+    if (!it || it.used || it.webOnly) return 0;
+    const act = String(it.action || "bag");
+    const revId = it.opened && it.revealed ? String(it.revealed.id || "") : "";
+    const key = String(it.itemId || "");
+    if (["choose", "open_random", "open_tm", "open_egg"].includes(act)) {
+      if (!it.opened) return 0;
+      if (revId && BB2_CANONICAL_ID_BY_KEY[revId]) return BB2_CANONICAL_ID_BY_KEY[revId];
+      return Number(it.revealed?.bb2ItemId || 0);
+    }
+    if (revId && BB2_CANONICAL_ID_BY_KEY[revId]) return BB2_CANONICAL_ID_BY_KEY[revId];
+    if (key && BB2_CANONICAL_ID_BY_KEY[key]) return BB2_CANONICAL_ID_BY_KEY[key];
+    return Number(it.bb2ItemId || 0);
+  }
 
   function getItemSpriteUrl(it) {
     if (!it || typeof it !== "object") return "";
@@ -825,18 +874,14 @@
     inv.forEach((item) => {
       if (!item || typeof item !== "object") return;
       if (q && !String(item.name || "").toLowerCase().includes(q) && !String(item.revealed?.name || "").toLowerCase().includes(q)) return;
-      const k = byPocket[item.pocket] ? item.pocket : "items";
+      const effId = resolveEntryBb2Id(item);
+      const isMedId = (effId >= 749 && effId <= 771) || effId === 811 || effId === 812 || effId === 823;
+      const targetPocket = isMedId ? "medicine" : item.pocket;
+      const k = byPocket[targetPocket] ? targetPocket : "items";
       byPocket[k].push(item);
     });
 
-    const isRedeemable = (it) => {
-      if (!it || it.used || it.webOnly) return false;
-      const act = String(it.action || "bag");
-      if (["choose", "open_random", "open_tm", "open_egg"].includes(act)) {
-        return Boolean(it.opened) && Number(it.revealed?.bb2ItemId || 0) > 0;
-      }
-      return Number(it.bb2ItemId || 0) > 0;
-    };
+    const isRedeemable = (it) => resolveEntryBb2Id(it) > 0;
     const visiblePockets = S.invPocket === "all" ? POCKETS : POCKETS.filter((p) => p.key === S.invPocket);
     const selectableUids = visiblePockets.flatMap((p) => byPocket[p.key].filter(isRedeemable).map((it) => it.uid));
 

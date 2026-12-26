@@ -67,8 +67,8 @@ BB2_POCKETS: list[dict[str, Any]] = [
 
 def bb2_guess_pocket(item_id: int) -> int:
     i = int(item_id or 0)
-    if (17 <= i <= 54) or i in (134, 591):
-        return 3  # Medicinas
+    if (17 <= i <= 54) or i in (134, 591, 811, 812, 823) or (749 <= i <= 771):
+        return 3  # Medicinas (incluye 21 Mentas 749–769, Cápsula Habilidad 770, Parche Habilidad 771)
     if 149 <= i <= 212:
         return 4  # Bayas
     if (328 <= i <= 425) or (618 <= i <= 620):
@@ -76,6 +76,31 @@ def bb2_guess_pocket(item_id: int) -> int:
     if (428 <= i <= 491) or (501 <= i <= 533) or (621 <= i <= 638):
         return 1  # Objetos Clave
     return 0  # Objetos
+
+
+_BB2_CANONICAL_ITEM_ID_BY_KEY: dict[str, int] = {
+    # 21 Mentas (bolsillo Medicinas = 3)
+    "lonelymint": 749, "adamantmint": 750, "naughtymint": 751, "bravemint": 752,
+    "boldmint": 753, "impishmint": 754, "laxmint": 755, "relaxedmint": 756,
+    "modestmint": 757, "mildmint": 758, "rashmint": 759, "quietmint": 760,
+    "calmmint": 761, "gentlemint": 762, "carefulmint": 763, "sassymint": 764,
+    "timidmint": 765, "hastymint": 766, "jollymint": 767, "naivemint": 768,
+    "seriousmint": 769,
+    # Cápsula y Parche Habilidad (bolsillo Medicinas = 3)
+    "abilitycapsule": 770, "abilitycapsule_nerfed": 770,
+    "abilitypatch": 771, "abilitypatch_nerfed": 771,
+    # Objetos competitivos corregidos (bolsillo Objetos = 0)
+    "boosterenergy": 742, "assaultvest": 813, "heavydutyboots": 814,
+    "weaknesspolicy": 815, "safetygoggles": 816,
+    # 26 Megapiedras (bolsillo Objetos = 0)
+    "gengarite": 639, "gardevoirite": 640, "ampharosite": 641, "venusaurite": 642,
+    "charizarditex": 643, "blastoisinite": 644, "blazikenite": 647, "medichamite": 648,
+    "houndoominite": 649, "aggronite": 650, "banettite": 651, "tyranitarite": 652,
+    "scizorite": 653, "pinsirite": 654, "aerodactylite": 655, "lucarionite": 656,
+    "abomasite": 657, "kangaskhanite": 658, "gyaradosite": 659, "absolite": 660,
+    "charizarditey": 661, "alakazite": 662, "heracronite": 663, "mawilite": 664,
+    "manectite": 665, "garchompite": 666,
+}
 
 BB2_BLOCKS: list[tuple[int, int]] = [(0x0, 0x3E0)]
 for _i in range(24):
@@ -939,13 +964,23 @@ def _get_entry_bb2_item_id(entry: dict[str, Any]) -> int:
     if not isinstance(entry, dict) or entry.get("used") or entry.get("webOnly"):
         return 0
     action = str(entry.get("action") or "bag")
+    item_key = str(entry.get("itemId") or "")
+    rev = entry.get("revealed")
+    rev_id = str(rev.get("id") or "") if isinstance(rev, dict) else ""
+
     if action in ("choose", "open_random", "open_tm", "open_egg"):
         if not entry.get("opened"):
             return 0
-        rev = entry.get("revealed")
+        if rev_id in _BB2_CANONICAL_ITEM_ID_BY_KEY:
+            return _BB2_CANONICAL_ITEM_ID_BY_KEY[rev_id]
         if isinstance(rev, dict) and int(rev.get("bb2ItemId") or 0) > 0:
             return int(rev["bb2ItemId"])
         return 0
+
+    if entry.get("opened") and rev_id in _BB2_CANONICAL_ITEM_ID_BY_KEY:
+        return _BB2_CANONICAL_ITEM_ID_BY_KEY[rev_id]
+    if item_key in _BB2_CANONICAL_ITEM_ID_BY_KEY:
+        return _BB2_CANONICAL_ITEM_ID_BY_KEY[item_key]
     return int(entry.get("bb2ItemId") or 0)
 
 

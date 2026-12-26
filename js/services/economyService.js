@@ -90,6 +90,97 @@ export function createDefaultEconomyState() {
   };
 }
 
+const _ECO_MINT_MAP = new Map(POOL_MINTS_21.map((m) => [m.id, m]));
+const _ECO_SHOP_MAP = new Map(SHOP_CATALOG.map((s) => [s.id, s]));
+const _ECO_FIXED_BATTLE_IDS = {
+  weaknesspolicy: { bb2ItemId: 815, bb2Pocket: 0 },
+  assaultvest: { bb2ItemId: 813, bb2Pocket: 0 },
+  safetygoggles: { bb2ItemId: 816, bb2Pocket: 0 },
+  heavydutyboots: { bb2ItemId: 814, bb2Pocket: 0 },
+  boosterenergy: { bb2ItemId: 742, bb2Pocket: 0 },
+};
+
+function _migrateLegacyInventoryEntry(entry) {
+  if (!entry || typeof entry !== "object") return entry;
+  if (entry.used) return entry;
+  const out = { ...entry };
+  const itemId = String(out.itemId || "");
+  const rev = out.opened && out.revealed && typeof out.revealed === "object" ? { ...out.revealed } : null;
+  const revId = rev ? String(rev.id || "") : "";
+  const isDirectAbilityOrMint = [
+    "mint",
+    "ability_capsule",
+    "ability_capsule_blind",
+    "ability_patch",
+    "ability_patch_blind",
+  ].includes(out.action);
+  const shopDef = _ECO_SHOP_MAP.get(itemId);
+
+  if (
+    itemId === "abilitycapsule" ||
+    itemId === "abilitycapsule_nerfed" ||
+    out.action === "ability_capsule" ||
+    out.action === "ability_capsule_blind"
+  ) {
+    out.action = "bag";
+    out.directEffect = false;
+    out.pocket = "medicine";
+    out.bb2ItemId = 770;
+    out.bb2Pocket = 3;
+    return out;
+  }
+
+  if (
+    itemId === "abilitypatch" ||
+    itemId === "abilitypatch_nerfed" ||
+    out.action === "ability_patch" ||
+    out.action === "ability_patch_blind"
+  ) {
+    out.action = "bag";
+    out.directEffect = false;
+    out.pocket = "medicine";
+    out.bb2ItemId = 771;
+    out.bb2Pocket = 3;
+    return out;
+  }
+
+  const mintMatch = _ECO_MINT_MAP.get(revId) || _ECO_MINT_MAP.get(itemId);
+  if (mintMatch || isDirectAbilityOrMint) {
+    out.action = "bag";
+    out.directEffect = false;
+    if (mintMatch) {
+      out.pocket = "medicine";
+      out.bb2ItemId = mintMatch.bb2ItemId;
+      out.bb2Pocket = 3;
+      out.natureId = mintMatch.natureId;
+      if (rev) {
+        rev.bb2ItemId = mintMatch.bb2ItemId;
+        rev.bb2Pocket = 3;
+        out.revealed = rev;
+      }
+    }
+    return out;
+  }
+
+  const battleFix = _ECO_FIXED_BATTLE_IDS[revId] || _ECO_FIXED_BATTLE_IDS[itemId];
+  if (battleFix) {
+    out.bb2ItemId = battleFix.bb2ItemId;
+    out.bb2Pocket = battleFix.bb2Pocket;
+    if (rev) {
+      rev.bb2ItemId = battleFix.bb2ItemId;
+      rev.bb2Pocket = battleFix.bb2Pocket;
+      out.revealed = rev;
+    }
+    return out;
+  }
+
+  if (shopDef?.bb2ItemId && (!out.bb2ItemId || (itemId === "abilitycapsule" && out.bb2ItemId === 645))) {
+    out.bb2ItemId = shopDef.bb2ItemId;
+    out.bb2Pocket = Number.isInteger(shopDef.bb2Pocket) ? shopDef.bb2Pocket : out.bb2Pocket ?? null;
+  }
+  return out;
+}
+
 export function normalizeEconomyState(raw) {
   const base = createDefaultEconomyState();
   if (!raw || typeof raw !== "object") return base;
@@ -136,7 +227,7 @@ export function normalizeEconomyState(raw) {
         gacha: Math.max(0, Number(raw.daily?.playsToday?.gacha) || 0),
       },
     },
-    inventory: Array.isArray(raw.inventory) ? raw.inventory : [],
+    inventory: Array.isArray(raw.inventory) ? raw.inventory.map(_migrateLegacyInventoryEntry) : [],
     inventoryHistory: Array.isArray(raw.inventoryHistory) ? raw.inventoryHistory.slice(0, 80) : [],
     purchaseHistory: Array.isArray(raw.purchaseHistory) ? raw.purchaseHistory.slice(0, 100) : [],
     rewardedBadges: Array.isArray(raw.rewardedBadges) ? raw.rewardedBadges : [],
@@ -755,12 +846,11 @@ export function buildRedemptionGuide(kind, payload = {}) {
       subtitle: "Ya aparece revelado en tu Inventario.",
       steps: canBb2
         ? [
-            "Para pasarlo a Boundless Black 2: cierra el emulador y canjéalo desde PokéData Launcher → Inventario (o carga tu save en Locke → Save y pulsa «💾 Inyectar en BB2»).",
-            "Después vuelve a abrir el juego y lo tendrás en la mochila.",
+            "Para pasarlo a Boundless Black 2: cierra el emulador y canjéalo desde PokéData Launcher → Inventario (pulsa «Canjear seleccionados»), o carga tu save en Locke → Save y pulsa «💾 Enviar a Save BB2».",
+            "Después vuelve a abrir el juego y lo tendrás en su bolsillo correspondiente (Medicinas para mentas/cápsulas/parches).",
           ]
         : [
-            "Si es una Menta o efecto directo, pulsa «Aplicar» en el propio objeto dentro de Inventario.",
-            "En cualquier otro caso, úsalo en tu partida y márcalo como usado al terminar.",
+            "Úsalo en tu partida y márcalo como canjeado cuando termines.",
           ],
       actions: canBb2
         ? [
@@ -938,6 +1028,7 @@ export function createInventoryEntryFromShopItem(shopItem) {
     directEffect: Boolean(shopItem.directEffect),
     webOnly: Boolean(shopItem.webOnly),
     bb2ItemId: shopItem.bb2ItemId || null,
+    bb2Pocket: Number.isInteger(shopItem.bb2Pocket) ? shopItem.bb2Pocket : null,
     qty: Number(shopItem.qty) || 1,
     natureId: Number.isInteger(shopItem.natureId) ? shopItem.natureId : null,
     previewPool: shopItem.previewPool || null,

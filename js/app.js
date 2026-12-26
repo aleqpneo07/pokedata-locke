@@ -3753,9 +3753,16 @@ function renderEconomyTab() {
         const picked = pool[Math.floor(Math.random() * pool.length)];
         entry.opened = true;
         entry.revealed = picked;
-        if (entry.previewPool === "mints21" && Number.isInteger(picked.natureId)) {
-          entry.action = "mint";
-          entry.natureId = picked.natureId;
+        if (entry.previewPool === "mints21") {
+          entry.action = "bag";
+          entry.directEffect = false;
+          entry.pocket = "medicine";
+          entry.bb2ItemId = picked.bb2ItemId || null;
+          entry.bb2Pocket = 3;
+          entry.natureId = Number.isInteger(picked.natureId) ? picked.natureId : null;
+        } else if (picked.bb2ItemId) {
+          entry.bb2ItemId = picked.bb2ItemId;
+          entry.bb2Pocket = Number.isInteger(picked.bb2Pocket) ? picked.bb2Pocket : null;
         }
         pushEcoInvHistory(`Abriste ${entry.name}: salió ${picked.name}.`);
         state.ecoRedeemGuide = buildRedemptionGuide("inv_opened", {
@@ -3763,6 +3770,7 @@ function renderEconomyTab() {
           bb2ItemId: picked.bb2ItemId || null,
         });
         persistAndRefreshMeta();
+        syncEconomySharedToRoom();
         renderEconomyTab();
         showUiToast(`🎉 ¡Salió ${picked.name}!`, "success");
       } else if (act === "choose") {
@@ -3771,26 +3779,40 @@ function renderEconomyTab() {
       } else if (act === "revive") {
         showUiToast("🚫 Revivir Pokémon está desactivado en este Locke.", "warn");
         return;
+      } else if (act === "goto_save") {
+        switchTab("save");
+        showUiToast("Carga tu .sav de Boundless Black 2 aquí (o usa PokéData Launcher → Inventario) para inyectarlo al instante.", "info", 4200);
+        return;
       } else if (act === "apply_mon") {
         state.ecoActiveInvPicker = { kind: "pick_mon", invUid: uid, monQuery: "" };
         renderEconomyTab();
       } else if (act === "inject_bb2") {
-        const itemId = entry.revealed?.bb2ItemId || entry.bb2ItemId;
+        const itemId = Number(entry.revealed?.bb2ItemId || entry.bb2ItemId || 0);
         if (!state.bb2?.save || !itemId) {
           showUiToast("Carga primero tu save de Boundless Black 2 en 'Cargar Save'.", "warn");
           return;
         }
         try {
-          const pocket = bb2GuessVanillaPocket(itemId);
+          const pocket = Number.isInteger(state.bb2.romMeta?.itemPocket?.[itemId])
+            ? state.bb2.romMeta.itemPocket[itemId]
+            : Number.isInteger(entry.revealed?.bb2Pocket)
+            ? entry.revealed.bb2Pocket
+            : Number.isInteger(entry.bb2Pocket)
+            ? entry.bb2Pocket
+            : (itemId >= 749 && itemId <= 771) || itemId === 811 || itemId === 812 || itemId === 823
+            ? 3
+            : bb2GuessVanillaPocket(itemId);
+          const dispName = entry.opened && entry.revealed?.name ? entry.revealed.name : entry.name;
           state.bb2.save.addItemToPocket(pocket, itemId, entry.qty || 1);
           entry.used = true;
           entry.usedNote = "Inyectado en BB2";
-          pushEcoInvHistory(`Canjeado en Save BB2: ${entry.name} (×${entry.qty || 1}).`);
-          bb2PushChange?.(`Tienda → +${entry.qty || 1} ${entry.name}`);
-          state.ecoRedeemGuide = buildRedemptionGuide("inv_injected_bb2", { itemName: entry.name });
+          pushEcoInvHistory(`Canjeado en Save BB2: ${dispName} (×${entry.qty || 1}).`);
+          bb2PushChange?.(`Tienda → +${entry.qty || 1} ${dispName}`);
+          state.ecoRedeemGuide = buildRedemptionGuide("inv_injected_bb2", { itemName: dispName });
           persistAndRefreshMeta();
+          syncEconomySharedToRoom();
           renderEconomyTab();
-          showUiToast(`💾 ${entry.name} añadido a la mochila BB2 (recuerda descargar el save re-sellado).`, "success", 3800);
+          showUiToast(`💾 ${dispName} añadido a la mochila BB2 (recuerda descargar el save re-sellado).`, "success", 3800);
         } catch (err) {
           showUiToast(`Error inyectando en BB2: ${err.message}`, "error");
         }
@@ -3850,9 +3872,16 @@ function renderEconomyTab() {
         const found = pool.find((x) => x.id === valId);
         entry.opened = true;
         entry.revealed = found || { id: valId, name: valLabel };
-        if (entry.previewPool === "mints21" && Number.isInteger(found?.natureId)) {
-          entry.action = "mint";
-          entry.natureId = found.natureId;
+        if (entry.previewPool === "mints21") {
+          entry.action = "bag";
+          entry.directEffect = false;
+          entry.pocket = "medicine";
+          entry.bb2ItemId = found?.bb2ItemId || null;
+          entry.bb2Pocket = 3;
+          entry.natureId = Number.isInteger(found?.natureId) ? found.natureId : null;
+        } else if (found?.bb2ItemId) {
+          entry.bb2ItemId = found.bb2ItemId;
+          entry.bb2Pocket = Number.isInteger(found.bb2Pocket) ? found.bb2Pocket : null;
         }
         pushEcoInvHistory(`Elegiste ${valLabel} en ${entry.name}.`);
         state.ecoRedeemGuide = buildRedemptionGuide("inv_chosen", {
@@ -3862,6 +3891,7 @@ function renderEconomyTab() {
       }
       state.ecoActiveInvPicker = null;
       persistAndRefreshMeta();
+      syncEconomySharedToRoom();
       renderEconomyTab();
       showUiToast(`Elegiste ${valLabel}.`, "success");
     },

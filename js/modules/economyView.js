@@ -736,17 +736,16 @@ function _ecoUiRenderInventory(ctx) {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="choose" data-inv-uid="${esc(item.uid)}">🎯 Elegir objeto</button>`);
               } else if (item.action === "revive") {
                 buttons.push(`<span class="meta-pill">🚫 Revivir desactivado</span>`);
-              } else if (["mint", "ability_capsule", "ability_capsule_blind", "ability_patch", "ability_patch_blind"].includes(item.action)) {
-                buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="apply_mon" data-inv-uid="${esc(item.uid)}">✨ Aplicar a Pokémon</button>`);
-                if (item.bb2ItemId && ctx.hasBb2Save) {
-                  buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
-                }
               } else if (item.action === "extra_capture") {
                 buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar como usada</button>`);
               } else {
                 const effBb2 = Number(item.revealed?.bb2ItemId || item.bb2ItemId || 0);
-                if (effBb2 > 0 && ctx.hasBb2Save) {
-                  buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
+                if (effBb2 > 0) {
+                  if (ctx.hasBb2Save) {
+                    buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="inject_bb2" data-inv-uid="${esc(item.uid)}">💾 Enviar a Save BB2</button>`);
+                  } else {
+                    buttons.push(`<button type="button" class="btn btn-primary btn-sm" data-inv-act="goto_save" data-inv-uid="${esc(item.uid)}">💾 Cargar Save para enviar</button>`);
+                  }
                 }
                 buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-inv-act="mark_used" data-inv-uid="${esc(item.uid)}">✅ Marcar canjeado</button>`);
               }
@@ -754,8 +753,11 @@ function _ecoUiRenderInventory(ctx) {
 
             const baseTitle = item.opened && item.revealed?.name ? item.revealed.name : item.name;
             const qtySuffix = item.qty > 1 && !/[×x]\s*\d+\s*$/i.test(String(baseTitle)) ? ` ×${item.qty}` : "";
+            const effBb2Sub = Number(item.revealed?.bb2ItemId || item.bb2ItemId || 0);
             const subLine = item.used
               ? `Usado · ${esc(item.usedNote || "")}`
+              : effBb2Sub > 0 && !ctx.hasBb2Save
+              ? `Listo para canjear en Launcher o Save BB2`
               : item.opened && item.revealed?.name
               ? esc(item.revealed.desc || item.name)
               : _ecoUiFormatTime(item.acquiredAt);
@@ -780,7 +782,7 @@ function _ecoUiRenderInventory(ctx) {
       <div class="card-header">
         <div>
           <h2 class="card-title">🎒 Inventario y Canje</h2>
-          <p class="card-desc">Abre huevos y cajas sorpresa, elige tus objetos competitivos o aplica mentas y cápsulas directamente.</p>
+          <p class="card-desc">Abre huevos y cajas sorpresa, o envía tus objetos, mentas y cápsulas directamente a la mochila de tu save BB2 (vía Launcher o desde Save).</p>
         </div>
         <label class="check-inline">
           <input type="checkbox" id="chk-eco-show-used" ${ctx.showUsedInv ? "checked" : ""} />
