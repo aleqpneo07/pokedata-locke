@@ -75,8 +75,22 @@ export async function fetchLatestLauncherRelease() {
 
 export const CHANGELOG_ENTRIES = [
   {
-    version: "v2.7",
+    version: "v2.8",
     tag: "Actual",
+    title: "Hub competitivo Pokémon Champions (Reg. M-D) y estética 8-bit Pixel-RPG",
+    summary:
+      "Nueva sección Champions con base de datos real del Reglamento M-D, sistema oficial de Puntos de Stat (0–32 / 66 SP) al Nv. 50 y capa visual 8-bit armonizada en toda la web (tema oscuro y claro).",
+    bullets: [
+      "Perfil competitivo por Pokémon con formas Mega, uso real, victorias, barras segmentadas de stats base, daños recibidos y sub-pestañas Sets, Enfrentamientos, Stats, Equipos y Movimientos.",
+      "Calculadora Nv. 50 con reparto 0–32 / 66 SP, benchmarks de velocidad e histograma interactivo de Speed Tiers.",
+      "Constructor de equipos de 6 ranuras con vista previa 18 tipos, cobertura defensiva, exportación Showdown y envío directo a la Arena.",
+      "Bases filtrables de Habilidades, Objetos (con costes en VP y etiqueta Z-A), Movimientos (prioridad, roles y mecánicas) y Calculadora 1v1 con 16 rolls.",
+      "Estética 8-bit Pixel-RPG (Silkscreen, marcos duros, fondo pixel-dot y paisaje pixel art) respetando Dark/Light mode y sin tocar el motor de combate ni el editor BB2.",
+    ],
+  },
+  {
+    version: "v2.7",
+    tag: "Launcher",
     title: "Descarga directa del Launcher, auto-actualizador e imágenes de objetos",
     summary:
       "Enlace permanente en la web para bajar siempre la última versión de PokeData-Launcher.exe vía GitHub Releases, auto-actualizador integrado en 1 clic e imágenes oficiales en toda la tienda e inventario.",
@@ -287,6 +301,18 @@ export function renderHomeView(rootEl, ctx) {
         </div>
         <span class="home-card-foot">Abrir Pokédex y calculadoras →</span>
       </button>
+
+      <button type="button" class="card home-quick-card is-champions" data-home-nav="champions">
+        <div class="home-card-top">
+          <span class="home-card-kicker">🏆 Pokémon Champions</span>
+          <span class="home-card-badge">Reg. M-D</span>
+        </div>
+        <div class="home-card-stats">
+          <span><strong>0–32 SP</strong> Nv. 50</span>
+          <span><strong>Meta</strong> real</span>
+        </div>
+        <span class="home-card-foot">Abrir hub competitivo →</span>
+      </button>
     </section>
   `;
 
@@ -298,6 +324,7 @@ export function renderHomeView(rootEl, ctx) {
     else onNavigate?.("social");
   });
   rootEl.querySelector('[data-home-nav="wiki"]')?.addEventListener("click", () => onNavigate?.("pokedex"));
+  rootEl.querySelector('[data-home-nav="champions"]')?.addEventListener("click", () => onNavigate?.("champions"));
   fetchLatestLauncherRelease().catch(() => {});
 }
 

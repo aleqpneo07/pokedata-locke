@@ -40,6 +40,9 @@ JS_ORDER = [
     "js/modules/battleAnimations.js",
     "js/modules/battleBackgrounds.js",
     "js/modules/arenaSeries.js",
+    "js/data/championsData.js",
+    "js/services/championsService.js",
+    "js/modules/championsView.js",
     "js/app.js",
 ]
 
@@ -66,6 +69,8 @@ def main() -> None:
     css = (ROOT / "css/styles.css").read_text(encoding="utf-8")
     eco_css_path = ROOT / "css/ecosystem.css"
     eco_css = eco_css_path.read_text(encoding="utf-8") if eco_css_path.exists() else ""
+    px_css_path = ROOT / "css/pixel8bit.css"
+    px_css = px_css_path.read_text(encoding="utf-8") if px_css_path.exists() else ""
 
     pokemon_json = (ROOT / "data/pokemon.json").read_text(encoding="utf-8")
     typechart_json = (ROOT / "data/typechart.json").read_text(encoding="utf-8")
@@ -93,7 +98,7 @@ def main() -> None:
     ]
     combined_js = "\n".join(js_chunks).replace("</script>", "<\\/script>")
 
-    inline_style = f"<style>\n{css}\n{eco_css}\n</style>"
+    inline_style = f"<style>\n{css}\n{eco_css}\n{px_css}\n</style>"
     inline_scripts = (
         f"<script>\nwindow.__POKEDATA_BUNDLE__ = {bundle_obj};\n</script>\n"
         f"<script>\n(function () {{\n\"use strict\";\n{combined_js}\n}})();\n</script>"
@@ -101,6 +106,7 @@ def main() -> None:
 
     out_html = html.replace('<link rel="stylesheet" href="css/styles.css" />', inline_style)
     out_html = out_html.replace('<link rel="stylesheet" href="css/ecosystem.css" />', "")
+    out_html = out_html.replace('<link rel="stylesheet" href="css/pixel8bit.css" />', "")
     out_html = out_html.replace(
         '<script type="module" src="js/app.js"></script>',
         inline_scripts,

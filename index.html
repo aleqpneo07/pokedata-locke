@@ -8,9 +8,10 @@
   <link rel="apple-touch-icon" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/ecosystem.css" />
+  <link rel="stylesheet" href="css/pixel8bit.css" />
 </head>
 <body>
   <!-- Minimalist Two-Level Top Navigation -->
@@ -29,6 +30,7 @@
         <nav class="primary-nav" id="primary-nav" aria-label="Secciones principales">
           <button type="button" class="primary-nav-link active" data-section="home">Inicio</button>
           <button type="button" class="primary-nav-link" data-section="locke">Locke</button>
+          <button type="button" class="primary-nav-link" data-section="champions">🏆 Champions</button>
           <button type="button" class="primary-nav-link" data-section="wiki">Wiki</button>
           <button type="button" class="primary-nav-link" data-section="changelog" title="Notas de actualización">Notas</button>
         </nav>
@@ -71,6 +73,15 @@
         <button type="button" class="subnav-link" data-tab="arena" role="tab">Arena <span class="subnav-badge hidden" id="tab-arena-pill">Reto</span></button>
         <button type="button" class="subnav-link" data-tab="social" role="tab">Sala <span class="subnav-dot hidden" id="tab-room-pill" title="Online"></span></button>
         <button type="button" class="subnav-link" data-tab="save" role="tab">Save <span class="subnav-dot hidden" id="tab-autosync-pill" title="Auto-Sync activo"></span></button>
+      </div>
+
+      <div class="container subnav-inner hidden" id="subnav-champions" role="tablist" aria-label="Herramientas de Pokémon Champions">
+        <button type="button" class="subnav-link" data-tab="champions" data-champ-view="pokemon" role="tab">Pokémon</button>
+        <button type="button" class="subnav-link" data-tab="champions" data-champ-view="builder" role="tab">Constructor</button>
+        <button type="button" class="subnav-link" data-tab="champions" data-champ-view="abilities" role="tab">Habilidades</button>
+        <button type="button" class="subnav-link" data-tab="champions" data-champ-view="items" role="tab">Objetos</button>
+        <button type="button" class="subnav-link" data-tab="champions" data-champ-view="moves" role="tab">Movimientos</button>
+        <button type="button" class="subnav-link" data-tab="champions" data-champ-view="calc" role="tab">Calc. 1v1</button>
       </div>
 
       <div class="container subnav-inner hidden" id="subnav-wiki" role="tablist" aria-label="Herramientas de la Wiki">
@@ -1630,6 +1641,11 @@
 
         <div id="cards-catalog-body" class="cards-catalog-body"></div>
       </section>
+    </div>
+
+    <!-- TAB CHAMPIONS: HUB COMPETITIVO POKÉMON CHAMPIONS -->
+    <div id="tab-champions" class="tab-panel hidden">
+      <div id="champions-root"></div>
     </div>
   </main>
 

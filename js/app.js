@@ -138,6 +138,24 @@ import {
 } from "./services/economyService.js";
 import { renderEconomyHub } from "./modules/economyView.js";
 import { renderHomeView, renderChangelogView, fetchLatestLauncherRelease } from "./modules/homeAndChangelogView.js";
+import { CHAMPIONS_META_POKEMON, CHAMPIONS_TEAMS } from "./data/championsData.js";
+import {
+  CHAMPIONS_MAX_SP,
+  CHAMPIONS_TOTAL_SP,
+  clampChampionsSpMap,
+  spToClassicEv,
+  calcChampionsStats6,
+  buildChampionsAbilitiesIndex,
+  buildChampionsItemsIndex,
+  buildChampionsMovesIndex,
+  createChampionsMonFromMeta,
+  loadChampionsTeams,
+  saveChampionsTeams,
+  exportChampionsSetToShowdown,
+  exportChampionsTeamToShowdown,
+  getChampionsMetaEntry,
+} from "./services/championsService.js";
+import { renderChampionsHub } from "./modules/championsView.js";
 import {
   preloadBattleFxSprites,
   playArenaMoveAnimation,
@@ -324,6 +342,43 @@ const state = {
   cardsWeighted: true,
   cardsLastDrawn: null,
   cardsDrawing: false,
+  champions: {
+    subview: "pokemon",
+    selectedId: "heatran",
+    profileTab: "sets",
+    showRoster: false,
+    customSp: null,
+    customNature: null,
+    doubles: true,
+    teamFilter: "all",
+    rosterQuery: "",
+    rosterType: "",
+    rosterReg: "",
+    rosterSort: "usage",
+    rosterMegaOnly: false,
+    rosterAllDex: false,
+    abFilters: { q: "", roles: [], types: [], mega: "all", reg: "", sort: "usage" },
+    itFilters: { q: "", cat: "all", types: [], effects: [], vp: "", sort: "usage" },
+    mvFilters: { q: "", types: [], cat: "", roles: [], mechs: [], sort: "usage" },
+    teams: loadChampionsTeams(),
+    activeTeamIdx: 0,
+    activeSlotIdx: 0,
+    builderForceAdd: false,
+    builderQuery: "",
+    builderSort: "usage",
+    builderPreviewId: "primarina",
+    calc: {
+      atkId: "heatran",
+      defId: "rillaboom",
+      moveId: "heatwave",
+      doubles: true,
+      weather: "",
+      terrain: "",
+    },
+    abilitiesIndex: null,
+    itemsIndex: null,
+    movesIndex: null,
+  },
 };
 
 function getMyClientId() {
@@ -556,6 +611,7 @@ function getGameTemplateById(gameId) {
 const TAB_SECTION_MAP = {
   home: "home",
   changelog: "changelog",
+  champions: "champions",
   pokedex: "wiki",
   combat: "wiki",
   dashboard: "locke",
@@ -577,16 +633,20 @@ function syncSubnavActiveState() {
 
   const bar = $("subnav-bar");
   const lockeNav = $("subnav-locke");
+  const champNav = $("subnav-champions");
   const wikiNav = $("subnav-wiki");
-  if (bar) bar.classList.toggle("hidden", section !== "locke" && section !== "wiki");
+  if (bar) bar.classList.toggle("hidden", section !== "locke" && section !== "wiki" && section !== "champions");
   if (lockeNav) lockeNav.classList.toggle("hidden", section !== "locke");
+  if (champNav) champNav.classList.toggle("hidden", section !== "champions");
   if (wikiNav) wikiNav.classList.toggle("hidden", section !== "wiki");
 
   document.querySelectorAll("#subnav-bar .subnav-link[data-tab]").forEach((btn) => {
     const matchTab = btn.dataset.tab === state.activeTab;
     const matchEco =
       btn.dataset.tab !== "economy" || !btn.dataset.ecoSubtab || btn.dataset.ecoSubtab === state.ecoSubtab;
-    btn.classList.toggle("active", matchTab && matchEco);
+    const matchChamp =
+      btn.dataset.tab !== "champions" || !btn.dataset.champView || btn.dataset.champView === state.champions.subview;
+    btn.classList.toggle("active", matchTab && matchEco && matchChamp);
   });
 }
 
@@ -619,11 +679,531 @@ function renderChangelogTab() {
   renderChangelogView($("changelog-root"));
 }
 
+function ensureChampionsIndexes() {
+  const ch = state.champions;
+  if (!ch.abilitiesIndex && state.abilities.length) {
+    ch.abilitiesIndex = buildChampionsAbilitiesIndex(state.abilities, state.byId);
+  }
+  if (!ch.itemsIndex && state.items.length) {
+    ch.itemsIndex = buildChampionsItemsIndex(state.items, state.byId);
+  }
+  if (!ch.movesIndex && state.moves.length) {
+    ch.movesIndex = buildChampionsMovesIndex(state.moves);
+  }
+}
+
+function getEffectiveChampSpread(speciesId) {
+  const sp = state.byId.get(speciesId);
+  const meta = getChampionsMetaEntry(speciesId);
+  const fallback = {
+    nature: meta?.natures?.[0]?.id ?? ((sp?.stats?.atk || 0) >= (sp?.stats?.spa || 0) ? 3 : 15),
+    sp:
+      (sp?.stats?.atk || 0) >= (sp?.stats?.spa || 0)
+        ? { hp: 2, atk: 32, def: 0, spa: 0, spd: 0, spe: 32 }
+        : { hp: 2, atk: 0, def: 0, spa: 32, spd: 0, spe: 32 },
+  };
+  return meta?.spreads?.[0] || fallback;
+}
+
+function clampChampStatChange(currentSp, statKey, requestedVal) {
+  const keys = ["hp", "atk", "def", "spa", "spd", "spe"];
+  const base = {};
+  let otherUsed = 0;
+  for (const k of keys) {
+    base[k] = Math.max(0, Math.min(CHAMPIONS_MAX_SP, Math.floor(Number(currentSp?.[k]) || 0)));
+    if (k !== statKey) otherUsed += base[k];
+  }
+  const allow = Math.min(CHAMPIONS_MAX_SP, Math.max(0, CHAMPIONS_TOTAL_SP - otherUsed));
+  const nextVal = Math.max(0, Math.min(allow, Math.floor(Number(requestedVal) || 0)));
+  base[statKey] = nextVal;
+  return base;
+}
+
+function copyTextWithToast(text, okMsg = "Copiado al portapapeles.") {
+  if (!text) return;
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => showGlobalToast(okMsg, "success"))
+      .catch(() => showGlobalToast("No se pudo copiar automáticamente.", "warn"));
+  } else {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showGlobalToast(okMsg, "success");
+    } catch {
+      showGlobalToast("No se pudo copiar automáticamente.", "warn");
+    }
+  }
+}
+
+function toggleArrayItem(arr, item) {
+  const list = Array.isArray(arr) ? [...arr] : [];
+  const idx = list.indexOf(item);
+  if (idx >= 0) list.splice(idx, 1);
+  else list.push(item);
+  return list;
+}
+
+function renderChampionsTab(focusId = null) {
+  const root = $("champions-root");
+  if (!root || !state.pokemon.length) return;
+  ensureChampionsIndexes();
+  const ch = state.champions;
+  let caret = null;
+  if (focusId) {
+    const prev = document.getElementById(focusId);
+    if (prev && typeof prev.selectionStart === "number") {
+      caret = [prev.selectionStart, prev.selectionEnd];
+    }
+  }
+
+  const getActiveTeam = () => {
+    if (!Array.isArray(ch.teams) || ch.teams.length === 0) {
+      ch.teams = loadChampionsTeams();
+    }
+    ch.activeTeamIdx = Math.max(0, Math.min(ch.teams.length - 1, ch.activeTeamIdx || 0));
+    return ch.teams[ch.activeTeamIdx];
+  };
+
+  renderChampionsHub(root, {
+    ch,
+    pokemon: state.pokemon,
+    byId: state.byId,
+    movesById: state.movesById,
+    itemsById: state.itemsById,
+    abilitiesByClean: state.abilitiesByClean,
+    typeChart: state.typeChart,
+    abilitiesIndex: ch.abilitiesIndex || [],
+    itemsIndex: ch.itemsIndex || [],
+    movesIndex: ch.movesIndex || [],
+    attachSprite: attachSpriteWithFallback,
+    onSubview: (view) => {
+      ch.subview = view || "pokemon";
+      syncSubnavActiveState();
+      renderChampionsTab();
+    },
+    onSelectMon: (id) => {
+      if (!state.byId.has(id)) return;
+      ch.selectedId = id;
+      ch.customSp = null;
+      ch.customNature = null;
+      ch.subview = "pokemon";
+      syncSubnavActiveState();
+      renderChampionsTab();
+    },
+    onProfileTab: (tab) => {
+      ch.profileTab = tab || "sets";
+      renderChampionsTab();
+    },
+    onToggleRoster: (force) => {
+      ch.showRoster = typeof force === "boolean" ? force : !ch.showRoster;
+      renderChampionsTab();
+    },
+    onRosterFilter: (patch, fid) => {
+      Object.assign(ch, patch || {});
+      renderChampionsTab(fid || null);
+    },
+    onCopyCurrentSet: () => {
+      const sp = state.byId.get(ch.selectedId);
+      if (!sp) return;
+      const meta = getChampionsMetaEntry(sp.id);
+      const def = getEffectiveChampSpread(sp.id);
+      const mon = {
+        speciesId: sp.id,
+        item: meta?.items?.[0]?.id || "",
+        ability: meta?.abilities?.[0]?.name || sp.abilities?.[0]?.name || "",
+        nature: Number.isInteger(ch.customNature) ? ch.customNature : def.nature,
+        sp: ch.customSp || def.sp,
+        moves: (meta?.moves || []).slice(0, 4).map((m) => m.id),
+      };
+      copyTextWithToast(
+        exportChampionsSetToShowdown(mon, state.byId, state.movesById, state.itemsById),
+        `Set de ${sp.displayEs || sp.name} copiado (formato Showdown).`
+      );
+    },
+    onSendCurrentToBuilder: () => {
+      const team = getActiveTeam();
+      const mon = createChampionsMonFromMeta(ch.selectedId, state.byId);
+      if (!mon) return;
+      const def = getEffectiveChampSpread(ch.selectedId);
+      mon.sp = clampChampionsSpMap(ch.customSp || def.sp);
+      mon.nature = Number.isInteger(ch.customNature) ? ch.customNature : def.nature;
+      const emptyIdx = team.mons.findIndex((x) => !x);
+      if (emptyIdx >= 0) {
+        team.mons[emptyIdx] = mon;
+        ch.activeSlotIdx = emptyIdx;
+      } else if (team.mons.length < 6) {
+        team.mons.push(mon);
+        ch.activeSlotIdx = team.mons.length - 1;
+      } else {
+        team.mons[ch.activeSlotIdx || 0] = mon;
+      }
+      saveChampionsTeams(ch.teams);
+      ch.builderForceAdd = false;
+      ch.subview = "builder";
+      syncSubnavActiveState();
+      renderChampionsTab();
+      showGlobalToast("Añadido al Constructor de Equipos Champions.", "success");
+    },
+    onOpenCalcForMon: () => {
+      const sp = state.byId.get(ch.selectedId);
+      const meta = getChampionsMetaEntry(ch.selectedId);
+      const atkMove = (meta?.moves || []).find((m) => (state.movesById.get(m.id)?.power || 0) > 0);
+      ch.calc.atkId = sp?.id || ch.selectedId;
+      if (atkMove) ch.calc.moveId = atkMove.id;
+      if (ch.calc.defId === ch.calc.atkId) {
+        ch.calc.defId = ch.calc.atkId === "rillaboom" ? "heatran" : "rillaboom";
+      }
+      ch.subview = "calc";
+      syncSubnavActiveState();
+      renderChampionsTab();
+    },
+    onApplySpread: (spreadObj) => {
+      if (!spreadObj) return;
+      ch.customSp = clampChampionsSpMap(spreadObj.sp);
+      if (Number.isInteger(Number(spreadObj.nature))) {
+        ch.customNature = Number(spreadObj.nature);
+      }
+      renderChampionsTab();
+      showGlobalToast("Reparto de Puntos de Stat aplicado.", "info");
+    },
+    onChangeNature: (natId) => {
+      ch.customNature = Number(natId) || 0;
+      renderChampionsTab();
+    },
+    onResetSp: () => {
+      ch.customSp = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+      renderChampionsTab();
+    },
+    onChangeSp: (statKey, val) => {
+      const cur = ch.customSp || getEffectiveChampSpread(ch.selectedId).sp;
+      const next = clampChampStatChange(cur, statKey, val);
+      ch.customSp = next;
+      const sp = state.byId.get(ch.selectedId);
+      const nat = Number.isInteger(ch.customNature) ? ch.customNature : getEffectiveChampSpread(ch.selectedId).nature;
+      const stats6 = calcChampionsStats6(sp?.stats, next, nat);
+      const slider = root.querySelector(`[data-ch-sp-slider="${statKey}"]`);
+      if (slider) {
+        slider.value = String(next[statKey]);
+        const row = slider.closest(".ch-sp-row");
+        const stepSpan = row?.querySelector(".ch-sp-stepper span");
+        const finalEl = row?.querySelector(".ch-sp-final");
+        if (stepSpan) stepSpan.textContent = String(next[statKey]);
+        if (finalEl) finalEl.textContent = String(stats6[statKey]);
+        const footer = slider.closest(".ch-panel")?.querySelector(".ch-sp-footer");
+        if (footer) {
+          footer.innerHTML = `<span>Total Base: <strong>${sp?.bst || 0}</strong></span><span>Quedan <strong>${stats6.spLeft}</strong> de ${CHAMPIONS_TOTAL_SP} puntos</span><span>Total Nv. 50: <strong>${stats6.total}</strong></span>`;
+        }
+      }
+    },
+    onStepSp: (statKey, delta) => {
+      const cur = ch.customSp || getEffectiveChampSpread(ch.selectedId).sp;
+      ch.customSp = clampChampStatChange(cur, statKey, (cur[statKey] || 0) + delta);
+      renderChampionsTab();
+    },
+    onToggleDoubles: (flag) => {
+      ch.doubles = Boolean(flag);
+      renderChampionsTab();
+    },
+    onOpenCalcVs: (oppId) => {
+      const meta = getChampionsMetaEntry(ch.selectedId);
+      const atkMove = (meta?.moves || []).find((m) => (state.movesById.get(m.id)?.power || 0) > 0);
+      ch.calc.atkId = ch.selectedId;
+      ch.calc.defId = oppId;
+      if (atkMove) ch.calc.moveId = atkMove.id;
+      ch.calc.doubles = ch.doubles !== false;
+      ch.subview = "calc";
+      syncSubnavActiveState();
+      renderChampionsTab();
+    },
+    onTeamFilter: (filter) => {
+      ch.teamFilter = filter || "all";
+      renderChampionsTab();
+    },
+    onImportTournamentTeam: (teamId) => {
+      const src = CHAMPIONS_TEAMS.find((t) => t.id === teamId);
+      if (!src) return;
+      const cloned = {
+        id: `ch_imp_${Date.now()}`,
+        name: `${src.player} (${src.badge})`,
+        reg: "M-D",
+        mons: src.mons.map((m) => {
+          const base = createChampionsMonFromMeta(m.speciesId, state.byId);
+          return {
+            ...(base || { speciesId: m.speciesId, sp: { hp: 2, atk: 0, def: 0, spa: 32, spd: 0, spe: 32 }, nature: 0, moves: ["protect"] }),
+            item: m.item || base?.item || "",
+            ability: m.ability || base?.ability || "",
+            nature: Number.isInteger(m.nature) ? m.nature : (base?.nature ?? 0),
+            sp: clampChampionsSpMap(m.sp || base?.sp),
+            moves: Array.isArray(m.moves) && m.moves.length ? [...m.moves] : (base?.moves || ["protect"]),
+          };
+        }),
+      };
+      ch.teams.push(cloned);
+      ch.activeTeamIdx = ch.teams.length - 1;
+      ch.activeSlotIdx = 0;
+      ch.builderForceAdd = false;
+      saveChampionsTeams(ch.teams);
+      ch.subview = "builder";
+      syncSubnavActiveState();
+      renderChampionsTab();
+      showGlobalToast(`Equipo de ${src.player} cargado en el Constructor.`, "success");
+    },
+    onAbFilter: (patch, fid) => {
+      Object.assign(ch.abFilters, patch || {});
+      renderChampionsTab(fid || null);
+    },
+    onAbToggleRole: (roleId) => {
+      ch.abFilters.roles = toggleArrayItem(ch.abFilters.roles, roleId);
+      renderChampionsTab();
+    },
+    onAbToggleType: (t) => {
+      ch.abFilters.types = toggleArrayItem(ch.abFilters.types, t);
+      renderChampionsTab();
+    },
+    onItFilter: (patch, fid) => {
+      Object.assign(ch.itFilters, patch || {});
+      renderChampionsTab(fid || null);
+    },
+    onItToggleType: (t) => {
+      ch.itFilters.types = toggleArrayItem(ch.itFilters.types, t);
+      renderChampionsTab();
+    },
+    onItToggleEffect: (eff) => {
+      ch.itFilters.effects = toggleArrayItem(ch.itFilters.effects, eff);
+      renderChampionsTab();
+    },
+    onMvFilter: (patch, fid) => {
+      Object.assign(ch.mvFilters, patch || {});
+      renderChampionsTab(fid || null);
+    },
+    onMvToggleType: (t) => {
+      ch.mvFilters.types = toggleArrayItem(ch.mvFilters.types, t);
+      renderChampionsTab();
+    },
+    onMvToggleRole: (roleId) => {
+      ch.mvFilters.roles = toggleArrayItem(ch.mvFilters.roles, roleId);
+      renderChampionsTab();
+    },
+    onMvToggleMech: (mc) => {
+      ch.mvFilters.mechs = toggleArrayItem(ch.mvFilters.mechs, mc);
+      renderChampionsTab();
+    },
+    onBuilderSelectTeam: (idx) => {
+      ch.activeTeamIdx = Math.max(0, Math.min(ch.teams.length - 1, idx || 0));
+      ch.activeSlotIdx = 0;
+      ch.builderForceAdd = false;
+      renderChampionsTab();
+    },
+    onBuilderRenameTeam: (name) => {
+      const team = getActiveTeam();
+      team.name = String(name || "").slice(0, 48);
+      saveChampionsTeams(ch.teams);
+      const sel = root.querySelector("#ch-b-team-sel");
+      const opt = sel?.options?.[ch.activeTeamIdx];
+      if (opt) opt.textContent = `${team.name || "Sin nombre"} (${team.mons.length}/6)`;
+    },
+    onBuilderNewTeam: () => {
+      ch.teams.push({
+        id: `ch_team_${Date.now()}`,
+        name: `Equipo Champions ${ch.teams.length + 1}`,
+        reg: "M-D",
+        mons: [],
+      });
+      ch.activeTeamIdx = ch.teams.length - 1;
+      ch.activeSlotIdx = 0;
+      ch.builderForceAdd = true;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderExport: () => {
+      const team = getActiveTeam();
+      const txt = exportChampionsTeamToShowdown(team, state.byId, state.movesById, state.itemsById);
+      if (!txt) {
+        showGlobalToast("Añade al menos 1 Pokémon al equipo para exportar.", "warn");
+        return;
+      }
+      copyTextWithToast(txt, `Equipo "${team.name}" copiado en formato Showdown.`);
+    },
+    onBuilderSendToArena: async () => {
+      const team = getActiveTeam();
+      if (!team.mons.length) {
+        showGlobalToast("El equipo Champions está vacío.", "warn");
+        return;
+      }
+      if (state.locke.team.length > 0) {
+        const ok = await openUiConfirm({
+          title: "Enviar equipo a la Arena",
+          message: `Tu equipo actual del Locke (${state.locke.team.length}/6) será reemplazado por "${team.name}" (${team.mons.length}/6, Nv. 50) para probarlo en la Arena. ¿Continuar?`,
+          confirmLabel: "Sí, reemplazar",
+        });
+        if (!ok) return;
+      }
+      state.locke.team = team.mons
+        .slice(0, 6)
+        .map((m) => {
+          const sp = state.byId.get(m.speciesId);
+          if (!sp) return null;
+          const cleanSp = clampChampionsSpMap(m.sp);
+          return createEmptyMon(sp, 50, {
+            route: "Pokémon Champions",
+            item: m.item || "none",
+            ability: m.ability || sp.abilities?.[0]?.name || "",
+            nature: Number(m.nature) || 0,
+            moves: (m.moves || []).slice(0, 4),
+            ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+            evs: {
+              hp: spToClassicEv(cleanSp.hp),
+              atk: spToClassicEv(cleanSp.atk),
+              def: spToClassicEv(cleanSp.def),
+              spa: spToClassicEv(cleanSp.spa),
+              spd: spToClassicEv(cleanSp.spd),
+              spe: spToClassicEv(cleanSp.spe),
+            },
+          });
+        })
+        .filter(Boolean);
+      persistAndRefreshMeta(true);
+      const fmtSel = $("arena-format");
+      if (fmtSel) fmtSel.value = "gen9customgame";
+      switchTab("arena");
+      showGlobalToast(`Equipo "${team.name}" listo en Arena (Nv. 50).`, "success");
+    },
+    onBuilderSelectSlot: (idx) => {
+      ch.activeSlotIdx = Math.max(0, Math.min(5, idx || 0));
+      const team = getActiveTeam();
+      ch.builderForceAdd = !team.mons[ch.activeSlotIdx];
+      if (team.mons[ch.activeSlotIdx]) ch.builderPreviewId = team.mons[ch.activeSlotIdx].speciesId;
+      renderChampionsTab();
+    },
+    onBuilderRemoveSlot: (idx) => {
+      const team = getActiveTeam();
+      team.mons.splice(idx, 1);
+      ch.activeSlotIdx = Math.max(0, Math.min(5, idx));
+      ch.builderForceAdd = !team.mons[ch.activeSlotIdx];
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderForceAdd: () => {
+      ch.builderForceAdd = true;
+      renderChampionsTab();
+    },
+    onBuilderApplyMetaSet: () => {
+      const team = getActiveTeam();
+      const cur = team.mons[ch.activeSlotIdx];
+      if (!cur) return;
+      const metaMon = createChampionsMonFromMeta(cur.speciesId, state.byId);
+      if (metaMon) {
+        team.mons[ch.activeSlotIdx] = metaMon;
+        saveChampionsTeams(ch.teams);
+        renderChampionsTab();
+        showGlobalToast("Set de torneo aplicado.", "success");
+      }
+    },
+    onBuilderSearch: (q, fid) => {
+      ch.builderQuery = q;
+      renderChampionsTab(fid || null);
+    },
+    onBuilderSort: (sortKey) => {
+      ch.builderSort = sortKey || "usage";
+      renderChampionsTab();
+    },
+    onBuilderPreview: (id) => {
+      if (!state.byId.has(id)) return;
+      ch.builderPreviewId = id;
+      renderChampionsTab();
+    },
+    onBuilderAddMon: (id) => {
+      const team = getActiveTeam();
+      const mon = createChampionsMonFromMeta(id, state.byId);
+      if (!mon) return;
+      team.mons[ch.activeSlotIdx] = mon;
+      ch.builderPreviewId = id;
+      ch.builderForceAdd = false;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderEditMon: (patch) => {
+      const team = getActiveTeam();
+      const cur = team.mons[ch.activeSlotIdx];
+      if (!cur) return;
+      Object.assign(cur, patch || {});
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderEditMove: (mi, mid) => {
+      const team = getActiveTeam();
+      const cur = team.mons[ch.activeSlotIdx];
+      if (!cur) return;
+      const arr = Array.isArray(cur.moves) ? [...cur.moves] : ["", "", "", ""];
+      while (arr.length < 4) arr.push("");
+      arr[mi] = mid;
+      cur.moves = arr.filter(Boolean);
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderEditSp: (statKey, val) => {
+      const team = getActiveTeam();
+      const cur = team.mons[ch.activeSlotIdx];
+      if (!cur) return;
+      const next = clampChampStatChange(cur.sp, statKey, val);
+      cur.sp = next;
+      saveChampionsTeams(ch.teams);
+      const sp = state.byId.get(cur.speciesId);
+      const stats6 = calcChampionsStats6(sp?.stats, next, cur.nature);
+      const slider = root.querySelector(`[data-ch-b-sp="${statKey}"]`);
+      if (slider) {
+        slider.value = String(next[statKey]);
+        const row = slider.closest(".ch-sp-row");
+        const stepSpan = row?.querySelector(".ch-sp-stepper span");
+        const finalEl = row?.querySelector(".ch-sp-final");
+        if (stepSpan) stepSpan.textContent = String(next[statKey]);
+        if (finalEl) finalEl.textContent = String(stats6[statKey]);
+        const footer = slider.closest(".ch-panel")?.querySelector(".ch-sp-footer");
+        if (footer) {
+          footer.innerHTML = `<span>Quedan <strong>${stats6.spLeft}</strong> de ${CHAMPIONS_TOTAL_SP} SP</span><span>Total Nv. 50: <strong>${stats6.total}</strong></span>`;
+        }
+      }
+    },
+    onCalcChange: (patch) => {
+      Object.assign(ch.calc, patch || {});
+      if (patch?.atkId) {
+        const meta = getChampionsMetaEntry(patch.atkId);
+        const atkMove = (meta?.moves || []).find((m) => (state.movesById.get(m.id)?.power || 0) > 0);
+        if (atkMove) ch.calc.moveId = atkMove.id;
+      }
+      renderChampionsTab();
+    },
+  });
+
+  if (focusId) {
+    const el = document.getElementById(focusId);
+    if (el) {
+      el.focus();
+      if (caret && typeof el.setSelectionRange === "function") {
+        try {
+          el.setSelectionRange(caret[0], caret[1]);
+        } catch {}
+      }
+    }
+  }
+}
+
 function switchTab(tabName, opts = {}) {
   state.activeTab = tabName;
   if (tabName === "economy" && opts.ecoSubtab) {
     state.ecoSubtab = opts.ecoSubtab;
     state.ecoActiveInvPicker = null;
+  }
+  if (tabName === "champions" && opts.champView) {
+    state.champions.subview = opts.champView;
   }
   const section = TAB_SECTION_MAP[tabName] || "home";
   if (section === "locke") state.lastLockeTab = tabName;
@@ -640,6 +1220,7 @@ function switchTab(tabName, opts = {}) {
 
   if (tabName === "home") renderHomeTab();
   else if (tabName === "changelog") renderChangelogTab();
+  else if (tabName === "champions") renderChampionsTab();
   else if (tabName === "dashboard") renderDashboardTab();
   else if (tabName === "team") renderTeamTab();
   else if (tabName === "tracker") renderTrackerTab();
@@ -4089,6 +4670,7 @@ function bindEvents() {
     const sec = btn.dataset.section;
     if (sec === "home") switchTab("home");
     else if (sec === "changelog") switchTab("changelog");
+    else if (sec === "champions") switchTab("champions", { champView: state.champions.subview });
     else if (sec === "locke") switchTab(state.lastLockeTab || "dashboard");
     else if (sec === "wiki") switchTab(state.lastWikiTab || "pokedex");
   });
@@ -4097,7 +4679,9 @@ function bindEvents() {
     const btn = e.target.closest("[data-tab]");
     if (!btn) return;
     const ecoSubtab = btn.dataset.ecoSubtab || undefined;
-    switchTab(btn.dataset.tab, ecoSubtab ? { ecoSubtab } : undefined);
+    const champView = btn.dataset.champView || undefined;
+    const opts = ecoSubtab ? { ecoSubtab } : champView ? { champView } : undefined;
+    switchTab(btn.dataset.tab, opts);
   });
 
   $("topbar-room-btn")?.addEventListener("click", () => switchTab("social"));
@@ -11661,7 +12245,7 @@ async function init() {
     selectPokemon(initialId, false);
     renderCatalog();
 
-    const validTabs = ["home", "changelog", "dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "economy", "social", "save"];
+    const validTabs = ["home", "changelog", "champions", "dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "economy", "social", "save"];
     if (new URLSearchParams(location.search).get("room")) {
       switchTab("social");
     } else if (state.byId.has(initialHash)) {
