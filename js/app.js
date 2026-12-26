@@ -155,6 +155,8 @@ import {
   exportChampionsSetToShowdown,
   exportChampionsTeamToShowdown,
   getChampionsMetaEntry,
+  getChampionsCalcPresetSp,
+  convertParsedShowdownMonToChampions,
 } from "./services/championsService.js";
 import { renderChampionsHub } from "./modules/championsView.js";
 import {
@@ -211,6 +213,8 @@ const state = {
   typeChart: {},
   activeTab: "pokedex",
   guideGameId: null,
+  guideFilter: "all",
+  guideQuery: "",
   current: null,
   animated: true,
   shiny: false,
@@ -285,6 +289,9 @@ const state = {
   ecoSubtab: "shop",
   ecoShopPocket: "all",
   ecoShopQuery: "",
+  ecoShopAffordableOnly: false,
+  ecoInvQuery: "",
+  ecoMissionsQuery: "",
   ecoShowHistory: false,
   ecoShowConfig: false,
   ecoShowUsedInv: false,
@@ -358,6 +365,8 @@ const state = {
     rosterSort: "usage",
     rosterMegaOnly: false,
     rosterAllDex: false,
+    muFilter: "all",
+    muQuery: "",
     abFilters: { q: "", roles: [], types: [], mega: "all", reg: "", sort: "usage" },
     itFilters: { q: "", cat: "all", types: [], effects: [], vp: "", sort: "usage" },
     mvFilters: { q: "", types: [], cat: "", roles: [], mechs: [], sort: "usage" },
@@ -365,7 +374,11 @@ const state = {
     activeTeamIdx: 0,
     activeSlotIdx: 0,
     builderForceAdd: false,
+    builderShowImport: false,
     builderQuery: "",
+    builderType: "",
+    builderMegaOnly: false,
+    builderAllDex: false,
     builderSort: "usage",
     builderPreviewId: "primarina",
     calc: {
@@ -375,6 +388,22 @@ const state = {
       doubles: true,
       weather: "",
       terrain: "",
+      isCrit: false,
+      helpingHand: false,
+      reflect: false,
+      lightScreen: false,
+      atkNature: null,
+      atkItem: null,
+      atkAbility: null,
+      atkPreset: "meta",
+      atkSp: null,
+      atkStage: 0,
+      defNature: null,
+      defItem: null,
+      defAbility: null,
+      defPreset: "meta",
+      defSp: null,
+      defStage: 0,
     },
     abilitiesIndex: null,
     itemsIndex: null,
@@ -811,6 +840,42 @@ function renderChampionsTab(focusId = null) {
       Object.assign(ch, patch || {});
       renderChampionsTab(fid || null);
     },
+    onStepMetaMon: (delta) => {
+      const sorted = [...CHAMPIONS_META_POKEMON].sort((a, b) => b.usage - a.usage);
+      if (!sorted.length) return;
+      const curIdx = sorted.findIndex((m) => m.id === ch.selectedId);
+      const nextIdx = curIdx === -1 ? 0 : (curIdx + delta + sorted.length) % sorted.length;
+      ch.selectedId = sorted[nextIdx].id;
+      ch.customSp = null;
+      ch.customNature = null;
+      renderChampionsTab();
+    },
+    attachQuickSearch: (inputEl, ddEl, onPick) => {
+      inputEl.addEventListener("input", () => {
+        const q = inputEl.value.trim();
+        if (!q) {
+          ddEl.classList.add("hidden");
+          return;
+        }
+        const hits = searchPokemon(state.pokemon, q, 8);
+        renderDropdown(ddEl, hits, -1, (picked) => {
+          ddEl.classList.add("hidden");
+          inputEl.value = "";
+          onPick(picked);
+        });
+      });
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") ddEl.classList.add("hidden");
+        else if (e.key === "Enter") {
+          const hits = searchPokemon(state.pokemon, inputEl.value.trim(), 1);
+          if (hits[0]) {
+            ddEl.classList.add("hidden");
+            inputEl.value = "";
+            onPick(hits[0]);
+          }
+        }
+      });
+    },
     onCopyCurrentSet: () => {
       const sp = state.byId.get(ch.selectedId);
       if (!sp) return;
@@ -883,6 +948,14 @@ function renderChampionsTab(focusId = null) {
       ch.customSp = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
       renderChampionsTab();
     },
+    onApplyStatsPreset: (presetKey) => {
+      const sp = state.byId.get(ch.selectedId);
+      const p = getChampionsCalcPresetSp(presetKey, sp);
+      ch.customSp = clampChampionsSpMap(p.sp);
+      ch.customNature = p.nature;
+      renderChampionsTab();
+      showGlobalToast(presetKey === "meta" ? "Reparto meta oficial restaurado." : "Preset de SP aplicado.", "info");
+    },
     onChangeSp: (statKey, val) => {
       const cur = ch.customSp || getEffectiveChampSpread(ch.selectedId).sp;
       const next = clampChampStatChange(cur, statKey, val);
@@ -913,13 +986,31 @@ function renderChampionsTab(focusId = null) {
       ch.doubles = Boolean(flag);
       renderChampionsTab();
     },
+    onMuFilter: (patch, fid) => {
+      Object.assign(ch, patch || {});
+      renderChampionsTab(fid || null);
+    },
     onOpenCalcVs: (oppId) => {
       const meta = getChampionsMetaEntry(ch.selectedId);
       const atkMove = (meta?.moves || []).find((m) => (state.movesById.get(m.id)?.power || 0) > 0);
-      ch.calc.atkId = ch.selectedId;
-      ch.calc.defId = oppId;
+      Object.assign(ch.calc, {
+        atkId: ch.selectedId,
+        defId: oppId,
+        atkNature: Number.isInteger(ch.customNature) ? ch.customNature : null,
+        atkSp: ch.customSp ? clampChampionsSpMap(ch.customSp) : null,
+        atkItem: null,
+        atkAbility: null,
+        atkPreset: ch.customSp ? "custom" : "meta",
+        atkStage: 0,
+        defNature: null,
+        defSp: null,
+        defItem: null,
+        defAbility: null,
+        defPreset: "meta",
+        defStage: 0,
+        doubles: ch.doubles !== false,
+      });
       if (atkMove) ch.calc.moveId = atkMove.id;
-      ch.calc.doubles = ch.doubles !== false;
       ch.subview = "calc";
       syncSubnavActiveState();
       renderChampionsTab();
@@ -961,6 +1052,10 @@ function renderChampionsTab(focusId = null) {
       Object.assign(ch.abFilters, patch || {});
       renderChampionsTab(fid || null);
     },
+    onAbClearFilters: () => {
+      ch.abFilters = { q: "", roles: [], types: [], mega: "all", reg: "", sort: ch.abFilters.sort || "usage" };
+      renderChampionsTab();
+    },
     onAbToggleRole: (roleId) => {
       ch.abFilters.roles = toggleArrayItem(ch.abFilters.roles, roleId);
       renderChampionsTab();
@@ -973,6 +1068,10 @@ function renderChampionsTab(focusId = null) {
       Object.assign(ch.itFilters, patch || {});
       renderChampionsTab(fid || null);
     },
+    onItClearFilters: () => {
+      ch.itFilters = { q: "", cat: "all", types: [], effects: [], vp: "", sort: ch.itFilters.sort || "usage" };
+      renderChampionsTab();
+    },
     onItToggleType: (t) => {
       ch.itFilters.types = toggleArrayItem(ch.itFilters.types, t);
       renderChampionsTab();
@@ -984,6 +1083,30 @@ function renderChampionsTab(focusId = null) {
     onMvFilter: (patch, fid) => {
       Object.assign(ch.mvFilters, patch || {});
       renderChampionsTab(fid || null);
+    },
+    onMvClearFilters: () => {
+      ch.mvFilters = { q: "", types: [], cat: "", roles: [], mechs: [], sort: ch.mvFilters.sort || "usage" };
+      renderChampionsTab();
+    },
+    onOpenCalcWithMove: (mvId) => {
+      const mvEntry = (ch.movesIndex || []).find((m) => m.id === mvId);
+      const userId = mvEntry?.users?.[0]?.id || ch.calc.atkId || "heatran";
+      Object.assign(ch.calc, {
+        atkId: userId,
+        moveId: mvId,
+        atkNature: null,
+        atkItem: null,
+        atkAbility: null,
+        atkPreset: "meta",
+        atkSp: null,
+        atkStage: 0,
+      });
+      if (ch.calc.defId === userId) {
+        ch.calc.defId = userId === "rillaboom" ? "heatran" : "rillaboom";
+      }
+      ch.subview = "calc";
+      syncSubnavActiveState();
+      renderChampionsTab();
     },
     onMvToggleType: (t) => {
       ch.mvFilters.types = toggleArrayItem(ch.mvFilters.types, t);
@@ -1021,6 +1144,141 @@ function renderChampionsTab(focusId = null) {
       ch.activeTeamIdx = ch.teams.length - 1;
       ch.activeSlotIdx = 0;
       ch.builderForceAdd = true;
+      ch.builderShowImport = false;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderDuplicateTeam: () => {
+      const team = getActiveTeam();
+      const copy = {
+        id: `ch_team_${Date.now()}`,
+        name: `${team.name || "Equipo"} (Copia)`.slice(0, 48),
+        reg: team.reg || "M-D",
+        mons: team.mons.map((m) => ({
+          ...m,
+          sp: { ...(m.sp || {}) },
+          moves: Array.isArray(m.moves) ? [...m.moves] : [],
+        })),
+      };
+      ch.teams.push(copy);
+      ch.activeTeamIdx = ch.teams.length - 1;
+      ch.activeSlotIdx = 0;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+      showGlobalToast(`Equipo "${team.name}" duplicado.`, "success");
+    },
+    onBuilderDeleteTeam: async () => {
+      const team = getActiveTeam();
+      const ok = await openUiConfirm({
+        title: "Eliminar equipo Champions",
+        message: `¿Eliminar "${team.name}"? Esta acción no se puede deshacer.`,
+        confirmText: "Eliminar",
+        cancelText: "Cancelar",
+        danger: true,
+      });
+      if (!ok) return;
+      if (ch.teams.length <= 1) {
+        ch.teams = [{ id: `ch_team_${Date.now()}`, name: "Mi equipo Champions", reg: "M-D", mons: [] }];
+        ch.activeTeamIdx = 0;
+      } else {
+        ch.teams.splice(ch.activeTeamIdx, 1);
+        ch.activeTeamIdx = Math.max(0, ch.activeTeamIdx - 1);
+      }
+      ch.activeSlotIdx = 0;
+      ch.builderForceAdd = ch.teams[ch.activeTeamIdx].mons.length === 0;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+      showGlobalToast("Equipo eliminado.", "info");
+    },
+    onBuilderToggleImport: (force) => {
+      ch.builderShowImport = typeof force === "boolean" ? force : !ch.builderShowImport;
+      renderChampionsTab();
+    },
+    onBuilderImportShowdown: (rawText, createNew = false) => {
+      const txt = String(rawText || "").trim();
+      if (!txt) {
+        showGlobalToast("Pega primero un equipo en formato Showdown.", "warn");
+        return;
+      }
+      const parsed = parseShowdownText(txt, getSaveParserContext());
+      const converted = parsed
+        .slice(0, 6)
+        .map((m) => convertParsedShowdownMonToChampions(m, state.byId, evToSp))
+        .filter(Boolean);
+      if (!converted.length) {
+        showGlobalToast("No se reconoció ningún Pokémon en el texto pegado.", "warn");
+        return;
+      }
+      if (createNew) {
+        ch.teams.push({
+          id: `ch_imp_${Date.now()}`,
+          name: `Importado (${converted.length}/6)`,
+          reg: "M-D",
+          mons: converted,
+        });
+        ch.activeTeamIdx = ch.teams.length - 1;
+      } else {
+        const team = getActiveTeam();
+        team.mons = converted;
+      }
+      ch.activeSlotIdx = 0;
+      ch.builderForceAdd = false;
+      ch.builderShowImport = false;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+      showGlobalToast(`Importados ${converted.length} Pokémon al sistema 0–32 SP.`, "success");
+    },
+    onBuilderSwapSlots: (idxA, idxB) => {
+      const team = getActiveTeam();
+      if (idxA < 0 || idxB < 0 || idxA >= team.mons.length || idxB >= team.mons.length) return;
+      const tmp = team.mons[idxA];
+      team.mons[idxA] = team.mons[idxB];
+      team.mons[idxB] = tmp;
+      ch.activeSlotIdx = idxB;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderSendSlotToCalc: () => {
+      const team = getActiveTeam();
+      const cur = team.mons[ch.activeSlotIdx];
+      if (!cur) return;
+      const firstDmg = (cur.moves || []).find((mid) => (state.movesById.get(mid)?.power || 0) > 0);
+      Object.assign(ch.calc, {
+        atkId: cur.speciesId,
+        atkItem: cur.item || "",
+        atkAbility: cur.ability || "",
+        atkNature: Number.isInteger(Number(cur.nature)) ? Number(cur.nature) : 0,
+        atkSp: clampChampionsSpMap(cur.sp),
+        atkPreset: "custom",
+        atkStage: 0,
+      });
+      if (firstDmg) ch.calc.moveId = firstDmg;
+      if (ch.calc.defId === cur.speciesId) {
+        ch.calc.defId = cur.speciesId === "rillaboom" ? "heatran" : "rillaboom";
+      }
+      ch.subview = "calc";
+      syncSubnavActiveState();
+      renderChampionsTab();
+    },
+    onBuilderFilter: (patch) => {
+      Object.assign(ch, patch || {});
+      renderChampionsTab();
+    },
+    onBuilderApplyPreset: (presetKey) => {
+      const team = getActiveTeam();
+      const cur = team.mons[ch.activeSlotIdx];
+      if (!cur) return;
+      const p = getChampionsCalcPresetSp(presetKey, state.byId.get(cur.speciesId));
+      cur.sp = clampChampionsSpMap(p.sp);
+      cur.nature = p.nature;
+      saveChampionsTeams(ch.teams);
+      renderChampionsTab();
+    },
+    onBuilderStepSp: (statKey, delta) => {
+      const team = getActiveTeam();
+      const cur = team.mons[ch.activeSlotIdx];
+      if (!cur) return;
+      cur.sp = clampChampStatChange(cur.sp, statKey, (cur.sp?.[statKey] || 0) + delta);
       saveChampionsTeams(ch.teams);
       renderChampionsTab();
     },
@@ -1175,10 +1433,87 @@ function renderChampionsTab(focusId = null) {
     },
     onCalcChange: (patch) => {
       Object.assign(ch.calc, patch || {});
-      if (patch?.atkId) {
+      if (patch && "atkId" in patch) {
+        Object.assign(ch.calc, { atkNature: null, atkItem: null, atkAbility: null, atkPreset: "meta", atkSp: null, atkStage: 0 });
         const meta = getChampionsMetaEntry(patch.atkId);
         const atkMove = (meta?.moves || []).find((m) => (state.movesById.get(m.id)?.power || 0) > 0);
         if (atkMove) ch.calc.moveId = atkMove.id;
+      }
+      if (patch && "defId" in patch) {
+        Object.assign(ch.calc, { defNature: null, defItem: null, defAbility: null, defPreset: "meta", defSp: null, defStage: 0 });
+      }
+      renderChampionsTab();
+    },
+    onCalcToggle: (key) => {
+      if (!key) return;
+      ch.calc[key] = !ch.calc[key];
+      renderChampionsTab();
+    },
+    onCalcSetPreset: (side, presetKey) => {
+      if (presetKey === "custom") return;
+      const sp = state.byId.get(side === "atk" ? ch.calc.atkId : ch.calc.defId);
+      const p = getChampionsCalcPresetSp(presetKey, sp);
+      if (side === "atk") {
+        Object.assign(ch.calc, { atkPreset: presetKey, atkSp: p.sp, atkNature: p.nature });
+      } else {
+        Object.assign(ch.calc, { defPreset: presetKey, defSp: p.sp, defNature: p.nature });
+      }
+      renderChampionsTab();
+    },
+    onCalcLoadFromTeam: (side, slotIdx) => {
+      const team = getActiveTeam();
+      const tm = team.mons[slotIdx];
+      if (!tm) return;
+      if (side === "atk") {
+        Object.assign(ch.calc, {
+          atkId: tm.speciesId,
+          atkItem: tm.item || "",
+          atkAbility: tm.ability || "",
+          atkNature: Number.isInteger(Number(tm.nature)) ? Number(tm.nature) : 0,
+          atkSp: clampChampionsSpMap(tm.sp),
+          atkPreset: "custom",
+          atkStage: 0,
+        });
+        const firstDmg = (tm.moves || []).find((mid) => (state.movesById.get(mid)?.power || 0) > 0);
+        if (firstDmg) ch.calc.moveId = firstDmg;
+      } else {
+        Object.assign(ch.calc, {
+          defId: tm.speciesId,
+          defItem: tm.item || "",
+          defAbility: tm.ability || "",
+          defNature: Number.isInteger(Number(tm.nature)) ? Number(tm.nature) : 0,
+          defSp: clampChampionsSpMap(tm.sp),
+          defPreset: "custom",
+          defStage: 0,
+        });
+      }
+      renderChampionsTab();
+    },
+    onCalcSwap: (overrideMoveId = "") => {
+      const c = ch.calc;
+      const prevAtk = {
+        id: c.atkId, item: c.atkItem, ability: c.atkAbility, nature: c.atkNature, preset: c.atkPreset, sp: c.atkSp, stage: c.atkStage,
+      };
+      c.atkId = c.defId;
+      c.atkItem = c.defItem;
+      c.atkAbility = c.defAbility;
+      c.atkNature = c.defNature;
+      c.atkPreset = c.defPreset;
+      c.atkSp = c.defSp;
+      c.atkStage = c.defStage;
+      c.defId = prevAtk.id;
+      c.defItem = prevAtk.item;
+      c.defAbility = prevAtk.ability;
+      c.defNature = prevAtk.nature;
+      c.defPreset = prevAtk.preset;
+      c.defSp = prevAtk.sp;
+      c.defStage = prevAtk.stage;
+      if (overrideMoveId) {
+        c.moveId = overrideMoveId;
+      } else {
+        const meta = getChampionsMetaEntry(c.atkId);
+        const atkMove = (meta?.moves || []).find((m) => (state.movesById.get(m.id)?.power || 0) > 0);
+        if (atkMove) c.moveId = atkMove.id;
       }
       renderChampionsTab();
     },
@@ -2016,13 +2351,24 @@ function renderTeamTab() {
       })
       .join("");
 
+    const cap = Number(state.locke.tracker?.levelCap) || 100;
+    const isOverCap = Number(mon.level) > cap;
+
     slotsHtml.push(`
-      <div class="team-slot-card">
+      <div class="team-slot-card ${isOverCap ? "is-overcap" : ""}">
         <div class="team-slot-head">
           <img class="team-slot-sprite" data-team-sp="${escapeHtml(sp.id)}" data-shiny="${mon.isShiny ? "1" : "0"}" alt="" />
           <div style="min-width:0;flex:1">
-            <div class="team-slot-title">${escapeHtml(displayName)}</div>
-            <div class="team-slot-sub">Nv. ${mon.level}${mon.route ? ` · ${escapeHtml(mon.route)}` : ""}</div>
+            <div class="team-slot-title">${escapeHtml(displayName)}${mon.isShiny ? ` <span title="Variocolor">✨</span>` : ""}</div>
+            <div class="team-slot-sub team-lvl-row">
+              <span class="team-lvl-stepper">
+                <button type="button" class="team-lvl-btn" data-mon-action="lvl_dec" data-list="team" data-uid="${escapeHtml(mon.uid)}" title="Bajar 1 nivel" aria-label="Bajar nivel">−</button>
+                <strong>Nv. ${mon.level}</strong>
+                <button type="button" class="team-lvl-btn" data-mon-action="lvl_inc" data-list="team" data-uid="${escapeHtml(mon.uid)}" title="Subir 1 nivel" aria-label="Subir nivel">+</button>
+              </span>
+              ${isOverCap ? `<span class="meta-pill team-cap-pill">⚠ &gt;Cap ${cap}</span>` : ""}
+              ${mon.route ? `<span class="team-route-txt">· ${escapeHtml(mon.route)}</span>` : ""}
+            </div>
             <div class="types-row" style="margin-top:4px">
               ${effTypes.map((t) => renderTypeBadge(t, true)).join("")}
               ${hasOverride ? `<span class="meta-pill override-pill">🎲</span>` : ""}
@@ -2056,17 +2402,56 @@ function renderTeamTab() {
 }
 
 function renderBoxList(container, list, listKey) {
-  if (list.length === 0) {
-    container.innerHTML = `<p class="card-desc">No hay Pokémon aquí todavía.</p>`;
+  if (!container) return;
+  let items = Array.isArray(list) ? [...list] : [];
+  if (listKey === "pc") {
+    const q = ($("pc-search")?.value || "").trim().toLowerCase();
+    const typeF = $("pc-type-filter")?.value || "";
+    const sortKey = $("pc-sort")?.value || "added";
+    if (q || typeF) {
+      items = items.filter((mon) => {
+        const sp = state.byId.get(mon.speciesId);
+        if (!sp) return false;
+        const effTypes = getMonEffectiveTypes(mon, sp);
+        if (typeF && !effTypes.includes(typeF)) return false;
+        if (q) {
+          const hay = `${mon.nickname || ""} ${sp.name || ""} ${sp.nameEs || ""} ${mon.route || ""} ${mon.ability || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+    if (sortKey === "level") items.sort((a, b) => (Number(b.level) || 0) - (Number(a.level) || 0));
+    else if (sortKey === "bst") items.sort((a, b) => (state.byId.get(b.speciesId)?.bst || 0) - (state.byId.get(a.speciesId)?.bst || 0));
+    else if (sortKey === "name") items.sort((a, b) => (a.nickname || state.byId.get(a.speciesId)?.name || "").localeCompare(b.nickname || state.byId.get(b.speciesId)?.name || ""));
+    const cntEl = $("pc-count");
+    if (cntEl) cntEl.textContent = items.length === list.length ? String(list.length) : `${items.length}/${list.length}`;
+  } else if (listKey === "graveyard") {
+    const q = ($("gy-search")?.value || "").trim().toLowerCase();
+    if (q) {
+      items = items.filter((mon) => {
+        const sp = state.byId.get(mon.speciesId);
+        const hay = `${mon.nickname || ""} ${sp?.name || ""} ${sp?.nameEs || ""} ${mon.deathCause || ""} ${mon.deathRoute || ""} ${mon.route || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+    const cntEl = $("gy-count");
+    if (cntEl) cntEl.textContent = items.length === list.length ? String(list.length) : `${items.length}/${list.length}`;
+  }
+
+  if (items.length === 0) {
+    container.innerHTML = `<p class="card-desc">${list.length === 0 ? "No hay Pokémon aquí todavía." : "Sin coincidencias para el filtro actual."}</p>`;
     return;
   }
 
-  container.innerHTML = list
+  container.innerHTML = items
     .map((mon) => {
       const sp = state.byId.get(mon.speciesId);
       if (!sp) return "";
       const effTypes = getMonEffectiveTypes(mon, sp);
       const displayName = mon.nickname ? `${mon.nickname} (${sp.name})` : sp.name;
+      const itemLbl = mon.item && mon.item !== "none" ? getItemShortLabel(mon.item) : "";
+      const pcSub = listKey === "pc" ? [mon.ability || "", itemLbl ? `🎒 ${itemLbl}` : "", mon.route || ""].filter(Boolean).join(" · ") : "";
       const deathDetails =
         listKey === "graveyard"
           ? [mon.deathCause || "Sin causa registrada", mon.deathRoute || mon.route, mon.deathDate]
@@ -2075,10 +2460,11 @@ function renderBoxList(container, list, listKey) {
           : "";
       return `
         <div class="box-item">
-          <img data-box-sp="${escapeHtml(sp.id)}" alt="" />
+          <img data-box-sp="${escapeHtml(sp.id)}" data-box-shiny="${mon.isShiny ? "1" : "0"}" alt="" />
           <div class="box-item-info">
-            <div style="font-weight:700;font-size:0.88rem">${escapeHtml(displayName)} <span class="dd-sub">Nv.${mon.level}</span></div>
+            <div style="font-weight:700;font-size:0.88rem">${escapeHtml(displayName)}${mon.isShiny ? ` <span title="Variocolor">✨</span>` : ""} <span class="dd-sub">Nv.${mon.level}</span></div>
             <div class="types-row" style="margin-top:3px">${effTypes.map((t) => renderTypeBadge(t, true)).join("")}</div>
+            ${pcSub ? `<div class="dd-sub" style="margin-top:2px">${escapeHtml(pcSub)}</div>` : ""}
             ${deathDetails ? `<div class="gy-death-note">${escapeHtml(deathDetails)}</div>` : ""}
           </div>
           <div class="box-item-actions">
@@ -2098,7 +2484,7 @@ function renderBoxList(container, list, listKey) {
 
   container.querySelectorAll("img[data-box-sp]").forEach((img) => {
     const sp = state.byId.get(img.dataset.boxSp);
-    if (sp) attachSpriteWithFallback(img, sp, false, false);
+    if (sp) attachSpriteWithFallback(img, sp, img.dataset.boxShiny === "1", false);
   });
 }
 
@@ -2378,6 +2764,28 @@ function renderEditMovesChips() {
 function renderDashboardTab() {
   const root = $("dashboard-root");
   if (!root) return;
+  const eco = state.locke.economy;
+  let ecoSummary = null;
+  if (eco) {
+    const day = ensureDailyReset(eco);
+    const mRows = evaluateAutoMissions(state.locke, state.byId);
+    const claimableMissions = mRows.filter((r) => r.claimable).length;
+    const unusedInv = Array.isArray(eco.inventory) ? eco.inventory.filter((x) => !x.used).length : 0;
+    ecoSummary = {
+      coins: Number(eco.coins) || 0,
+      claimableMissions,
+      unusedInv,
+      hasFreeSpin: eco.daily?.lastFreeSpinDay !== day,
+      bonusSpins: Number(eco.bonusSpins) || 0,
+    };
+  }
+  let teamCoverage = null;
+  if (state.locke.team.length > 0 && state.typeChart) {
+    const cov = computeTeamCoverage(state.typeChart, state.locke.team, state.byId, state.movesById);
+    teamCoverage = {
+      criticalTypes: cov.defensive.filter((c) => c.critical),
+    };
+  }
   renderDashboardView(root, {
     locke: state.locke,
     byId: state.byId,
@@ -2386,9 +2794,54 @@ function renderDashboardTab() {
     renderTypeBadge,
     attachSprite: attachSpriteWithFallback,
     getItemLabel: getItemDisplayLabel,
+    ecoSummary,
+    teamCoverage,
     onNavigate: (tab) => {
       if (tab === "guide") state.guideGameId = state.locke.tracker.gameId;
       switchTab(tab);
+    },
+    onNavigateEco: (nav) => {
+      navigateEconomyAction(nav);
+    },
+    onAdjustLives: (delta) => {
+      const tr = state.locke.tracker;
+      tr.lives = Math.max(0, (Number(tr.lives) || 0) + Number(delta || 0));
+      const curTotal = Math.max(1, Number(tr.totalLives) || 10);
+      if (tr.lives > curTotal) tr.totalLives = tr.lives;
+      persistAndRefreshMeta();
+      renderDashboardTab();
+    },
+    onToggleBadge: (idx) => {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= 8) return;
+      state.locke.tracker.badges[idx] = !state.locke.tracker.badges[idx];
+      const tpl = getGameTemplateById(state.locke.tracker.gameId);
+      if (state.locke.tracker.badges[idx] && tpl.badges[idx]) {
+        const b = tpl.badges[idx];
+        recordLockeEvent("badge", `Medalla ${b.name} (${b.leader}) conseguida`, tpl.name);
+        grantBadgeEconomyReward(`${tpl.id}_${idx}`, b.name);
+      }
+      const nextUnbeaten = state.locke.tracker.badges.findIndex((b) => !b);
+      if (nextUnbeaten !== -1 && tpl.badges[nextUnbeaten]) {
+        state.locke.tracker.levelCap = tpl.badges[nextUnbeaten].cap;
+      }
+      persistAndRefreshMeta();
+      renderDashboardTab();
+    },
+    onToggleClause: (key) => {
+      if (!state.locke.tracker.clauses) {
+        state.locke.tracker.clauses = { dupes: true, shiny: true, setMode: true, strictCap: false };
+      }
+      state.locke.tracker.clauses[key] = !state.locke.tracker.clauses[key];
+      persistAndRefreshMeta();
+      renderDashboardTab();
+    },
+    onSeedNotesChange: (val) => {
+      state.locke.tracker.seedNotes = val;
+      if ($("tracker-seed-notes")) $("tracker-seed-notes").value = val;
+      saveLockeState(state.locke);
+    },
+    onEditMon: (uid) => {
+      openMonEditModal("team", uid);
     },
     onOpenSpecies: (spId) => {
       if (state.byId.has(spId)) {
@@ -2399,9 +2852,14 @@ function renderDashboardTab() {
   });
 }
 
-async function renderGuideTab() {
+async function renderGuideTab(focusId = null) {
   const root = $("guide-root");
   if (!root) return;
+  let caret = null;
+  if (focusId) {
+    const prev = document.getElementById(focusId);
+    if (prev && typeof prev.selectionStart === "number") caret = [prev.selectionStart, prev.selectionEnd];
+  }
   const viewedId = state.guideGameId || state.locke.tracker.gameId;
   state.guideGameId = viewedId;
   const guide = await loadEditionGuide(viewedId, GAME_TEMPLATES);
@@ -2412,11 +2870,25 @@ async function renderGuideTab() {
     activeGameId: state.locke.tracker.gameId,
     viewedGameId: viewedId,
     badges: state.locke.tracker.badges,
+    team: state.locke.team,
+    byId: state.byId,
+    movesById: state.movesById,
+    typeChart: state.typeChart,
+    guideFilter: state.guideFilter || "all",
+    guideQuery: state.guideQuery || "",
     escapeHtml,
     renderTypeBadge,
     onSelectEdition: (gid) => {
       state.guideGameId = gid;
       renderGuideTab();
+    },
+    onGuideFilter: (f) => {
+      state.guideFilter = f || "all";
+      renderGuideTab();
+    },
+    onGuideQuery: (q) => {
+      state.guideQuery = q;
+      renderGuideTab("guide-search");
     },
     onApplyEdition: async (gid) => {
       const tpl = getGameTemplateById(gid);
@@ -2458,6 +2930,16 @@ async function renderGuideTab() {
       renderGuideTab();
     },
   });
+
+  if (focusId) {
+    const el = document.getElementById(focusId);
+    if (el) {
+      el.focus();
+      if (caret && typeof el.setSelectionRange === "function") {
+        try { el.setSelectionRange(caret[0], caret[1]); } catch {}
+      }
+    }
+  }
 }
 
 /* =========================================================
@@ -2503,61 +2985,105 @@ function renderTrackerTab() {
 }
 
 function renderRoutesTable() {
+  const allRoutes = state.locke.tracker.routes || [];
   const filter = ($("route-filter").value || "").toLowerCase().trim();
   const statusFilter = $("route-status-filter")?.value || "all";
-  const routes = state.locke.tracker.routes.filter((r) => {
+
+  const counts = { all: allRoutes.length, pending: 0, captured: 0, gift: 0, failed: 0, dead: 0, dupe: 0 };
+  for (const r of allRoutes) {
+    if (counts[r.status] !== undefined) counts[r.status] += 1;
+  }
+  const resolved = allRoutes.length - counts.pending;
+  const pct = allRoutes.length ? Math.round((resolved / allRoutes.length) * 100) : 0;
+
+  const summaryEl = $("tracker-routes-summary");
+  if (summaryEl) {
+    const quickDefs = [
+      ["all", `Todas (${counts.all})`],
+      ["pending", `Pendientes (${counts.pending})`],
+      ["captured", `Capt. (${counts.captured})`],
+      ["gift", `Regalo (${counts.gift})`],
+      ["failed", `Fall. (${counts.failed})`],
+      ["dead", `Baja (${counts.dead})`],
+      ["dupe", `Dupe (${counts.dupe})`],
+    ];
+    summaryEl.innerHTML = `
+      <div class="routes-prog-block">
+        <div class="routes-prog-meta"><span>Progreso de rutas</span><strong>${resolved}/${allRoutes.length} (${pct}%)</strong></div>
+        <div class="dash-bar-track"><div class="dash-bar-fill is-accent" style="width:${pct}%"></div></div>
+      </div>
+      <div class="routes-quick-pills">
+        ${quickDefs.map(([st, lbl]) => `<button type="button" class="mini-btn ${statusFilter === st ? "active" : ""}" data-route-quick-status="${st}">${lbl}</button>`).join("")}
+        ${filter || statusFilter !== "all" ? `<button type="button" class="mini-btn" id="btn-route-clear-filter">✕ Limpiar</button>` : ""}
+      </div>
+    `;
+  }
+
+  const routes = allRoutes.filter((r) => {
     const matchName = !filter || r.name.toLowerCase().includes(filter);
     const matchStatus = statusFilter === "all" || r.status === statusFilter;
     return matchName && matchStatus;
   });
 
-  $("tracker-routes-tbody").innerHTML = routes
-    .map((r) => {
-      const sp = r.speciesId ? state.byId.get(r.speciesId) : null;
-      const statusCls =
-        r.status === "captured"
-          ? "route-status-captured"
-          : r.status === "gift"
-          ? "route-status-gift"
-          : r.status === "dead"
-          ? "route-status-dead"
-          : r.status === "failed"
-          ? "route-status-failed"
-          : "";
+  $("tracker-routes-tbody").innerHTML = routes.length
+    ? routes
+        .map((r) => {
+          const sp = r.speciesId ? state.byId.get(r.speciesId) : null;
+          const statusCls =
+            r.status === "captured"
+              ? "route-status-captured"
+              : r.status === "gift"
+              ? "route-status-gift"
+              : r.status === "dead"
+              ? "route-status-dead"
+              : r.status === "failed"
+              ? "route-status-failed"
+              : "";
 
-      return `
-        <tr data-route-id="${escapeHtml(r.id)}">
-          <td><strong>${escapeHtml(r.name)}</strong></td>
-          <td>
-            <div class="qa-search-wrap">
-              <input type="text" class="text-input route-poke-input" value="${escapeHtml(sp ? sp.name : r.speciesId || "")}" placeholder="Pokémon…" autocomplete="off" />
-              <div class="search-dropdown hidden route-poke-dd"></div>
-            </div>
-          </td>
-          <td>
-            <input type="text" class="text-input route-nick-input" value="${escapeHtml(r.nickname || "")}" placeholder="Mote…" />
-          </td>
-          <td>
-            <select class="select-input route-status-select ${statusCls}">
-              <option value="pending" ${r.status === "pending" ? "selected" : ""}>Sin explorar</option>
-              <option value="captured" ${r.status === "captured" ? "selected" : ""}>Capturado</option>
-              <option value="gift" ${r.status === "gift" ? "selected" : ""}>Intercambio / Regalo</option>
-              <option value="failed" ${r.status === "failed" ? "selected" : ""}>Debilitado / Escapó</option>
-              <option value="dead" ${r.status === "dead" ? "selected" : ""}>Muerto</option>
-              <option value="dupe" ${r.status === "dupe" ? "selected" : ""}>Cláusula Duplicados</option>
-            </select>
-          </td>
-          <td>
-            <div style="display:flex;gap:4px">
-              <button type="button" class="mini-btn" data-route-send="team" title="Enviar al Equipo">+ Eq</button>
-              <button type="button" class="mini-btn" data-route-send="pc" title="Enviar al PC">+ PC</button>
-              <button type="button" class="mini-btn" data-route-send="del" title="Borrar ruta">✕</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    })
-    .join("");
+          return `
+            <tr data-route-id="${escapeHtml(r.id)}" data-route-status="${escapeHtml(r.status)}">
+              <td><strong>${escapeHtml(r.name)}</strong></td>
+              <td>
+                <div class="route-poke-cell">
+                  ${sp ? `<img class="route-row-sprite" data-route-sp="${escapeHtml(sp.id)}" alt="" />` : ""}
+                  <div class="qa-search-wrap" style="flex:1">
+                    <input type="text" class="text-input route-poke-input" value="${escapeHtml(sp ? sp.name : r.speciesId || "")}" placeholder="Pokémon…" autocomplete="off" />
+                    <div class="search-dropdown hidden route-poke-dd"></div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <input type="text" class="text-input route-nick-input" value="${escapeHtml(r.nickname || "")}" placeholder="Mote…" />
+              </td>
+              <td>
+                <select class="select-input route-status-select ${statusCls}">
+                  <option value="pending" ${r.status === "pending" ? "selected" : ""}>Sin explorar</option>
+                  <option value="captured" ${r.status === "captured" ? "selected" : ""}>Capturado</option>
+                  <option value="gift" ${r.status === "gift" ? "selected" : ""}>Intercambio / Regalo</option>
+                  <option value="failed" ${r.status === "failed" ? "selected" : ""}>Debilitado / Escapó</option>
+                  <option value="dead" ${r.status === "dead" ? "selected" : ""}>Muerto</option>
+                  <option value="dupe" ${r.status === "dupe" ? "selected" : ""}>Cláusula Duplicados</option>
+                </select>
+              </td>
+              <td>
+                <div style="display:flex;gap:4px">
+                  <button type="button" class="mini-btn" data-route-send="team" title="Enviar al Equipo">+ Eq</button>
+                  <button type="button" class="mini-btn" data-route-send="pc" title="Enviar al PC">+ PC</button>
+                  <button type="button" class="mini-btn" data-route-send="del" title="Borrar ruta">✕</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("")
+    : `<tr><td colspan="5" class="dd-sub" style="padding:14px">No hay rutas que coincidan con el filtro actual.</td></tr>`;
+
+  $("tracker-routes-tbody")
+    .querySelectorAll("img[data-route-sp]")
+    .forEach((img) => {
+      const sp = state.byId.get(img.dataset.routeSp);
+      if (sp) attachSpriteWithFallback(img, sp, false, false);
+    });
 }
 
 /* =========================================================
@@ -3595,6 +4121,9 @@ function renderEconomyTab() {
     subtab: state.ecoSubtab,
     shopPocket: state.ecoShopPocket,
     shopQuery: state.ecoShopQuery,
+    shopAffordableOnly: state.ecoShopAffordableOnly,
+    invQuery: state.ecoInvQuery,
+    missionsQuery: state.ecoMissionsQuery,
     shopHighlightId: state.ecoShopHighlightId,
     redeemGuide: state.ecoRedeemGuide,
     showHistory: state.ecoShowHistory,
@@ -3661,6 +4190,66 @@ function renderEconomyTab() {
       if (inp) {
         inp.focus();
         inp.setSelectionRange(pos, pos);
+      }
+    },
+    onShopAffordableToggle: (checked) => {
+      state.ecoShopAffordableOnly = Boolean(checked);
+      renderEconomyTab();
+    },
+    onInvQuery: (q) => {
+      state.ecoInvQuery = q;
+      const pos = $("eco-inv-search")?.selectionStart ?? q.length;
+      renderEconomyTab();
+      const inp = $("eco-inv-search");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    },
+    onInjectAllBb2: () => {
+      if (!state.bb2?.save) {
+        showUiToast("Carga primero tu save de Boundless Black 2 en 'Cargar Save'.", "warn");
+        return;
+      }
+      const candidates = eco.inventory.filter((x) => {
+        if (x.used) return false;
+        if (x.action === "open_egg" || x.action === "revive" || x.action === "extra_capture") return false;
+        if ((x.action === "open_random" || x.action === "open_tm" || x.action === "choose") && !x.opened) return false;
+        return Number(x.revealed?.bb2ItemId || x.bb2ItemId || 0) > 0;
+      });
+      if (!candidates.length) {
+        showUiToast("No hay objetos BB2 listos para enviar.", "info");
+        return;
+      }
+      let injectedCount = 0;
+      for (const entry of candidates) {
+        const itemId = Number(entry.revealed?.bb2ItemId || entry.bb2ItemId || 0);
+        try {
+          const pocket = Number.isInteger(state.bb2.romMeta?.itemPocket?.[itemId])
+            ? state.bb2.romMeta.itemPocket[itemId]
+            : Number.isInteger(entry.revealed?.bb2Pocket)
+            ? entry.revealed.bb2Pocket
+            : Number.isInteger(entry.bb2Pocket)
+            ? entry.bb2Pocket
+            : (itemId >= 749 && itemId <= 771) || itemId === 811 || itemId === 812 || itemId === 823
+            ? 3
+            : bb2GuessVanillaPocket(itemId);
+          const dispName = entry.opened && entry.revealed?.name ? entry.revealed.name : entry.name;
+          state.bb2.save.addItemToPocket(pocket, itemId, entry.qty || 1);
+          entry.used = true;
+          entry.usedNote = "Inyectado en BB2";
+          pushEcoInvHistory(`Canjeado en Save BB2: ${dispName} (×${entry.qty || 1}).`);
+          bb2PushChange?.(`Lote → +${entry.qty || 1} ${dispName}`);
+          injectedCount += 1;
+        } catch (err) {
+          showUiToast(`Error inyectando ${entry.name}: ${err.message}`, "error");
+        }
+      }
+      if (injectedCount > 0) {
+        persistAndRefreshMeta();
+        syncEconomySharedToRoom();
+        renderEconomyTab();
+        showUiToast(`💾 ${injectedCount} objeto(s) enviados a tu Save BB2 (recuerda descargar el save re-sellado).`, "success", 4200);
       }
     },
     onToggleHistory: () => {
@@ -4263,6 +4852,72 @@ function renderEconomyTab() {
       state.ecoShowCompletedMissions = f === "all";
       renderEconomyTab();
     },
+    onMissionsQuery: (q) => {
+      state.ecoMissionsQuery = q;
+      const pos = $("eco-missions-search")?.selectionStart ?? q.length;
+      renderEconomyTab();
+      const inp = $("eco-missions-search");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
+    },
+    onClaimAllMissions: () => {
+      let totalClaimed = 0;
+      let totalCoins = 0;
+      let totalSpins = 0;
+      let totalItems = 0;
+      let guard = 0;
+      while (guard < 60) {
+        guard += 1;
+        const ready = evaluateAutoMissions(state.locke, state.byId).filter((r) => r.claimable);
+        if (ready.length === 0) break;
+        for (const row of ready) {
+          const rw = row.mission.reward;
+          if (rw.kind === "coins") {
+            eco.coins += rw.amount;
+            totalCoins += rw.amount;
+          } else if (rw.kind === "spins") {
+            eco.bonusSpins += rw.amount;
+            totalSpins += rw.amount;
+          } else if (rw.kind === "shop") {
+            const it = getShopItemById(rw.shopId);
+            if (it) {
+              for (let i = 0; i < (rw.amount || 1); i++) {
+                awardShopItemToInventory(it, `Misión: ${row.mission.title}`);
+                totalItems += 1;
+              }
+            }
+          }
+          if (row.mission.id === "am_clean_streak") {
+            eco.cleanStreakClaimedCount += 1;
+          } else if (row.mission.repeatable && Number(row.mission.repeatStep) > 0) {
+            if (!eco.repeatableClaims || typeof eco.repeatableClaims !== "object") eco.repeatableClaims = {};
+            eco.repeatableClaims[row.mission.id] = (Number(eco.repeatableClaims[row.mission.id]) || 0) + 1;
+          } else {
+            eco.autoMissionsClaimed[row.mission.id] = true;
+          }
+          totalClaimed += 1;
+        }
+      }
+      const badgeCnt = Array.isArray(state.locke.tracker?.badges) ? state.locke.tracker.badges.filter(Boolean).length : 0;
+      const leagueReward = Number(eco.config.coinsPerLeague) || 0;
+      if (badgeCnt >= 8 && !eco.leagueRewarded && leagueReward > 0) {
+        eco.leagueRewarded = true;
+        eco.coins += leagueReward;
+        totalCoins += leagueReward;
+        totalClaimed += 1;
+      }
+      if (totalClaimed === 0) return;
+      const parts = [];
+      if (totalCoins > 0) parts.push(`+₽ ${totalCoins}`);
+      if (totalSpins > 0) parts.push(`+${totalSpins} tirada(s)`);
+      if (totalItems > 0) parts.push(`+${totalItems} objeto(s)`);
+      recordLockeEvent("mission", `Canjeó ${totalClaimed} misión(es) en lote`, parts.join(" · "));
+      persistAndRefreshMeta();
+      renderEconomyTab();
+      showUiToast(`🎁 ¡${totalClaimed} misión(es) canjeadas! ${parts.join(" · ")}`, "success", 4200);
+    },
     onToggleCompletedMissions: (checked) => {
       state.ecoShowCompletedMissions = checked;
       state.ecoMissionsFilter = checked ? "all" : "pending";
@@ -4634,6 +5289,7 @@ function populateAllSelects() {
   ).join("");
   $("filter-type1").insertAdjacentHTML("beforeend", typeOpts);
   $("filter-type2").insertAdjacentHTML("beforeend", typeOpts);
+  $("pc-type-filter")?.insertAdjacentHTML("beforeend", typeOpts);
 
   $("override-type1").innerHTML = typeOpts;
   $("override-type2").innerHTML = `<option value="">2º Tipo: Ninguno</option>${typeOpts}`;
@@ -5115,6 +5771,32 @@ function bindEvents() {
     $("team-txt-preview-wrap")?.classList.add("hidden");
   });
 
+  $("btn-team-level-all")?.addEventListener("click", () => {
+    if (!state.locke.team.length) {
+      showUiToast("Añade al menos 1 Pokémon al equipo activo.", "info");
+      return;
+    }
+    const cap = Number(state.locke.tracker?.levelCap) || 100;
+    let overCount = 0;
+    for (const m of state.locke.team) {
+      m.level = Math.min(100, (Number(m.level) || 1) + 1);
+      if (m.level > cap) overCount += 1;
+    }
+    persistAndRefreshMeta();
+    renderTeamTab();
+    showUiToast(
+      overCount > 0
+        ? `Equipo subido +1 Nv. (⚠ ${overCount} supera(n) el Cap ${cap}).`
+        : "Todo el equipo subido +1 nivel.",
+      overCount > 0 ? "warn" : "success"
+    );
+  });
+
+  $("pc-search")?.addEventListener("input", () => renderBoxList($("pc-list"), state.locke.pc, "pc"));
+  $("pc-type-filter")?.addEventListener("change", () => renderBoxList($("pc-list"), state.locke.pc, "pc"));
+  $("pc-sort")?.addEventListener("change", () => renderBoxList($("pc-list"), state.locke.pc, "pc"));
+  $("gy-search")?.addEventListener("input", () => renderBoxList($("graveyard-list"), state.locke.graveyard, "graveyard"));
+
   $("btn-clear-team-pc").addEventListener("click", async () => {
     const ok = await openUiConfirm({
       title: "Vaciar Equipo, PC y Cementerio",
@@ -5144,6 +5826,13 @@ function bindEvents() {
 
     if (monAction === "edit") {
       openMonEditModal(list, uid);
+      return;
+    }
+    if (monAction === "lvl_dec" || monAction === "lvl_inc") {
+      const delta = monAction === "lvl_inc" ? 1 : -1;
+      mon.level = Math.max(1, Math.min(100, (Number(mon.level) || 1) + delta));
+      persistAndRefreshMeta();
+      renderTeamTab();
       return;
     }
     if (monAction === "to_speed") {
@@ -5602,6 +6291,40 @@ function bindEvents() {
 
   $("route-filter").addEventListener("input", renderRoutesTable);
   $("route-status-filter")?.addEventListener("change", renderRoutesTable);
+
+  $("tracker-routes-summary")?.addEventListener("click", (e) => {
+    const qBtn = e.target.closest("[data-route-quick-status]");
+    if (qBtn && $("route-status-filter")) {
+      $("route-status-filter").value = qBtn.dataset.routeQuickStatus;
+      renderRoutesTable();
+      return;
+    }
+    if (e.target.closest("#btn-route-clear-filter")) {
+      $("route-filter").value = "";
+      if ($("route-status-filter")) $("route-status-filter").value = "all";
+      renderRoutesTable();
+    }
+  });
+
+  $("btn-tracker-next-pending")?.addEventListener("click", () => {
+    const hasPending = state.locke.tracker.routes.some((r) => r.status === "pending");
+    if (!hasPending) {
+      showUiToast("🎉 ¡No quedan rutas sin explorar!", "success");
+      return;
+    }
+    $("route-filter").value = "";
+    if ($("route-status-filter")) $("route-status-filter").value = "all";
+    renderRoutesTable();
+    const row = $("tracker-routes-tbody")?.querySelector('tr[data-route-status="pending"]');
+    if (row) {
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+      row.classList.remove("is-route-highlight");
+      void row.offsetWidth;
+      row.classList.add("is-route-highlight");
+      setTimeout(() => row.classList.remove("is-route-highlight"), 1900);
+      row.querySelector(".route-poke-input")?.focus();
+    }
+  });
 
   $("btn-add-route").addEventListener("click", () => {
     const name = $("new-route-name").value.trim();
@@ -6426,6 +7149,12 @@ function renderFirebaseRoom() {
     onViewPlayer: (slug) => {
       state.fbViewingSlug = slug;
       renderFirebaseRoom();
+    },
+    onOpenSpecies: (spId) => {
+      if (state.byId.has(spId)) {
+        selectPokemon(spId, true);
+        switchTab("pokedex");
+      }
     },
   });
 

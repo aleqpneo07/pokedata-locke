@@ -19,7 +19,24 @@ function _dashLifeTone(pct) {
 
 export function renderDashboardView(container, ctx) {
   if (!container || !ctx) return;
-  const { locke, byId, templates, escapeHtml, renderTypeBadge, attachSprite, getItemLabel, onNavigate } = ctx;
+  const {
+    locke,
+    byId,
+    templates,
+    escapeHtml,
+    renderTypeBadge,
+    attachSprite,
+    getItemLabel,
+    onNavigate,
+    onNavigateEco,
+    onAdjustLives,
+    onToggleBadge,
+    onToggleClause,
+    onSeedNotesChange,
+    onEditMon,
+    ecoSummary,
+    teamCoverage,
+  } = ctx;
   const esc = escapeHtml || _dashEsc;
   const tr = locke.tracker || {};
   const tpl =
@@ -60,6 +77,51 @@ export function renderDashboardView(container, ctx) {
     { key: "strictCap", label: "Level Cap estricto" },
   ];
 
+  const criticalTypes = Array.isArray(teamCoverage?.criticalTypes) ? teamCoverage.criticalTypes : [];
+  const weakAlertHtml =
+    criticalTypes.length > 0
+      ? `<div class="dash-weak-alert">
+          <div class="dash-weak-alert-main">
+            <strong>⚠️ Alerta defensiva del equipo (≥3 débiles):</strong>
+            <div class="dash-weak-badges">${criticalTypes.map((c) => renderTypeBadge(c.type, true)).join("")}</div>
+          </div>
+          <button type="button" class="mini-btn" data-dash-nav="team">Ver cobertura →</button>
+        </div>`
+      : "";
+
+  const ecoStripHtml = ecoSummary
+    ? `<div class="dash-eco-strip">
+        <button type="button" class="dash-eco-chip" data-dash-eco="shop" title="Abrir Tienda de la Sala">
+          ₽ <strong>${Number(ecoSummary.coins) || 0}</strong>
+        </button>
+        ${
+          ecoSummary.claimableMissions > 0
+            ? `<button type="button" class="dash-eco-chip is-hot" data-dash-eco="missions-ready">
+                🎁 <strong>${ecoSummary.claimableMissions}</strong> ${ecoSummary.claimableMissions === 1 ? "misión lista" : "misiones listas"}
+              </button>`
+            : `<button type="button" class="dash-eco-chip" data-dash-eco="missions">
+                🎯 Misiones
+              </button>`
+        }
+        ${
+          ecoSummary.hasFreeSpin || ecoSummary.bonusSpins > 0
+            ? `<button type="button" class="dash-eco-chip is-hot" data-dash-eco="minigames">
+                🎰 Tirada disponible${ecoSummary.bonusSpins > 0 ? ` (${ecoSummary.bonusSpins} bonus)` : ""}
+              </button>`
+            : `<button type="button" class="dash-eco-chip" data-dash-eco="minigames">
+                🎰 Ruleta diaria
+              </button>`
+        }
+        ${
+          ecoSummary.unusedInv > 0
+            ? `<button type="button" class="dash-eco-chip" data-dash-eco="inventory">
+                🎒 <strong>${ecoSummary.unusedInv}</strong> en inventario
+              </button>`
+            : ""
+        }
+      </div>`
+    : "";
+
   const slotsHtml = Array.from({ length: 6 }, (_, i) => {
     const mon = team[i];
     if (!mon) {
@@ -82,7 +144,10 @@ export function renderDashboardView(container, ctx) {
       <div class="dash-slot dash-slot-filled ${isOver ? "is-overcap" : ""}" data-dash-open-sp="${esc(mon.speciesId)}" title="Ver en Pokédex">
         <div class="dash-slot-top">
           <span class="dash-lvl-pill ${isOver ? "is-overcap" : ""}">Nv.${Number(mon.level) || 1}${isOver ? " ⚠" : ""}</span>
-          ${mon.isShiny ? `<span class="dash-shiny-dot" title="Variocolor">✨</span>` : ""}
+          <div class="dash-slot-top-right">
+            ${mon.isShiny ? `<span class="dash-shiny-dot" title="Variocolor">✨</span>` : ""}
+            <button type="button" class="dash-slot-edit-btn" data-dash-edit-mon="${esc(mon.uid)}" title="Editar Pokémon" aria-label="Editar ${esc(dispName)}">✏️</button>
+          </div>
         </div>
         <div class="dash-slot-sprite-wrap">
           <img data-dash-sp="${esc(mon.speciesId)}" data-dash-shiny="${mon.isShiny ? "1" : "0"}" alt="${esc(dispName)}" class="dash-slot-sprite" />
@@ -125,7 +190,7 @@ export function renderDashboardView(container, ctx) {
             ${clauseDefs
               .map(
                 (c) =>
-                  `<span class="dash-clause-pill ${clauses[c.key] ? "is-on" : ""}">${clauses[c.key] ? "✓" : "○"} ${esc(c.label)}</span>`
+                  `<button type="button" class="dash-clause-pill ${clauses[c.key] ? "is-on" : ""}" data-dash-clause="${c.key}" aria-pressed="${clauses[c.key] ? "true" : "false"}" title="Clic para activar o desactivar">${clauses[c.key] ? "✓" : "○"} ${esc(c.label)}</button>`
               )
               .join("")}
           </div>
@@ -149,12 +214,17 @@ export function renderDashboardView(container, ctx) {
             </div>`
           : ""
       }
+      ${weakAlertHtml}
 
       <div class="dash-progress-grid">
         <div class="dash-prog-card">
           <div class="dash-prog-head">
             <span>❤️ Vidas restantes</span>
-            <strong>${lives} / ${totalLives}</strong>
+            <div class="dash-lives-ctrl">
+              <button type="button" class="dash-mini-step" data-dash-lives="-1" aria-label="Restar 1 vida">−</button>
+              <strong>${lives} / ${totalLives}</strong>
+              <button type="button" class="dash-mini-step" data-dash-lives="1" aria-label="Sumar 1 vida">+</button>
+            </div>
           </div>
           <div class="dash-bar-track">
             <div class="dash-bar-fill ${lifeTone}" style="width:${livesPct}%"></div>
@@ -174,7 +244,7 @@ export function renderDashboardView(container, ctx) {
             ${tpl.badges
               .map(
                 (b, idx) =>
-                  `<span class="dash-badge-pip ${badges[idx] ? "is-earned" : ""}" title="${esc(b.name)} — ${esc(b.leader)} (Cap ${b.cap})">${badges[idx] ? "🏅" : idx + 1}</span>`
+                  `<button type="button" class="dash-badge-pip ${badges[idx] ? "is-earned" : ""}" data-dash-badge-idx="${idx}" aria-pressed="${badges[idx] ? "true" : "false"}" title="${esc(b.name)} — ${esc(b.leader)} (Cap ${b.cap}) · Clic para alternar">${badges[idx] ? "🏅" : idx + 1}</button>`
               )
               .join("")}
           </div>
@@ -195,6 +265,8 @@ export function renderDashboardView(container, ctx) {
           <button type="button" class="mini-btn dash-next-btn" data-dash-nav="guide">Ver estrategia en la Guía →</button>
         </div>
       </div>
+
+      ${ecoStripHtml}
     </section>
 
     <section class="dash-kpi-grid">
@@ -228,7 +300,7 @@ export function renderDashboardView(container, ctx) {
       <div class="card-header">
         <div>
           <h2 class="card-title">🎒 Tu Equipo Activo (${team.length}/6)</h2>
-          <p class="card-desc">Haz clic en cualquier Pokémon para abrir su ficha completa en la Pokédex</p>
+          <p class="card-desc">Haz clic en un Pokémon para ver su Pokédex o en ✏️ para editarlo rápido</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" data-dash-nav="team">Gestionar Equipo &amp; PC →</button>
       </div>
@@ -251,15 +323,11 @@ export function renderDashboardView(container, ctx) {
         <div class="card-header">
           <div>
             <h2 class="card-title">📝 Notas rápidas de la Seed</h2>
-            <p class="card-desc">Sincronizadas con el Bloc del Tracker</p>
+            <p class="card-desc">Edición directa sincronizada con el Bloc del Tracker · <span class="dash-autosave-tag">Autoguardado</span></p>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" data-dash-nav="tracker">Editar notas</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-dash-nav="tracker">Abrir Tracker</button>
         </div>
-        <div class="dash-notes-box">${
-          tr.seedNotes && tr.seedNotes.trim()
-            ? esc(tr.seedNotes).replace(/\n/g, "<br/>")
-            : `<span class="card-desc">Todavía no has escrito notas de la seed. Añádelas desde el Tracker Locke.</span>`
-        }</div>
+        <textarea id="dash-seed-notes" class="seed-notes dash-notes-input" placeholder="Apunta tiendas, MTs clave, rivales o pistas de la seed…">${esc(tr.seedNotes || "")}</textarea>
       </section>
     </div>
   `;
@@ -275,9 +343,52 @@ export function renderDashboardView(container, ctx) {
     });
   });
 
+  container.querySelectorAll("[data-dash-eco]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.dashEco;
+      if (!onNavigateEco) return;
+      if (target === "missions-ready") {
+        onNavigateEco({ subtab: "missions", missionsView: "missions", missionsFilter: "ready" });
+      } else if (target === "missions") {
+        onNavigateEco({ subtab: "missions", missionsView: "missions", missionsFilter: "pending" });
+      } else {
+        onNavigateEco({ subtab: target });
+      }
+    });
+  });
+
+  container.querySelectorAll("[data-dash-lives]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onAdjustLives) onAdjustLives(Number(btn.dataset.dashLives));
+    });
+  });
+
+  container.querySelectorAll("[data-dash-badge-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onToggleBadge) onToggleBadge(Number(btn.dataset.dashBadgeIdx));
+    });
+  });
+
+  container.querySelectorAll("[data-dash-clause]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (onToggleClause) onToggleClause(btn.dataset.dashClause);
+    });
+  });
+
+  container.querySelectorAll("[data-dash-edit-mon]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (onEditMon) onEditMon(btn.dataset.dashEditMon);
+    });
+  });
+
   container.querySelectorAll("[data-dash-open-sp]").forEach((card) => {
     card.addEventListener("click", () => {
       if (ctx.onOpenSpecies) ctx.onOpenSpecies(card.dataset.dashOpenSp);
     });
+  });
+
+  container.querySelector("#dash-seed-notes")?.addEventListener("input", (e) => {
+    if (onSeedNotesChange) onSeedNotesChange(e.target.value);
   });
 }

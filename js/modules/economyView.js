@@ -196,11 +196,13 @@ function _ecoUiRenderShop(ctx) {
   const eco = ctx.locke.economy;
   const cfg = eco.config;
   const q = (ctx.shopQuery || "").trim().toLowerCase();
+  const affordableOnly = Boolean(ctx.shopAffordableOnly);
   const filtered = SHOP_CATALOG.filter((it) => {
     if (it.hiddenInShop) return false;
     const matchPocket = ctx.shopPocket === "all" || it.pocket === ctx.shopPocket;
     const matchQ = !q || it.name.toLowerCase().includes(q) || (it.desc || "").toLowerCase().includes(q);
-    return matchPocket && matchQ;
+    const matchAffordable = !affordableOnly || it.price <= eco.coins;
+    return matchPocket && matchQ && matchAffordable;
   });
 
   const pocketsHtml = SHOP_POCKETS.map(
@@ -331,7 +333,13 @@ function _ecoUiRenderShop(ctx) {
 
       <div class="shop-toolbar">
         <div class="shop-pockets-row">${pocketsHtml}</div>
-        <input type="text" id="eco-shop-search" class="text-input" placeholder="Buscar objeto o megapiedra…" value="${esc(ctx.shopQuery || "")}" />
+        <div class="shop-search-row">
+          <input type="text" id="eco-shop-search" class="text-input" placeholder="Buscar objeto o megapiedra…" value="${esc(ctx.shopQuery || "")}" />
+          <label class="check-inline eco-affordable-chk">
+            <input type="checkbox" id="chk-eco-shop-affordable" ${affordableOnly ? "checked" : ""} />
+            Solo asequibles (≤ ₽${Number(eco.coins) || 0})
+          </label>
+        </div>
       </div>
 
       <div class="shop-grid">${cardsHtml}</div>
@@ -342,7 +350,20 @@ function _ecoUiRenderShop(ctx) {
 function _ecoUiRenderInventory(ctx) {
   const esc = _ecoUiEsc;
   const eco = ctx.locke.economy;
-  const list = ctx.showUsedInv ? eco.inventory : eco.inventory.filter((x) => !x.used);
+  const baseList = ctx.showUsedInv ? eco.inventory : eco.inventory.filter((x) => !x.used);
+  const invQ = String(ctx.invQuery || "").trim().toLowerCase();
+  const list = invQ
+    ? baseList.filter((x) => {
+        const hay = `${x.name || ""} ${x.revealed?.name || ""} ${x.revealed?.desc || ""} ${x.usedNote || ""}`.toLowerCase();
+        return hay.includes(invQ);
+      })
+    : baseList;
+  const pendingBb2Items = eco.inventory.filter((x) => {
+    if (x.used) return false;
+    if (x.action === "open_egg" || x.action === "revive" || x.action === "extra_capture") return false;
+    if ((x.action === "open_random" || x.action === "open_tm" || x.action === "choose") && !x.opened) return false;
+    return Number(x.revealed?.bb2ItemId || x.bb2ItemId || 0) > 0;
+  });
 
   const eggPanel = ctx.eggCrackState
     ? (() => {
@@ -784,10 +805,18 @@ function _ecoUiRenderInventory(ctx) {
           <h2 class="card-title">🎒 Inventario y Canje</h2>
           <p class="card-desc">Abre huevos y cajas sorpresa, o envía tus objetos, mentas y cápsulas directamente a la mochila de tu save BB2 (vía Launcher o desde Save).</p>
         </div>
-        <label class="check-inline">
-          <input type="checkbox" id="chk-eco-show-used" ${ctx.showUsedInv ? "checked" : ""} />
-          Mostrar usados/canjeados
-        </label>
+        <div class="eco-inv-toolbar">
+          <input type="text" id="eco-inv-search" class="text-input eco-inline-search" placeholder="Buscar en inventario…" value="${esc(ctx.invQuery || "")}" autocomplete="off" />
+          ${
+            ctx.hasBb2Save && pendingBb2Items.length >= 2
+              ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-inject-all-bb2">💾 Enviar todos al Save BB2 (${pendingBb2Items.length})</button>`
+              : ""
+          }
+          <label class="check-inline">
+            <input type="checkbox" id="chk-eco-show-used" ${ctx.showUsedInv ? "checked" : ""} />
+            Mostrar usados/canjeados
+          </label>
+        </div>
       </div>
       ${eggPanel}
       ${pickerPanel}
@@ -1121,11 +1150,17 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
   });
 
   const repeatableCount = missionsRows.filter((r) => Boolean(r.mission.repeatable)).length;
+  const missionsQ = String(ctx.missionsQuery || "").trim().toLowerCase();
   const visibleMissions = sortedRows.filter((r) => {
-    if (missionsFilter === "ready") return r.claimable;
-    if (missionsFilter === "repeatable") return Boolean(r.mission.repeatable);
-    if (missionsFilter === "all") return true;
-    return !r.claimed || r.claimable;
+    if (missionsFilter === "ready" && !r.claimable) return false;
+    else if (missionsFilter === "repeatable" && !r.mission.repeatable) return false;
+    else if (missionsFilter === "pending" && r.claimed && !r.claimable) return false;
+    if (missionsQ) {
+      const m = r.mission;
+      const hay = `${m.title || ""} ${m.desc || ""} ${m.typeTag || ""} ${m.reward?.label || ""}`.toLowerCase();
+      if (!hay.includes(missionsQ)) return false;
+    }
+    return true;
   });
 
   const missionsHtml =
@@ -1290,11 +1325,19 @@ function _ecoUiRenderMissionsAndDaily(ctx, missionsRows) {
             <h2 class="card-title">🎯 Misiones del Locke</h2>
             <p class="card-desc">Se completan automáticamente al guardar tu partida.</p>
           </div>
-          <div class="mission-filter-pills" role="group" aria-label="Filtrar misiones">
-            <button type="button" class="mini-btn ${missionsFilter === "pending" ? "active" : ""}" data-eco-missions-filter="pending">Pendientes</button>
-            <button type="button" class="mini-btn ${missionsFilter === "ready" ? "active" : ""}" data-eco-missions-filter="ready">Listas (${missionsTabBadge})</button>
-            <button type="button" class="mini-btn ${missionsFilter === "repeatable" ? "active" : ""}" data-eco-missions-filter="repeatable">🔁 Repetibles (${repeatableCount})</button>
-            <button type="button" class="mini-btn ${missionsFilter === "all" ? "active" : ""}" data-eco-missions-filter="all">Todas (${missionsRows.length})</button>
+          <div class="eco-missions-controls">
+            <input type="text" id="eco-missions-search" class="text-input eco-inline-search" placeholder="Buscar misión, tipo o premio…" value="${esc(ctx.missionsQuery || "")}" autocomplete="off" />
+            ${
+              claimableMissionsCount >= 2 || (claimableMissionsCount >= 1 && leagueClaimable)
+                ? `<button type="button" class="btn btn-primary btn-sm" id="btn-eco-claim-all-missions">🎁 Canjear todas (${missionsTabBadge})</button>`
+                : ""
+            }
+            <div class="mission-filter-pills" role="group" aria-label="Filtrar misiones">
+              <button type="button" class="mini-btn ${missionsFilter === "pending" ? "active" : ""}" data-eco-missions-filter="pending">Pendientes</button>
+              <button type="button" class="mini-btn ${missionsFilter === "ready" ? "active" : ""}" data-eco-missions-filter="ready">Listas (${missionsTabBadge})</button>
+              <button type="button" class="mini-btn ${missionsFilter === "repeatable" ? "active" : ""}" data-eco-missions-filter="repeatable">🔁 Repetibles (${repeatableCount})</button>
+              <button type="button" class="mini-btn ${missionsFilter === "all" ? "active" : ""}" data-eco-missions-filter="all">Todas (${missionsRows.length})</button>
+            </div>
           </div>
         </div>
         ${leagueHtml}
@@ -1620,6 +1663,9 @@ export function renderEconomyHub(container, ctx) {
   container.querySelector("#eco-shop-search")?.addEventListener("input", (e) => {
     ctx.onShopQuery?.(e.target.value);
   });
+  container.querySelector("#chk-eco-shop-affordable")?.addEventListener("change", (e) => {
+    ctx.onShopAffordableToggle?.(e.target.checked);
+  });
   container.querySelector("#btn-eco-toggle-history")?.addEventListener("click", () => ctx.onToggleHistory?.());
   container.querySelector("#btn-eco-toggle-cfg")?.addEventListener("click", () => ctx.onToggleConfig?.());
   container.querySelector("#btn-eco-reset-cfg")?.addEventListener("click", () => ctx.onResetConfig?.());
@@ -1637,6 +1683,8 @@ export function renderEconomyHub(container, ctx) {
   });
 
   // Inventory handlers
+  container.querySelector("#eco-inv-search")?.addEventListener("input", (e) => ctx.onInvQuery?.(e.target.value));
+  container.querySelector("#btn-eco-inject-all-bb2")?.addEventListener("click", () => ctx.onInjectAllBb2?.());
   container.querySelector("#chk-eco-show-used")?.addEventListener("change", (e) => ctx.onToggleShowUsed?.(e.target.checked));
   container.querySelectorAll("[data-inv-act]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onInventoryAction?.(btn.dataset.invAct, btn.dataset.invUid));
@@ -1690,6 +1738,8 @@ export function renderEconomyHub(container, ctx) {
   });
 
   // Missions & Daily Challenge handlers
+  container.querySelector("#eco-missions-search")?.addEventListener("input", (e) => ctx.onMissionsQuery?.(e.target.value));
+  container.querySelector("#btn-eco-claim-all-missions")?.addEventListener("click", () => ctx.onClaimAllMissions?.());
   container.querySelectorAll("[data-eco-missions-view]").forEach((btn) => {
     btn.addEventListener("click", () => ctx.onMissionsView?.(btn.dataset.ecoMissionsView));
   });

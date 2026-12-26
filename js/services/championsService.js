@@ -237,6 +237,83 @@ function _chsTypeEff(moveType, defTypes, typeChart) {
   return mult;
 }
 
+function _chsStageMult(stage) {
+  const s = Math.max(-6, Math.min(6, Math.floor(Number(stage) || 0)));
+  return s >= 0 ? (2 + s) / 2 : 2 / (2 - s);
+}
+
+export function getChampionsCalcPresetSp(presetKey, sp) {
+  if (presetKey === "meta") {
+    const meta = _CHS_META_MAP.get(sp?.id);
+    if (meta?.spreads?.[0]) {
+      return {
+        sp: clampChampionsSpMap(meta.spreads[0].sp),
+        nature: Number.isInteger(meta.spreads[0].nature) ? meta.spreads[0].nature : 0,
+      };
+    }
+    const isPhys = (sp?.stats?.atk || 0) >= (sp?.stats?.spa || 0);
+    return {
+      sp: isPhys
+        ? { hp: 2, atk: 32, def: 0, spa: 0, spd: 0, spe: 32 }
+        : { hp: 2, atk: 0, def: 0, spa: 32, spd: 0, spe: 32 },
+      nature: isPhys ? 3 : 15,
+    };
+  }
+  if (presetKey === "phys_fast") {
+    return { sp: { hp: 2, atk: 32, def: 0, spa: 0, spd: 0, spe: 32 }, nature: 13 };
+  }
+  if (presetKey === "phys_adamant") {
+    return { sp: { hp: 2, atk: 32, def: 0, spa: 0, spd: 0, spe: 32 }, nature: 3 };
+  }
+  if (presetKey === "spa_fast") {
+    return { sp: { hp: 2, atk: 0, def: 0, spa: 32, spd: 0, spe: 32 }, nature: 10 };
+  }
+  if (presetKey === "spa_modest") {
+    return { sp: { hp: 2, atk: 0, def: 0, spa: 32, spd: 0, spe: 32 }, nature: 15 };
+  }
+  if (presetKey === "bulky_phys") {
+    return { sp: { hp: 32, atk: 0, def: 32, spa: 0, spd: 2, spe: 0 }, nature: 5 };
+  }
+  if (presetKey === "bulky_spa") {
+    return { sp: { hp: 32, atk: 0, def: 2, spa: 0, spd: 32, spe: 0 }, nature: 20 };
+  }
+  return { sp: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, nature: 0 };
+}
+
+export function convertParsedShowdownMonToChampions(parsedMon, byId, evToSpFn) {
+  if (!parsedMon || !parsedMon.speciesId) return null;
+  const spObj = byId?.get(parsedMon.speciesId);
+  if (!spObj) return null;
+  const toSp = (ev) => {
+    if (typeof evToSpFn === "function") return evToSpFn(ev);
+    const n = Math.max(0, Math.min(252, Number(ev) || 0));
+    if (n <= 0) return 0;
+    return Math.min(CHAMPIONS_MAX_SP, Math.round((n - 4) / 8) + 1);
+  };
+  const evs = parsedMon.evs || {};
+  const rawSp = {
+    hp: toSp(evs.hp),
+    atk: toSp(evs.atk),
+    def: toSp(evs.def),
+    spa: toSp(evs.spa),
+    spd: toSp(evs.spd),
+    spe: toSp(evs.spe),
+  };
+  const totalRaw = rawSp.hp + rawSp.atk + rawSp.def + rawSp.spa + rawSp.spd + rawSp.spe;
+  const finalSp =
+    totalRaw > 0
+      ? clampChampionsSpMap(rawSp)
+      : createChampionsMonFromMeta(spObj.id, byId)?.sp || { hp: 2, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  return {
+    speciesId: spObj.id,
+    item: parsedMon.item && parsedMon.item !== "none" ? _chsClean(parsedMon.item) : "",
+    ability: parsedMon.ability || spObj.abilities?.[0]?.name || "",
+    nature: Number.isInteger(Number(parsedMon.nature)) ? Number(parsedMon.nature) : 0,
+    sp: finalSp,
+    moves: Array.isArray(parsedMon.moves) && parsedMon.moves.length > 0 ? parsedMon.moves.slice(0, 4) : ["protect"],
+  };
+}
+
 export function calcChampionsDamage({
   attacker,
   defender,
@@ -249,11 +326,24 @@ export function calcChampionsDamage({
   defItem = "",
   atkAbility = "",
   defAbility = "",
+  atkStage = 0,
+  defStage = 0,
+  isCrit = false,
+  helpingHand = false,
+  reflect = false,
+  lightScreen = false,
   doubles = true,
   weather = "",
   terrain = "",
   typeChart = {},
 }) {
+  const aStats = attacker ? calcChampionsStats6(attacker.stats, atkSp || {}, atkNature) : { spe: 0 };
+  const dStats = defender ? calcChampionsStats6(defender.stats, defSp || {}, defNature) : { spe: 0, hp: 1 };
+  const effAtkStage = Math.max(-6, Math.min(6, Math.floor(Number(atkStage) || 0)));
+  const effDefStage = Math.max(-6, Math.min(6, Math.floor(Number(defStage) || 0)));
+  const atkSpe = Math.floor(aStats.spe * (_chsClean(atkItem) === "choicescarf" ? 1.5 : 1));
+  const defSpe = Math.floor(dStats.spe * (_chsClean(defItem) === "choicescarf" ? 1.5 : 1));
+
   if (!attacker || !defender || !move || !move.power || move.cat === "Status") {
     return {
       minDmg: 0,
@@ -266,11 +356,12 @@ export function calcChampionsDamage({
       koKind: "none",
       rolls: [],
       eff: 1,
+      atkSpe,
+      defSpe,
+      defHp: Math.max(1, dStats.hp),
     };
   }
 
-  const aStats = calcChampionsStats6(attacker.stats, atkSp || {}, atkNature);
-  const dStats = calcChampionsStats6(defender.stats, defSp || {}, defNature);
   const aAbClean = _chsClean(atkAbility);
   const dAbClean = _chsClean(defAbility);
   const aItClean = _chsClean(atkItem);
@@ -284,7 +375,7 @@ export function calcChampionsDamage({
   if (move.id === "knockoff" && dItClean && !dItClean.endsWith("ite")) power = Math.round(power * 1.5);
   if (move.id === "expandingforce" && terrain === "psychic") power = 120;
 
-  let abPowerMult = 1;
+  let abPowerMult = helpingHand ? 1.5 : 1;
   if (aAbClean === "aerilate" && moveType === "Normal") {
     moveType = "Flying";
     abPowerMult *= 1.2;
@@ -315,6 +406,9 @@ export function calcChampionsDamage({
       koKind: "immune",
       rolls: [],
       eff: 0,
+      atkSpe,
+      defSpe,
+      defHp: Math.max(1, dStats.hp),
     };
   }
 
@@ -331,6 +425,9 @@ export function calcChampionsDamage({
       koKind: "immune",
       rolls: [],
       eff: 0,
+      atkSpe,
+      defSpe,
+      defHp: Math.max(1, dStats.hp),
     };
   }
 
@@ -342,6 +439,11 @@ export function calcChampionsDamage({
       : isPhys
       ? dStats.def
       : dStats.spd;
+
+  const appliedAtkStage = isCrit && effAtkStage < 0 ? 0 : effAtkStage;
+  const appliedDefStage = isCrit && effDefStage > 0 ? 0 : effDefStage;
+  A = Math.max(1, Math.floor(A * _chsStageMult(appliedAtkStage)));
+  D = Math.max(1, Math.floor(D * _chsStageMult(appliedDefStage)));
 
   if (isPhys && aAbClean === "hugepower") A = Math.floor(A * 2);
   if (isPhys && aItClean === "choiceband") A = Math.floor(A * 1.5);
@@ -378,6 +480,9 @@ export function calcChampionsDamage({
   }
 
   const spreadMult = doubles && isSpread ? 0.75 : 1;
+  const critMult = isCrit ? 1.5 : 1;
+  const screenActive = !isCrit && ((isPhys && reflect) || (!isPhys && lightScreen));
+  const screenMult = screenActive ? (doubles ? 2732 / 4096 : 0.5) : 1;
   const hasStab = (attacker.types || []).includes(moveType);
   const stabMult = hasStab ? (aAbClean === "adaptability" ? 2.0 : 1.5) : 1;
   const multiscaleMult = dAbClean === "multiscale" ? 0.5 : 1;
@@ -388,10 +493,12 @@ export function calcChampionsDamage({
     let d = Math.floor((baseDmg * i) / 100);
     d = Math.floor(d * spreadMult);
     d = Math.floor(d * fieldMult);
+    d = Math.floor(d * critMult);
     d = Math.floor(d * stabMult);
     d = Math.floor(d * eff);
     d = Math.floor(d * itemMult);
     d = Math.floor(d * berryMult);
+    d = Math.floor(d * screenMult);
     d = Math.floor(d * multiscaleMult);
     rolls.push(Math.max(1, d));
   }
@@ -439,6 +546,9 @@ export function calcChampionsDamage({
     koKind,
     rolls,
     eff,
+    atkSpe,
+    defSpe,
+    defHp: hp,
     moveName: move.nameEs || move.name,
   };
 }

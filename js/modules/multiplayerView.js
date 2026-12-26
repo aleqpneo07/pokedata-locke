@@ -78,7 +78,7 @@ export function renderAvatarPicker(container, selectedId, ctx) {
 
 export function renderLivePlayersGrid(container, roomData, ctx) {
   if (!container || !ctx) return;
-  const { mySlug, viewingSlug, byId, templates = [], escapeHtml, attachSprite, onViewPlayer } = ctx;
+  const { mySlug, viewingSlug, byId, templates = [], escapeHtml, attachSprite, onViewPlayer, onOpenSpecies } = ctx;
   const esc = escapeHtml || _mpEsc;
   const playersObj = roomData?.players || {};
   const entries = Object.values(playersObj);
@@ -113,7 +113,7 @@ export function renderLivePlayersGrid(container, roomData, ctx) {
         const sp = byId?.get(mon.speciesId);
         const nm = mon.nickname || sp?.name || mon.speciesId;
         return `
-          <div class="fb-mini-slot" title="${esc(nm)} Nv.${Number(mon.level) || 1}">
+          <div class="fb-mini-slot is-clickable" data-fb-open-sp="${esc(mon.speciesId)}" title="${esc(nm)} Nv.${Number(mon.level) || 1} — Ver en Pokédex">
             <img data-fb-live-sp="${esc(mon.speciesId)}" alt="${esc(nm)}" />
             <span>Nv.${Number(mon.level) || 1}</span>
           </div>
@@ -171,6 +171,12 @@ export function renderLivePlayersGrid(container, roomData, ctx) {
   container.querySelectorAll("[data-fb-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (onViewPlayer) onViewPlayer(btn.dataset.fbView);
+    });
+  });
+
+  container.querySelectorAll("[data-fb-open-sp]").forEach((slot) => {
+    slot.addEventListener("click", () => {
+      if (onOpenSpecies) onOpenSpecies(slot.dataset.fbOpenSp);
     });
   });
 }

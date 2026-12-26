@@ -477,6 +477,7 @@
             <p class="card-desc">Envía al PC o Cementerio en 1 clic, edita movimientos/overrides o genera tu <code>.txt</code> para Pokémon Showdown</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-team-level-all" title="Subir +1 nivel a todo el equipo activo">+1 Nv. a todos</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-team-goto-trades">🔄 Intercambios</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-team-export-txt" title="Generar y descargar archivo .txt en formato Showdown / PKHeX">📄 Generar .txt (Showdown)</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-team-copy-txt" title="Copiar texto del equipo para Showdown u otras webs">📋 Copiar .txt</button>
@@ -511,6 +512,18 @@
               <p class="card-desc">Reservas listas para entrar al equipo</p>
             </div>
           </div>
+          <div class="box-filter-bar">
+            <input type="text" id="pc-search" class="text-input" placeholder="Buscar en PC (nombre, mote, ruta)…" autocomplete="off" />
+            <select id="pc-type-filter" class="select-input" aria-label="Filtrar PC por tipo">
+              <option value="">Todos los tipos</option>
+            </select>
+            <select id="pc-sort" class="select-input" aria-label="Ordenar PC">
+              <option value="added">Orden: Captura</option>
+              <option value="level">Mayor Nivel</option>
+              <option value="bst">Mayor BST</option>
+              <option value="name">A–Z</option>
+            </select>
+          </div>
           <div id="pc-list" class="box-list"></div>
         </section>
 
@@ -520,6 +533,9 @@
               <h2 class="card-title">🪦 Cementerio (<span id="gy-count">0</span>)</h2>
               <p class="card-desc">Caídos en combate durante el Locke</p>
             </div>
+          </div>
+          <div class="box-filter-bar">
+            <input type="text" id="gy-search" class="text-input" placeholder="Buscar baja (nombre, causa, ruta)…" autocomplete="off" />
           </div>
           <div id="graveyard-list" class="box-list"></div>
         </section>
@@ -599,6 +615,7 @@
             <p class="card-desc">Primer encuentro por zona, estado de captura y envío rápido al Equipo o PC</p>
           </div>
           <div class="route-toolbar">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-tracker-next-pending" title="Saltar a la primera ruta sin explorar">🎯 Siguiente pendiente</button>
             <input type="text" id="route-filter" class="text-input" placeholder="Filtrar ruta…" />
             <select id="route-status-filter" class="select-input" aria-label="Filtrar rutas por estado">
               <option value="all">Todos los estados</option>
@@ -613,6 +630,7 @@
             <button type="button" class="btn btn-primary btn-sm" id="btn-add-route">+ Ruta</button>
           </div>
         </div>
+        <div id="tracker-routes-summary" class="routes-summary-bar"></div>
         <div class="routes-table-wrap">
           <table class="routes-table">
             <thead>

@@ -77,8 +77,23 @@ export async function fetchLatestLauncherRelease() {
 
 export const CHANGELOG_ENTRIES = [
   {
-    version: "v2.9",
+    version: "v2.10",
     tag: "Actual",
+    title: "Grandes mejoras de calidad de vida en Locke y Pokémon Champions",
+    summary:
+      "Controles interactivos directos en Mi Run, filtros inteligentes en Equipo/PC/Tracker/Guía/Economía y una actualización profunda del hub de Pokémon Champions con Calculadora 1v1 bidireccional e importador Showdown.",
+    bullets: [
+      "Mi Run interactivo: ajusta vidas (±1), alterna medallas (1..8) y cláusulas en 1 clic, edita notas de la seed inline, vigila alertas de debilidad crítica y accede rápido a misiones listas o tirada diaria.",
+      "Equipo, PC y Cementerio: steppers ±1 Nv. por Pokémon, botón +1 Nv. a todos, aviso visual de Level Cap y barra de búsqueda/filtro por tipo/orden en PC y bajas.",
+      "Tracker y Guía de Edición: barra de progreso con píldoras de estado rápidas, sprites en rutas, salto a «Siguiente pendiente», badge «Próximo» y análisis en vivo de tu equipo contra cada líder y Alto Mando.",
+      "Economía y Sala: «Canjear todas» en Misiones, buscadores en Misiones e Inventario, «Enviar todos al Save BB2» en lote, filtro «Solo asequibles» en Tienda y sprites clicables de colegas en la Sala.",
+      "Pokémon Champions: buscador rápido inline y navegación ‹/› en perfil, presets y meta-restore en Stats, filtros en Enfrentamientos, botones «Limpiar filtros» en todas las BD e importador/duplicador/reordenación de ranuras + Dex completa y Escala de Velocidades en Constructor.",
+      "Calc. 1v1 bidireccional: botón ⇄ Intercambiar, objeto/habilidad/naturaleza/boost (−6..+6)/SP editables por lado, Crítico, Refuerzo, Reflejo, Pantalla Luz, carga desde tu equipo del Constructor, orden de velocidad, rolls OHKO resaltados y contraataque estimado del defensor.",
+    ],
+  },
+  {
+    version: "v2.9",
+    tag: "UI",
     title: "Rediseño integral retrofuturista (Silph OS), tipografía legible e iconos SVG",
     summary:
       "Renovación visual completa de toda la web con estética retrofuturista moderna en modo oscuro y claro, tipografía de alta legibilidad, iconografía SVG vectorial propia y escenarios holográficos para los sprites.",
