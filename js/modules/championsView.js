@@ -1,5 +1,5 @@
 /**
- * Hub competitivo de Pokémon Champions (Reglamento M-D) con estética 8-bit Pixel-RPG.
+ * Hub competitivo de Pokémon Champions (Reglamento M-D) con estética retrofuturista Silph OS.
  * Incluye las 6 vistas: Pokémon (Sets / Enfrentamientos / Stats / Equipos / Movimientos),
  * Constructor de Equipos, Habilidades, Objetos, Movimientos y Calc. 1v1.
  * - Prefijo interno _chv* para compatibilidad con bundle_singlefile.py (IIFE).
@@ -7,6 +7,7 @@
 
 import { NATURES, TYPES_ORDER, TYPE_META, getItemSpriteUrl } from "../constants.js";
 import { computeTypeDefenses, groupTypeDefenses } from "../typeEffectiveness.js";
+import { rfIcon } from "./retroIcons.js";
 import {
   CHAMPIONS_REGULATIONS,
   CHAMPIONS_ABILITY_ROLES,
@@ -76,7 +77,11 @@ function _chvItemIconHtml(itemId, itemsById, size = 20) {
   if (!itemId) return "";
   const it = itemsById?.get(itemId);
   const url = getItemSpriteUrl(it?.name || itemId);
-  const fallbackGlyph = /(ite|itex|itey|itez)$/.test(itemId) ? "💎" : itemId.endsWith("berry") ? "🫐" : "🎒";
+  const fallbackGlyph = /(ite|itex|itey|itez)$/.test(itemId)
+    ? rfIcon("mega", "rf-ico-sm")
+    : itemId.endsWith("berry")
+    ? rfIcon("berry", "rf-ico-sm")
+    : rfIcon("items", "rf-ico-sm");
   return `<span class="ch-item-thumb" style="width:${size}px;height:${size}px"><img src="${_chvEsc(url)}" alt="${_chvEsc(it?.nameEs || itemId)}" width="${size}" height="${size}" class="ch-item-img" decoding="async" data-ch-item-img="1" /><span class="ch-item-fallback hidden">${fallbackGlyph}</span></span>`;
 }
 
@@ -100,10 +105,10 @@ function _chvHorizonBar(icon, title, subtitle = "", rightHtml = "") {
 
 function _chvDbQuickNav(active) {
   const btns = [
-    ["pokemon", "👾 Pokémon"],
-    ["moves", "💥 Movimientos"],
-    ["abilities", "🧬 Habilidades"],
-    ["items", "🎒 Objetos"],
+    ["pokemon", `${rfIcon("pokemon", "rf-ico-sm")}<span>Pokémon</span>`],
+    ["moves", `${rfIcon("moves", "rf-ico-sm")}<span>Movimientos</span>`],
+    ["abilities", `${rfIcon("abilities", "rf-ico-sm")}<span>Habilidades</span>`],
+    ["items", `${rfIcon("items", "rf-ico-sm")}<span>Objetos</span>`],
   ];
   return `<div class="ch-db-quicknav">${btns
     .map(
@@ -169,7 +174,7 @@ function _chvRenderPokemonRoster(ctx) {
   return `
     <section class="ch-panel ch-roster-panel">
       <div class="ch-roster-toolbar">
-        <input type="text" id="ch-roster-search" class="text-input ch-input" value="${_chvEsc(ch.rosterQuery || "")}" placeholder="🔍 Buscar Pokémon, Mega o #…" autocomplete="off" />
+        <input type="text" id="ch-roster-search" class="text-input ch-input" value="${_chvEsc(ch.rosterQuery || "")}" placeholder="Buscar Pokémon, Mega o #…" autocomplete="off" />
         <select id="ch-roster-type" class="select-input ch-select">
           <option value="">Todos los tipos</option>
           ${TYPES_ORDER.map((t) => `<option value="${t}" ${typeF === t ? "selected" : ""}>${TYPE_META[t].es}</option>`).join("")}
@@ -288,11 +293,11 @@ function _chvRenderPokemonView(ctx) {
 
   const pSub = ch.profileTab || "sets";
   const subTabsHtml = [
-    ["sets", "🏅 SETS"],
-    ["matchups", "⚔️ ENFRENTAMIENTOS"],
-    ["stats", "📊 STATS"],
-    ["teams", "👥 EQUIPOS"],
-    ["moves", "💥 MOVIMIENTOS"],
+    ["sets", `${rfIcon("sets", "rf-ico-sm")}<span>SETS</span>`],
+    ["matchups", `${rfIcon("matchups", "rf-ico-sm")}<span>ENFRENTAMIENTOS</span>`],
+    ["stats", `${rfIcon("stats", "rf-ico-sm")}<span>STATS</span>`],
+    ["teams", `${rfIcon("teams", "rf-ico-sm")}<span>EQUIPOS</span>`],
+    ["moves", `${rfIcon("moves", "rf-ico-sm")}<span>MOVIMIENTOS</span>`],
   ]
     .map(
       ([id, lbl]) =>
@@ -335,9 +340,9 @@ function _chvRenderPokemonView(ctx) {
                 <h3 class="ch-panel-title">SET MÁS COMÚN ${meta ? `<span class="dd-sub">· ${meta.matches.toLocaleString("es-ES")} partidas</span>` : ""}</h3>
               </div>
               <div class="ch-panel-actions">
-                <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-copy-set">📋 Copiar set</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-ch-add-builder">🛠️ Constructor de equipos</button>
-                <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-open-calc">⚔️ Calc. de daño</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-copy-set">${rfIcon("copy", "rf-ico-sm")}<span>Copiar set</span></button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-ch-add-builder">${rfIcon("builder", "rf-ico-sm")}<span>Constructor de equipos</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-open-calc">${rfIcon("matchups", "rf-ico-sm")}<span>Calc. de daño</span></button>
               </div>
             </div>
             <div class="ch-set-moves-grid">${setMovesHtml}</div>
@@ -670,7 +675,7 @@ function _chvRenderPokemonView(ctx) {
               </div>
               <div class="ch-team-card-foot">
                 <small class="dd-sub">${_chvEsc(t.event)}</small>
-                <button type="button" class="mini-btn" data-ch-import-team="${_chvEsc(t.id)}">📥 Cargar en Constructor</button>
+                <button type="button" class="mini-btn" data-ch-import-team="${_chvEsc(t.id)}">${rfIcon("import", "rf-ico-sm")}<span>Cargar en Constructor</span></button>
               </div>
             </article>`
             )
@@ -702,7 +707,7 @@ function _chvRenderPokemonView(ctx) {
     <div class="ch-profile-hero">
       <div class="ch-hero-sky">
         <div class="ch-hero-topbar">
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-toggle-roster">${ch.showRoster ? "▲ Ocultar lista" : "◀ Lista de Pokémon"}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-toggle-roster">${ch.showRoster ? "▲ Ocultar lista" : `${rfIcon("list", "rf-ico-sm")}<span>Lista de Pokémon</span>`}</button>
           <div class="ch-form-pills">${formPills}</div>
           <span class="ch-reg-badge">Reglamento M-D</span>
         </div>
@@ -739,7 +744,7 @@ function _chvRenderPokemonView(ctx) {
             <div class="ch-hero-subcard">
               <div class="ch-hero-subcard-title">STATS BASE <span>Total <strong>${sp.bst}</strong></span></div>
               <div class="ch-bstats-list">${baseStatsHtml}</div>
-              <div class="ch-hero-subcard-title" style="margin-top:10px">⚡ Velocidad al Nv. 50</div>
+              <div class="ch-hero-subcard-title" style="margin-top:10px"><span>${rfIcon("speed", "rf-ico-sm")} Velocidad al Nv. 50</span></div>
               <div class="ch-hero-spe-grid">
                 <div><strong>${speBench.min.val}</strong><small>Vel. mín.</small></div>
                 <div><strong>${speBench.uninvested.val}</strong><small>Sin inv.</small></div>
@@ -786,7 +791,7 @@ function _chvRenderAbilitiesView(ctx) {
   filtered.sort((a, b) => (f.sort === "name" ? a.name.localeCompare(b.name) : b.usage - a.usage || a.name.localeCompare(b.name)));
 
   return `
-    ${_chvHorizonBar("🧬", "HABILIDADES", "Base competitiva de Pokémon Champions con roles, tipos y uso real", _chvDbQuickNav("abilities"))}
+    ${_chvHorizonBar(rfIcon("abilities", "rf-ico-lg"), "HABILIDADES", "Base competitiva de Pokémon Champions con roles, tipos y uso real", _chvDbQuickNav("abilities"))}
     <div class="ch-db-layout">
       <aside class="ch-panel ch-filter-rail">
         <div class="ch-filter-group">
@@ -818,7 +823,7 @@ function _chvRenderAbilitiesView(ctx) {
 
       <section class="ch-panel">
         <div class="ch-db-toolbar">
-          <input type="text" id="ch-ab-search" class="text-input ch-input" value="${_chvEsc(f.q || "")}" placeholder="🔍 Habilidad, efecto o Pokémon…" autocomplete="off" />
+          <input type="text" id="ch-ab-search" class="text-input ch-input" value="${_chvEsc(f.q || "")}" placeholder="Habilidad, efecto o Pokémon…" autocomplete="off" />
           <span class="meta-pill">${filtered.length} habilidades</span>
           <select id="ch-ab-sort" class="select-input ch-select">
             <option value="usage" ${f.sort === "usage" ? "selected" : ""}>↕ Uso</option>
@@ -880,7 +885,7 @@ function _chvRenderItemsView(ctx) {
 
   const vpOpts = ["Gratis", "400 VP", "700 VP", "1000 VP", "2000 VP", "Z-A"];
   return `
-    ${_chvHorizonBar("🎒", "OBJETOS", "Objetos equipados, bayas, megapiedras y costes en Puntos de Victoria (VP)", _chvDbQuickNav("items"))}
+    ${_chvHorizonBar(rfIcon("items", "rf-ico-lg"), "OBJETOS", "Objetos equipados, bayas, megapiedras y costes en Puntos de Victoria (VP)", _chvDbQuickNav("items"))}
     <div class="ch-db-layout">
       <aside class="ch-panel ch-filter-rail">
         <div class="ch-filter-group">
@@ -904,7 +909,7 @@ function _chvRenderItemsView(ctx) {
 
       <section class="ch-panel">
         <div class="ch-db-toolbar">
-          <input type="text" id="ch-it-search" class="text-input ch-input" value="${_chvEsc(f.q || "")}" placeholder="🔍 Buscar por nombre, efecto o Pokémon…" autocomplete="off" />
+          <input type="text" id="ch-it-search" class="text-input ch-input" value="${_chvEsc(f.q || "")}" placeholder="Buscar por nombre, efecto o Pokémon…" autocomplete="off" />
           <div class="ch-seg-pills">
             <button type="button" class="mini-btn ${f.cat === "all" ? "active" : ""}" data-ch-it-cat="all">Todos (${catCounts.all})</button>
             <button type="button" class="mini-btn ${f.cat === "held" ? "active" : ""}" data-ch-it-cat="held">Equip. (${catCounts.held})</button>
@@ -972,7 +977,7 @@ function _chvRenderMovesView(ctx) {
   });
 
   return `
-    ${_chvHorizonBar("💥", "MOVIMIENTOS", "Tabla competitiva con roles tácticos, prioridad, mecánicas y uso en Champions", _chvDbQuickNav("moves"))}
+    ${_chvHorizonBar(rfIcon("moves", "rf-ico-lg"), "MOVIMIENTOS", "Tabla competitiva con roles tácticos, prioridad, mecánicas y uso en Champions", _chvDbQuickNav("moves"))}
     <div class="ch-db-layout">
       <aside class="ch-panel ch-filter-rail">
         <div class="ch-filter-group">
@@ -1002,7 +1007,7 @@ function _chvRenderMovesView(ctx) {
 
       <section class="ch-panel">
         <div class="ch-db-toolbar">
-          <input type="text" id="ch-mv-search" class="text-input ch-input" value="${_chvEsc(f.q || "")}" placeholder="🔍 Movimiento, efecto o Pokémon…" autocomplete="off" />
+          <input type="text" id="ch-mv-search" class="text-input ch-input" value="${_chvEsc(f.q || "")}" placeholder="Movimiento, efecto o Pokémon…" autocomplete="off" />
           <span class="meta-pill">${filtered.length} movimientos</span>
           <select id="ch-mv-sort" class="select-input ch-select">
             <option value="usage" ${f.sort === "usage" ? "selected" : ""}>↕ Uso</option>
@@ -1086,8 +1091,8 @@ function _chvRenderBuilderView(ctx) {
             </div>
           </div>
           <div class="ch-panel-actions">
-            <button type="button" class="mini-btn" id="btn-ch-b-replace">🔄 Cambiar especie</button>
-            <button type="button" class="mini-btn" id="btn-ch-b-apply-meta">⭐ Set de torneo</button>
+            <button type="button" class="mini-btn" id="btn-ch-b-replace">${rfIcon("swap", "rf-ico-sm")}<span>Cambiar especie</span></button>
+            <button type="button" class="mini-btn" id="btn-ch-b-apply-meta">${rfIcon("star", "rf-ico-sm")}<span>Set de torneo</span></button>
           </div>
         </div>
 
@@ -1163,7 +1168,7 @@ function _chvRenderBuilderView(ctx) {
             </select>
           </div>
         </div>
-        <input type="text" id="ch-b-search" class="text-input ch-input" style="margin-bottom:10px" value="${_chvEsc(ch.builderQuery || "")}" placeholder="🔍 Buscar Pokémon…" autocomplete="off" />
+        <input type="text" id="ch-b-search" class="text-input ch-input" style="margin-bottom:10px" value="${_chvEsc(ch.builderQuery || "")}" placeholder="Buscar Pokémon…" autocomplete="off" />
         <div class="ch-table-scroll" style="max-height:430px">
           <table class="ch-db-table ch-b-table">
             <thead><tr><th>Pokémon</th><th>Uso</th><th>PS</th><th>ATQ</th><th>DEF</th><th>ATE</th><th>DFE</th><th>VEL</th><th>Total</th><th></th></tr></thead>
@@ -1188,10 +1193,10 @@ function _chvRenderBuilderView(ctx) {
   }
 
   return `
-    ${_chvHorizonBar("🛠️", "CONSTRUCTOR DE EQUIPOS", "Armado rápido al estilo Pokémon Champions (Nv. 50 · 0–32 / 66 SP)", `
+    ${_chvHorizonBar(rfIcon("builder", "rf-ico-lg"), "CONSTRUCTOR DE EQUIPOS", "Armado rápido al estilo Pokémon Champions (Nv. 50 · 0–32 / 66 SP)", `
       <div class="ch-panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-b-calc">⚔️ Calc. 1v1</button>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-ch-b-arena">🏟️ Probar en Arena</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-b-calc">${rfIcon("calc", "rf-ico-sm")}<span>Calc. 1v1</span></button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-ch-b-arena">${rfIcon("arena", "rf-ico-sm")}<span>Probar en Arena</span></button>
       </div>
     `)}
 
@@ -1202,7 +1207,7 @@ function _chvRenderBuilderView(ctx) {
         </select>
         <input type="text" id="ch-b-team-name" class="text-input ch-input" style="max-width:220px" value="${_chvEsc(team.name)}" aria-label="Nombre del equipo" />
         <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-b-new">+ Nuevo</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-b-export">📋 Exportar Showdown</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-ch-b-export">${rfIcon("copy", "rf-ico-sm")}<span>Exportar Showdown</span></button>
       </div>
       <div class="ch-builder-slots">${slotsHtml}</div>
     </div>
@@ -1292,7 +1297,7 @@ function _chvRenderCalcView(ctx) {
   const allDamaging = moveOpts.length ? moveOpts : [...ctx.movesById.values()].filter((m) => m.power > 0).slice(0, 40);
 
   return `
-    ${_chvHorizonBar("⚔️", "CALCULADORA 1v1 CHAMPIONS", "Cálculo exacto Nv. 50 con 16 rolls, clima, campo y reparto 0–32 SP")}
+    ${_chvHorizonBar(rfIcon("matchups", "rf-ico-lg"), "CALCULADORA 1v1 CHAMPIONS", "Cálculo exacto Nv. 50 con 16 rolls, clima, campo y reparto 0–32 SP")}
     <div class="ch-panel">
       <div class="ch-calc-toggles">
         <button type="button" class="mini-btn ${cc.doubles !== false ? "active" : ""}" data-ch-calc-flag="doubles:1">Dobles (0.75× área)</button>

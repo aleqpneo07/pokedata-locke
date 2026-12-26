@@ -1,8 +1,10 @@
 /**
- * Vista de Inicio minimalista (hero centrado + 3 tarjetas de acceso rápido)
+ * Vista de Inicio minimalista (hero centrado + 4 tarjetas de acceso rápido)
  * y vista de Notas de actualización (changelog real de PokéData Locke).
  * Compatible con ES Modules nativos y bundle_singlefile.py.
  */
+
+import { rfIcon } from "./retroIcons.js";
 
 export const LAUNCHER_FALLBACK_VERSION = "v2.1.0";
 export const LAUNCHER_DOWNLOAD_URL =
@@ -75,8 +77,21 @@ export async function fetchLatestLauncherRelease() {
 
 export const CHANGELOG_ENTRIES = [
   {
-    version: "v2.8",
+    version: "v2.9",
     tag: "Actual",
+    title: "Rediseño integral retrofuturista (Silph OS), tipografía legible e iconos SVG",
+    summary:
+      "Renovación visual completa de toda la web con estética retrofuturista moderna en modo oscuro y claro, tipografía de alta legibilidad, iconografía SVG vectorial propia y escenarios holográficos para los sprites.",
+    bullets: [
+      "Sistema tipográfico ultra legible: Chakra Petch en titulares/KPIs, Plus Jakarta Sans en interfaz/tablas y JetBrains Mono tabular para estadísticas y cifras.",
+      "Iconos vectoriales SVG monoline propios (rfIcon) sustituyendo emojis en la navegación, controles de Pokédex, Inicio y hub de Pokémon Champions.",
+      "Estética retrofuturista Neo-Silph (oscuro) y Apollo Lab (claro) con fondos de rejilla técnica, paneles translúcidos, acentos cian/violeta/coral y horizonte sintético en Champions.",
+      "Sprites de alta resolución suavizados (sin pixelación forzada) integrados sobre plataformas de proyección holográfica y pods de contención.",
+    ],
+  },
+  {
+    version: "v2.8",
+    tag: "Champions",
     title: "Hub competitivo Pokémon Champions (Reg. M-D) y estética 8-bit Pixel-RPG",
     summary:
       "Nueva sección Champions con base de datos real del Reglamento M-D, sistema oficial de Puntos de Stat (0–32 / 66 SP) al Nv. 50 y capa visual 8-bit armonizada en toda la web (tema oscuro y claro).",
@@ -239,6 +254,7 @@ export function renderHomeView(rootEl, ctx) {
   rootEl.innerHTML = `
     <section class="home-hero">
       <div class="home-hero-spotlight" aria-hidden="true"></div>
+      <div class="home-os-badge"><span class="home-os-dot" aria-hidden="true"></span><span>POKÉDATA OS // GEN 1–9 + CHAMPIONS</span></div>
       <div class="home-hero-emblem">
         <img src="assets/logo.png" alt="PokéData Locke" class="home-hero-logo" width="164" height="164" />
       </div>
@@ -248,8 +264,8 @@ export function renderHomeView(rootEl, ctx) {
         Gestiona tu run, consulta la Pokédex al instante, sincroniza tu emulador en directo y compite en salas privadas… ¡Todo en un mismo sitio!
       </p>
       <div class="home-hero-actions">
-        <button type="button" class="btn btn-primary home-cta-btn" id="home-cta-locke">Entrar a mi Locke</button>
-        <button type="button" class="btn btn-ghost home-cta-btn" id="home-cta-wiki">Explorar Wiki</button>
+        <button type="button" class="btn btn-primary home-cta-btn" id="home-cta-locke">${rfIcon("locke")}<span>Entrar a mi Locke</span></button>
+        <button type="button" class="btn btn-ghost home-cta-btn" id="home-cta-wiki">${rfIcon("wiki")}<span>Explorar Wiki</span></button>
         <a
           href="${LAUNCHER_DOWNLOAD_URL}"
           class="btn btn-ghost home-cta-btn home-cta-download"
@@ -259,7 +275,7 @@ export function renderHomeView(rootEl, ctx) {
           rel="noopener noreferrer"
           title="Descarga siempre la última versión de PokéData Launcher (.exe para Windows)"
         >
-          ⬇ Descargar Launcher <span class="home-cta-ver" data-launcher-ver="1">${LAUNCHER_FALLBACK_VERSION}</span>
+          ${rfIcon("download")}<span>Descargar Launcher</span><span class="home-cta-ver" data-launcher-ver="1">${LAUNCHER_FALLBACK_VERSION}</span>
         </a>
       </div>
     </section>
@@ -267,9 +283,10 @@ export function renderHomeView(rootEl, ctx) {
     <section class="home-quick-grid" aria-label="Resumen rápido">
       <button type="button" class="card home-quick-card" data-home-nav="run">
         <div class="home-card-top">
-          <span class="home-card-kicker">Tu Run actual</span>
-          <span class="home-card-badge" title="${_hcEsc(gameName)}">${_hcEsc(gameName)}</span>
+          <span class="home-card-title-row">${rfIcon("locke", "rf-ico-sm")}<span class="home-card-kicker">Tu Run actual</span></span>
+          <span class="home-card-idx">01</span>
         </div>
+        <span class="home-card-badge" title="${_hcEsc(gameName)}">${_hcEsc(gameName)}</span>
         <div class="home-card-stats">
           <span><strong>${teamCount}/6</strong> equipo</span>
           <span><strong>${badgeCount}/8</strong> medallas</span>
@@ -280,9 +297,10 @@ export function renderHomeView(rootEl, ctx) {
 
       <button type="button" class="card home-quick-card" data-home-nav="room">
         <div class="home-card-top">
-          <span class="home-card-kicker">Sala &amp; Economía</span>
-          ${ecoMeta}
+          <span class="home-card-title-row">${rfIcon("teams", "rf-ico-sm")}<span class="home-card-kicker">Sala &amp; Economía</span></span>
+          <span class="home-card-idx">02</span>
         </div>
+        ${ecoMeta}
         <div class="home-card-stats">
           <span><strong>${_hcEsc(roomLabel)}</strong></span>
           <span><strong>₽ ${Number(coins) || 0}</strong></span>
@@ -292,9 +310,10 @@ export function renderHomeView(rootEl, ctx) {
 
       <button type="button" class="card home-quick-card" data-home-nav="wiki">
         <div class="home-card-top">
-          <span class="home-card-kicker">Wiki &amp; Pokédex</span>
-          <span class="home-card-badge">Gen 1–9</span>
+          <span class="home-card-title-row">${rfIcon("wiki", "rf-ico-sm")}<span class="home-card-kicker">Wiki &amp; Pokédex</span></span>
+          <span class="home-card-idx">03</span>
         </div>
+        <span class="home-card-badge">Gen 1–9</span>
         <div class="home-card-stats">
           <span><strong>${Number(pokemonCount).toLocaleString("es-ES")}</strong> formas</span>
           <span><strong>${Number(movesCount)}</strong> movs</span>
@@ -304,9 +323,10 @@ export function renderHomeView(rootEl, ctx) {
 
       <button type="button" class="card home-quick-card is-champions" data-home-nav="champions">
         <div class="home-card-top">
-          <span class="home-card-kicker">🏆 Pokémon Champions</span>
-          <span class="home-card-badge">Reg. M-D</span>
+          <span class="home-card-title-row">${rfIcon("champions", "rf-ico-sm")}<span class="home-card-kicker">Pokémon Champions</span></span>
+          <span class="home-card-idx">04</span>
         </div>
+        <span class="home-card-badge">Reg. M-D</span>
         <div class="home-card-stats">
           <span><strong>0–32 SP</strong> Nv. 50</span>
           <span><strong>Meta</strong> real</span>

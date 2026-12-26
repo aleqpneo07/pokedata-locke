@@ -32,6 +32,7 @@ JS_ORDER = [
     "js/modules/editionGuideView.js",
     "js/modules/multiplayerView.js",
     "js/modules/economyView.js",
+    "js/modules/retroIcons.js",
     "js/modules/homeAndChangelogView.js",
     "js/bb2Editor.js",
     "js/saveParser.js",
@@ -69,7 +70,7 @@ def main() -> None:
     css = (ROOT / "css/styles.css").read_text(encoding="utf-8")
     eco_css_path = ROOT / "css/ecosystem.css"
     eco_css = eco_css_path.read_text(encoding="utf-8") if eco_css_path.exists() else ""
-    px_css_path = ROOT / "css/pixel8bit.css"
+    px_css_path = ROOT / "css/retrofuturistic.css"
     px_css = px_css_path.read_text(encoding="utf-8") if px_css_path.exists() else ""
 
     pokemon_json = (ROOT / "data/pokemon.json").read_text(encoding="utf-8")
@@ -106,7 +107,7 @@ def main() -> None:
 
     out_html = html.replace('<link rel="stylesheet" href="css/styles.css" />', inline_style)
     out_html = out_html.replace('<link rel="stylesheet" href="css/ecosystem.css" />', "")
-    out_html = out_html.replace('<link rel="stylesheet" href="css/pixel8bit.css" />', "")
+    out_html = out_html.replace('<link rel="stylesheet" href="css/retrofuturistic.css" />', "")
     out_html = out_html.replace(
         '<script type="module" src="js/app.js"></script>',
         inline_scripts,

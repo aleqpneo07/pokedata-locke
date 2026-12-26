@@ -137,6 +137,7 @@ import {
   pickRandomValidAbility,
 } from "./services/economyService.js";
 import { renderEconomyHub } from "./modules/economyView.js";
+import { rfIcon } from "./modules/retroIcons.js";
 import { renderHomeView, renderChangelogView, fetchLatestLauncherRelease } from "./modules/homeAndChangelogView.js";
 import { CHAMPIONS_META_POKEMON, CHAMPIONS_TEAMS } from "./data/championsData.js";
 import {
@@ -4943,7 +4944,7 @@ function bindEvents() {
     const html = document.documentElement;
     const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
     html.setAttribute("data-theme", next);
-    $("btn-theme").textContent = next === "dark" ? "🌙" : "☀️";
+    $("btn-theme").innerHTML = next === "dark" ? rfIcon("moon") : rfIcon("sun");
   });
 
   // Modals: Type Chart & Compare (2/3 Pokémon)
