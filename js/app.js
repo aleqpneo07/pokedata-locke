@@ -91,6 +91,8 @@ import {
 import {
   loadFirebaseConfig,
   saveFirebaseConfig,
+  normalizeFirebaseUrl,
+  normalizeRoomCode,
   generateRoomCode,
   makePlayerSlug,
   createFirebaseRoomClient,
@@ -7101,8 +7103,28 @@ function renderFirebaseRoom() {
   const cfgDetails = $("fb-config-details");
   const syncPlayersBtn = $("btn-sync-room-players");
   const isConnected = Boolean(state.fbClient);
+  const inputRoom = normalizeRoomCode($("fb-room-code")?.value || "");
+  const inputName = ($("fb-player-name")?.value || "").trim() || "Jugador";
+  const inputDb = normalizeFirebaseUrl($("fb-db-url")?.value || "");
+  const roomMismatch = Boolean(
+    isConnected && inputRoom && inputRoom !== state.fbClient.roomCode
+  );
+  const connDirty = Boolean(
+    isConnected &&
+      (roomMismatch ||
+        (inputName && inputName !== (state.fbClient.playerName || "Jugador")) ||
+        (inputDb && inputDb !== state.fbClient.dbUrl))
+  );
 
-  $("btn-fb-connect").classList.toggle("hidden", isConnected);
+  const connectBtn = $("btn-fb-connect");
+  if (connectBtn) {
+    connectBtn.classList.toggle("hidden", isConnected && !connDirty);
+    connectBtn.textContent = roomMismatch
+      ? `🔄 Cambiar a sala ${inputRoom}`
+      : connDirty
+      ? "🔄 Reconectar con estos datos"
+      : "🔗 Conectar a la Sala";
+  }
   $("btn-fb-sync-now").classList.toggle("hidden", !isConnected);
   $("btn-fb-copy-invite").classList.toggle("hidden", !isConnected);
   $("btn-fb-disconnect").classList.toggle("hidden", !isConnected);
@@ -7111,7 +7133,7 @@ function renderFirebaseRoom() {
 
   if (cfgDetails) {
     if (isConnected && !state.fbWasConnected) {
-      cfgDetails.open = false;
+      cfgDetails.open = connDirty;
     } else if (!isConnected && state.fbWasConnected) {
       cfgDetails.open = true;
     }
@@ -7119,7 +7141,10 @@ function renderFirebaseRoom() {
   state.fbWasConnected = isConnected;
 
   if (modeBanner) {
-    if (isConnected) {
+    if (isConnected && roomMismatch) {
+      modeBanner.className = "fb-mode-banner is-offline";
+      modeBanner.innerHTML = `<span>⚠️ <strong>Sala diferente:</strong> estás conectado a <code>${escapeHtml(state.fbClient.roomCode)}</code>, pero arriba pone <code>${escapeHtml(inputRoom)}</code>. Pulsa <strong>Cambiar a sala ${escapeHtml(inputRoom)}</strong>.</span>`;
+    } else if (isConnected) {
       modeBanner.className = "fb-mode-banner is-online hidden";
       modeBanner.innerHTML = "";
     } else if (isCloudConfigured($("fb-db-url")?.value || "")) {
@@ -7268,11 +7293,21 @@ function initFirebaseRoomControls() {
     });
   };
   drawAvatarPicker();
-  $("fb-player-name")?.addEventListener("input", () => refreshMetaBadgesUi());
+  $("fb-player-name")?.addEventListener("input", () => {
+    refreshMetaBadgesUi();
+    if (state.fbClient) renderFirebaseRoom();
+  });
+  $("fb-room-code")?.addEventListener("input", () => {
+    if (state.fbClient) renderFirebaseRoom();
+  });
+  $("fb-db-url")?.addEventListener("input", () => {
+    if (state.fbClient) renderFirebaseRoom();
+  });
   renderFirebaseRoom();
 
   $("btn-fb-gen-code").addEventListener("click", () => {
     $("fb-room-code").value = generateRoomCode();
+    if (state.fbClient) renderFirebaseRoom();
   });
 
   $("btn-sync-room-players")?.addEventListener("click", () => {
