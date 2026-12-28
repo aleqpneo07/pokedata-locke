@@ -50,6 +50,8 @@ jobs:
 
       - name: Build PokeData-Launcher.exe
         shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
         run: python tools/build_launcher_exe.py
 
       - name: Verify executable self-test

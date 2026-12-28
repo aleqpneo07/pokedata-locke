@@ -64,7 +64,7 @@ def main() -> int:
     if res.returncode == 0:
         out_exe = DIST_DIR / "PokeData-Launcher.exe"
         size_mb = round(out_exe.stat().st_size / (1024 * 1024), 2) if out_exe.exists() else 0
-        print(f"OK → {out_exe} ({size_mb} MB)")
+        print(f"OK -> {out_exe} ({size_mb} MB)")
     return res.returncode
 
 
