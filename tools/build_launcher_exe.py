@@ -18,6 +18,7 @@ def main() -> int:
         (REPO_ROOT / "data" / "pokemon.json", "data"),
         (REPO_ROOT / "data" / "moves.json", "data"),
         (REPO_ROOT / "data" / "items.json", "data"),
+        (REPO_ROOT / "data" / "abilities.json", "data"),
         (REPO_ROOT / "js" / "bb2Editor.js", "js"),
         (REPO_ROOT / "config" / "cloud-config.js", "config"),
         (REPO_ROOT / "assets" / "logo.png", "assets"),

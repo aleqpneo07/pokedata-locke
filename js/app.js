@@ -8134,6 +8134,36 @@ function renderArenaSeriesEndPanel() {
   panelEl.classList.remove("hidden");
 }
 
+const _ARENA_WEATHER_DISPLAY_MAP = {
+  Snowscape: "❄️ Nieve",
+  Snow: "❄️ Nieve",
+  ChillyReception: "❄️ Nieve",
+};
+
+function formatArenaWeatherText(weather) {
+  const raw = String(weather || "").trim();
+  return _ARENA_WEATHER_DISPLAY_MAP[raw] || raw;
+}
+
+const _ARENA_NORMAL_CONVERTER_ABILITIES = {
+  dragonize: "Dragon",
+  aerilate: "Flying",
+  pixilate: "Fairy",
+  refrigerate: "Ice",
+  galvanize: "Electric",
+};
+
+function getArenaMoveEffectiveType(mvData, rawTypeEn, abilityRaw) {
+  const cat = mvData?.category || "";
+  if (cat === "Status") return rawTypeEn;
+  const abId = String(abilityRaw || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (abId === "normalize") return "Normal";
+  if (rawTypeEn === "Normal" && _ARENA_NORMAL_CONVERTER_ABILITIES[abId]) {
+    return _ARENA_NORMAL_CONVERTER_ABILITIES[abId];
+  }
+  return rawTypeEn;
+}
+
 function renderArenaDisplayView(view) {
   $("arena-setup-card")?.classList.toggle("in-battle", Boolean(view));
   if (!view) {
@@ -8153,7 +8183,8 @@ function renderArenaDisplayView(view) {
   if (!state.arena.activeBgId) {
     rollOrApplyArenaBackground();
   }
-  applyArenaWeatherOverlay($("ps-bg-weather"), view.weather || "", state.arena.bgDynamic);
+  const weatherLabel = formatArenaWeatherText(view.weather);
+  applyArenaWeatherOverlay($("ps-bg-weather"), weatherLabel, state.arena.bgDynamic);
 
   $("arena-turn-pill").textContent = view.ended
     ? `🏆 Fin · ${view.winner}`
@@ -8163,8 +8194,8 @@ function renderArenaDisplayView(view) {
   $("arena-format-pill").textContent = view.formatLabel || "";
 
   const wPill = $("arena-weather-pill");
-  if (view.weather) {
-    wPill.textContent = view.weather;
+  if (weatherLabel) {
+    wPill.textContent = weatherLabel;
     wPill.classList.remove("hidden");
   } else {
     wPill.classList.add("hidden");
@@ -8495,18 +8526,28 @@ function renderArenaControls() {
   // 4-column Classic Showdown Move Buttons
   const actMoves = act ? toArraySafe(act.moves) : [];
   if (!isForceSwitch && act && actMoves.length > 0) {
+    const curView = state.arena.displayView || view;
+    const myViewSide = curView ? (state.arena.role === "guest" ? curView.p2 : curView.p1) : null;
+    const myActiveReqPoke = sidePokesList.find((p) => p.active);
+    const activeAbility =
+      myActiveReqPoke?.ability ||
+      myActiveReqPoke?.baseAbility ||
+      myViewSide?.active?.[0]?.ability ||
+      "";
     movesGrid.innerHTML = actMoves
       .map((m, idx) => {
         const mvData = state.movesById.get(m.id);
         const nameEs = mvData?.nameEs || m.move;
-        const typeEn = mvData?.type || "Normal";
-        const typeEs = TYPE_META[typeEn]?.es || typeEn;
+        const baseTypeEn = mvData?.type || "Normal";
+        const effTypeEn = getArenaMoveEffectiveType(mvData, baseTypeEn, activeAbility);
+        const baseTypeEs = TYPE_META[effTypeEn]?.es || effTypeEn;
+        const typeEs = effTypeEn !== baseTypeEn ? `${baseTypeEs} ✦` : baseTypeEs;
         const ppTxt = m.pp !== undefined ? `${m.pp}/${m.maxpp}` : "";
         const powPart = mvData?.power > 0 ? `Pot. ${mvData.power}` : "Estado";
         const accTxt = formatMoveAcc(mvData);
         const disabled = m.disabled ? "disabled" : "";
         return `
-          <button type="button" class="ps-move-btn" style="${psMoveTintStyle(typeEn)}" data-arena-move="${idx + 1}" data-move-idx="${idx}" ${disabled}>
+          <button type="button" class="ps-move-btn" style="${psMoveTintStyle(effTypeEn)}" data-arena-move="${idx + 1}" data-move-idx="${idx}" ${disabled}>
             <span class="ps-move-name">${escapeHtml(nameEs)}</span>
             <span class="ps-move-sub">${escapeHtml(powPart)} · Prec. ${escapeHtml(accTxt)}</span>
             <span class="ps-move-bottom">
@@ -8791,10 +8832,19 @@ async function launchLocalArenaGame(fmt, existingSeries = null) {
   $("arena-engine-status").textContent = "⏳ Cargando motor @pkmn/sim…";
   try {
     const { sim } = await loadShowdownEngine();
-    const p1Packed =
+    const wantPreview = Boolean($("arena-team-preview")?.checked);
+    const needSkipTpRule =
+      !wantPreview && !String(fmt.id || "").includes("@@@") && !String(fmt.id || "").includes("random");
+    const effectiveFmtId = needSkipTpRule ? `${fmt.id}@@@!Team Preview` : fmt.id;
+    let p1Packed =
       fmt.id === "gen9customgame"
         ? packLockeTeamForSim(sim, state.locke.team, state.byId, state.movesById, state.itemsById, state.abilitiesByClean, state.itemsByClean)
         : null;
+    let p2Packed = null;
+    if (needSkipTpRule) {
+      if (!p1Packed) p1Packed = sim.Teams.pack(sim.Teams.generate("gen9randombattle"));
+      p2Packed = sim.Teams.pack(sim.Teams.generate("gen9randombattle"));
+    }
     const myName =
       state.arena.series?.p1Name ||
       $("fb-player-name")?.value.trim() ||
@@ -8802,13 +8852,14 @@ async function launchLocalArenaGame(fmt, existingSeries = null) {
     const oppName = state.arena.series?.p2Name || "IA Showdown";
 
     state.arena.session = await createShowdownBattleSession({
-      formatId: fmt.id,
+      formatId: effectiveFmtId,
       formatLabel: fmt.label,
       p1Name: myName,
       p2Name: oppName,
       p1PackedTeam: p1Packed,
+      p2PackedTeam: p2Packed,
       vsAi: true,
-      teamPreview: Boolean($("arena-team-preview")?.checked),
+      teamPreview: wantPreview,
       movesById: state.movesById,
       itemsByClean: state.itemsByClean,
       abilitiesByClean: state.abilitiesByClean,
@@ -8872,15 +8923,29 @@ async function launchHostOnlineGame(meta, p1Packed, p2Packed) {
   renderArenaSeriesBar();
   renderArenaSeriesEndPanel();
 
+  const wantPreview = fullMeta.teamPreview !== false;
+  const needSkipTpRule =
+    !wantPreview &&
+    !String(fullMeta.formatId || "").includes("@@@") &&
+    !String(fullMeta.formatId || "").includes("random");
+  const effectiveFmtId = needSkipTpRule ? `${fullMeta.formatId}@@@!Team Preview` : fullMeta.formatId;
+  let hostP1 = p1Packed || null;
+  let hostP2 = p2Packed || null;
+  if (needSkipTpRule && (!hostP1 || !hostP2)) {
+    const { sim } = await loadShowdownEngine();
+    if (!hostP1) hostP1 = sim.Teams.pack(sim.Teams.generate("gen9randombattle"));
+    if (!hostP2) hostP2 = sim.Teams.pack(sim.Teams.generate("gen9randombattle"));
+  }
+
   state.arena.session = await createShowdownBattleSession({
-    formatId: fullMeta.formatId,
+    formatId: effectiveFmtId,
     formatLabel: fullMeta.formatLabel,
     p1Name: fullMeta.hostName,
     p2Name: fullMeta.guestName,
-    p1PackedTeam: p1Packed || null,
-    p2PackedTeam: p2Packed || null,
+    p1PackedTeam: hostP1,
+    p2PackedTeam: hostP2,
     vsAi: false,
-    teamPreview: fullMeta.teamPreview !== false,
+    teamPreview: wantPreview,
     movesById: state.movesById,
     itemsByClean: state.itemsByClean,
     abilitiesByClean: state.abilitiesByClean,
@@ -10226,8 +10291,36 @@ function initArenaShowdown() {
         updatePstbItemIcon("none");
         persistAndRefreshMeta();
       }
+    } else {
+      const resolved = resolveItemTextToId(e.target.value);
+      const mon = getActiveTbMon();
+      if (resolved && resolved !== "none" && mon && mon.item !== resolved) {
+        mon.item = resolved;
+        updatePstbItemIcon(resolved);
+        persistAndRefreshMeta();
+      }
     }
     renderPstbLowerPane(getActiveTbMon());
+  });
+  $("pstb-item")?.addEventListener("blur", (e) => {
+    const mon = getActiveTbMon();
+    if (!mon) return;
+    const raw = e.target.value.trim();
+    if (!raw) {
+      mon.item = "none";
+      updatePstbItemIcon("none");
+      persistAndRefreshMeta();
+      return;
+    }
+    const resolved = resolveItemTextToId(raw);
+    if (resolved && resolved !== "none") {
+      mon.item = resolved;
+      e.target.value = getItemDisplayLabel(resolved);
+      updatePstbItemIcon(resolved);
+      persistAndRefreshMeta();
+    } else {
+      e.target.value = getItemDisplayLabel(mon.item);
+    }
   });
 
   $("pstb-ability")?.addEventListener("focus", (e) => {
@@ -13006,8 +13099,12 @@ async function init() {
     renderCatalog();
 
     const validTabs = ["home", "changelog", "champions", "dashboard", "pokedex", "team", "tracker", "guide", "combat", "arena", "cards", "economy", "social", "save"];
-    if (new URLSearchParams(location.search).get("room")) {
+    const urlParams = new URLSearchParams(location.search);
+    const requestedTab = (urlParams.get("tab") || "").trim().toLowerCase();
+    if (urlParams.get("room")) {
       switchTab("social");
+    } else if (requestedTab && validTabs.includes(requestedTab)) {
+      switchTab(requestedTab);
     } else if (state.byId.has(initialHash)) {
       switchTab("pokedex");
     } else {

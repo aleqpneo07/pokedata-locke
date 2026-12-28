@@ -5,15 +5,9 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "tools/launcher_app.py"
-      - "tools/sync_watcher.py"
-      - "tools/build_launcher_exe.py"
-      - "tools/launcher_ui/**"
-      - "assets/logo.ico"
-      - "assets/logo.png"
-      - "data/*.json"
-      - "js/bb2Editor.js"
+    paths-ignore:
+      - "**/*.md"
+      - "dist/PokeData-Launcher.exe"
 
 permissions:
   contents: write
@@ -36,14 +30,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyinstaller pywebview pillow watchdog
 
-      - name: Extract APP_VERSION
+      - name: Compute build version and sync APP_VERSION
         id: ver
         shell: pwsh
         run: |
-          $ver = python -c "import re, pathlib; t = pathlib.Path('tools/launcher_app.py').read_text(encoding='utf-8'); print(re.search(r'APP_VERSION\s*=\s*\"([^\"]+)\"', t).group(1))"
-          $tag = "v$ver"
-          Write-Host "Detected launcher version: $tag"
+          $raw = Get-Content -Path "tools/launcher_app.py" -Raw -Encoding utf8
+          $m = [regex]::Match($raw, 'APP_VERSION\s*=\s*"([^"]+)"')
+          if (-not $m.Success) { throw "Could not find APP_VERSION in tools/launcher_app.py" }
+          $parts = $m.Groups[1].Value.Split('.')
+          $major = if ($parts.Length -ge 1) { $parts[0] } else { "2" }
+          $minor = if ($parts.Length -ge 2) { $parts[1] } else { "2" }
+          $buildVer = "$major.$minor.${{ github.run_number }}"
+          $tag = "v$buildVer"
+          $patched = [regex]::Replace($raw, 'APP_VERSION\s*=\s*"[^"]+"', "APP_VERSION = `"$buildVer`"")
+          Set-Content -Path "tools/launcher_app.py" -Value $patched -Encoding utf8
+          Write-Host "Building synced launcher version: $tag"
           "tag=$tag" >> $env:GITHUB_OUTPUT
+          "ver=$buildVer" >> $env:GITHUB_OUTPUT
 
       - name: Build PokeData-Launcher.exe
         shell: pwsh

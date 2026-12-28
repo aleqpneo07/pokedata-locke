@@ -51,7 +51,7 @@ except Exception:
 import sync_watcher as sw  # noqa: E402
 
 APP_TITLE = "PokéData Locke Launcher"
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 DEFAULT_WEB_URL = "https://aleqpneo07.github.io/pokedata-locke/"
 GITHUB_REPO = "aleqpneo07/pokedata-locke"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -63,6 +63,34 @@ def _parse_semver(tag: str) -> tuple[int, ...]:
     cleaned = re.sub(r"^[vV]\s*", "", str(tag or "").strip())
     nums = re.findall(r"\d+", cleaned)
     return tuple(int(n) for n in nums[:4]) if nums else (0,)
+
+
+def _normalize_web_url(raw: Any) -> str:
+    txt = str(raw or "").strip()
+    if not txt:
+        return DEFAULT_WEB_URL
+    if not re.match(r"^https?://", txt, flags=re.IGNORECASE):
+        if "." in txt and " " not in txt:
+            txt = f"https://{txt.lstrip('/')}"
+        else:
+            return DEFAULT_WEB_URL
+    try:
+        sp = urllib.parse.urlsplit(txt)
+    except Exception:
+        return DEFAULT_WEB_URL
+    host = (sp.hostname or "").lower()
+    path = sp.path or ""
+    if not host:
+        return DEFAULT_WEB_URL
+    # Heal legacy, placeholder, or GitHub-repo links back to official GitHub Pages
+    if "pokelocke" in host or host == "github.com":
+        return DEFAULT_WEB_URL
+    if host == "aleqpneo07.github.io":
+        if not path or path == "/" or "pokedata-dex" in path.lower() or path.rstrip("/").lower() == "/pokedata-locke":
+            return DEFAULT_WEB_URL
+    if not path.endswith("/") and not Path(path).suffix:
+        txt = f"{txt.rstrip('/')}/"
+    return txt
 
 EMULATOR_DEFS = [
     {
@@ -426,6 +454,7 @@ class LauncherBackend:
             "gyBox": 0,
             "interval": 2.0,
             "webUrl": DEFAULT_WEB_URL,
+            "autoUpdate": True,
             "language": "es",
             "sound": True,
             "accentColor": "#3b82f6",
@@ -438,6 +467,7 @@ class LauncherBackend:
         }
         raw_s = _read_json(self.session_path, {})
         self.session: dict[str, Any] = {**default_session, **(raw_s if isinstance(raw_s, dict) else {})}
+        self.session["webUrl"] = _normalize_web_url(self.session.get("webUrl"))
         if not isinstance(self.session.get("emulators"), dict):
             self.session["emulators"] = dict(self.emus_detected)
 
@@ -476,7 +506,24 @@ class LauncherBackend:
             def _bg_check() -> None:
                 time.sleep(2.5)
                 try:
-                    self.check_for_updates(silent=True)
+                    info = self.check_for_updates(silent=True)
+                    if (
+                        info.get("hasUpdate")
+                        and getattr(sys, "frozen", False)
+                        and self.session.get("autoUpdate", True)
+                        and (self.emu_proc is None or self.emu_proc.poll() is not None)
+                    ):
+                        self.update_info["status"] = "updating"
+                        self.update_info["message"] = (
+                            f"Descargando actualización {info.get('latestVersion')} automáticamente…"
+                        )
+                        try:
+                            self.download_and_apply_update()
+                        except Exception as up_err:
+                            self.update_info["status"] = "update_available"
+                            self.update_info["message"] = (
+                                f"Nueva versión disponible: {info.get('latestVersion')} ({up_err})"
+                            )
                 except Exception:
                     pass
             threading.Thread(target=_bg_check, daemon=True).start()
@@ -528,6 +575,43 @@ class LauncherBackend:
             "updateInfo": self.update_info,
             "isFrozen": bool(getattr(sys, "frozen", False)),
             "latestDownloadUrl": LATEST_DOWNLOAD_URL,
+            "defaultWebUrl": DEFAULT_WEB_URL,
+            "resolvedWebUrl": self._build_web_url("web"),
+            "resolvedInviteUrl": self._build_web_url("room"),
+        }
+
+    def _build_web_url(self, target: str = "web") -> str:
+        base = _normalize_web_url(self.session.get("webUrl"))
+        sep = "&" if "?" in base else "?"
+        if target == "changelog":
+            return f"{base}{sep}tab=changelog"
+        if target == "room":
+            room = self._resolve_room()
+            db = (self.session.get("dbUrl") or "").strip()
+            if room and db:
+                return f"{base}{sep}room={urllib.parse.quote(room)}&db={urllib.parse.quote(db)}"
+        return base
+
+    def backup_save(self, game_id: str | None = None, save_str: str = "") -> dict[str, Any]:
+        target_str = str(save_str or "").strip()
+        if not target_str:
+            g = self._find_game(game_id)
+            target_str = str(g.get("savePath") or "") if g else ""
+        if not target_str:
+            raise ValueError("Vincula un archivo de guardado (.dsv/.sav) primero en Biblioteca.")
+        src = Path(target_str)
+        if not src.exists():
+            raise FileNotFoundError(f"No existe el archivo de guardado: {src}")
+        backups_dir = self.data_dir / "backups"
+        backups_dir.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        dst = backups_dir / f"{src.stem}_{stamp}{src.suffix}"
+        shutil.copy2(src, dst)
+        return {
+            "ok": True,
+            "path": str(dst),
+            "fileName": dst.name,
+            "sizeBytes": dst.stat().st_size,
         }
 
     def check_for_updates(self, silent: bool = False, api_url: str | None = None) -> dict[str, Any]:
@@ -676,6 +760,8 @@ class LauncherBackend:
                 self.session[k] = v
             if "roomCode" in patch:
                 self.session["roomCode"] = sw.normalize_room_code(str(patch["roomCode"]))
+            if "webUrl" in patch:
+                self.session["webUrl"] = _normalize_web_url(patch["webUrl"])
             _write_json(self.session_path, self.session)
         return self.session
 
@@ -1094,13 +1180,13 @@ def make_handler(backend: LauncherBackend):
                         cfg = json.loads(Path(res["path"]).read_text(encoding="utf-8"))
                         return self._send_json({"config": cfg})
                     return self._send_json({"config": None})
+                if p == "/api/backup-save":
+                    return self._send_json(backend.backup_save(body.get("id"), str(body.get("savePath") or "")))
                 if p == "/api/open-web":
-                    base = (backend.session.get("webUrl") or DEFAULT_WEB_URL).strip()
-                    room = backend._resolve_room()
-                    db = (backend.session.get("dbUrl") or "").strip()
-                    url = f"{base}{'&' if '?' in base else '?'}room={urllib.parse.quote(room)}&db={urllib.parse.quote(db)}" if room and db else base
+                    target = str(body.get("target") or "web").strip().lower()
+                    url = backend._build_web_url(target)
                     webbrowser.open(url)
-                    return self._send_json({"ok": True})
+                    return self._send_json({"ok": True, "url": url})
                 if p == "/api/open-url":
                     url = str(body.get("url") or "")
                     if url.startswith(("https://", "http://")):
@@ -1141,10 +1227,31 @@ def run_self_test() -> int:
                     assert st.get("appVersion") == APP_VERSION
                     assert isinstance(st.get("updateInfo"), dict)
                     assert st.get("latestDownloadUrl") == LATEST_DOWNLOAD_URL
-        assert _parse_semver("v2.2.0") > _parse_semver(APP_VERSION)
+                    assert st.get("resolvedWebUrl") == DEFAULT_WEB_URL
+                    assert st.get("defaultWebUrl") == DEFAULT_WEB_URL
+        assert _parse_semver("v2.3.0") > _parse_semver(APP_VERSION)
+        assert _normalize_web_url("") == DEFAULT_WEB_URL
+        assert _normalize_web_url("https://aleqpneo07.github.io/pokedata-dex/") == DEFAULT_WEB_URL
+        assert _normalize_web_url("https://aleqpneo07.github.io/pokedata-locke") == DEFAULT_WEB_URL
+        assert _normalize_web_url("https://pokelocke.com/login") == DEFAULT_WEB_URL
+        assert _normalize_web_url("http://127.0.0.1:8799/") == "http://127.0.0.1:8799/"
+        assert backend._build_web_url("web") == DEFAULT_WEB_URL
+        assert backend._build_web_url("changelog") == f"{DEFAULT_WEB_URL}?tab=changelog"
+        with tempfile.NamedTemporaryFile(suffix=".dsv", delete=False) as tf:
+            tf.write(b"SAVETEST")
+            tf_path = Path(tf.name)
+        bak_path: Path | None = None
+        try:
+            bak_res = backend.backup_save(save_str=str(tf_path))
+            bak_path = Path(bak_res["path"])
+            assert bak_res["ok"] and bak_path.exists() and bak_path.read_bytes() == b"SAVETEST"
+        finally:
+            tf_path.unlink(missing_ok=True)
+            if bak_path:
+                bak_path.unlink(missing_ok=True)
         sp = load_species_by_id()
         missions = evaluate_auto_missions_py({"team": [{"speciesId": "meowscarada", "level": 40, "nickname": "Flor", "isShiny": True}], "economy": sw.create_default_economy_state()}, sp)
-        assert len(missions) == 12
+        assert len(missions) == len(AUTO_MISSIONS_DEF)
         assert (UI_DIR / "index.html").exists()
         assert (ASSETS_DIR / "logo.ico").exists()
         if sys.stdout is not None:

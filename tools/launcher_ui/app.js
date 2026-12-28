@@ -404,7 +404,7 @@
     const dot = $("#topbar-room-dot");
     dot.className = "status-dot " + (S.state?.watcher?.active ? "is-ok" : hasCloud ? "is-ok" : "is-warn");
     const verEl = $("#sidebar-version");
-    if (verEl) verEl.textContent = `v${S.state?.appVersion || "2.1.0"}`;
+    if (verEl) verEl.textContent = `v${S.state?.appVersion || "2.2.0"}`;
   }
 
   function openModal({ title, bodyHtml, footHtml = "", onBind = null }) {
@@ -460,12 +460,14 @@
     const room = game?.roomCode || S.state.session?.roomCode || ls.room || "LOCAL";
     const hasFirebase = Boolean((S.state.session?.dbUrl || "").trim());
     const coins = Number(eco.coins ?? 0);
+    const webUrl = S.state.resolvedWebUrl || S.state.defaultWebUrl || "https://aleqpneo07.github.io/pokedata-locke/";
+    const inviteUrl = S.state.resolvedInviteUrl || webUrl;
     const upd = S.state.updateInfo || {};
     const updateBannerHtml = upd.hasUpdate
       ? `<div class="update-banner glass-card">
            <div class="update-banner-text">
              <strong>⬆ Nueva versión disponible: ${esc(upd.latestVersion || "")}</strong>
-             <span class="muted">Tienes v${esc(S.state.appVersion || "2.1.0")} instalada</span>
+             <span class="muted">Tienes v${esc(S.state.appVersion || "2.2.0")} instalada</span>
            </div>
            <div class="row-wrap">
              <button type="button" class="btn btn-accent" id="home-btn-upd-install">⬇ Actualizar ahora</button>
@@ -527,6 +529,7 @@
             </div>
             <div class="row-wrap">
               ${!hasFirebase ? `<button type="button" class="btn btn-accent" id="home-btn-cfg-fb">⚙ Configurar Firebase</button>` : ""}
+              ${game?.savePath ? `<button type="button" class="btn" id="home-btn-backup">🛡️ Backup .sav</button>` : ""}
               <button type="button" class="btn" id="home-btn-why">¿Por qué no sube?</button>
               <button type="button" class="btn" id="home-btn-log">Abrir registro</button>
               <button type="button" class="btn" id="home-btn-sync">↻ Sincronizar ahora</button>
@@ -534,16 +537,25 @@
           </div>
         </div>
 
-        <button type="button" class="glass-card open-web-bar" id="home-btn-web">
-          <div class="open-web-left">
-            <div class="open-web-icon">⌂</div>
-            <div>
-              <strong style="display:block;font-size:13.5px">Abrir web</strong>
-              <span class="muted" style="font-size:12px">Gestiona salas, misiones, ruleta, tienda e intercambios.</span>
+        <div class="glass-card" style="padding:14px 16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <button type="button" class="open-web-bar" id="home-btn-web" style="background:transparent;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;flex:1;min-width:240px">
+              <div class="open-web-left">
+                <div class="open-web-icon">⌂</div>
+                <div>
+                  <strong style="display:block;font-size:13.5px">Abrir web oficial</strong>
+                  <span class="muted mono" style="font-size:11.5px;display:block">${esc(webUrl)}</span>
+                </div>
+              </div>
+              <span class="muted" style="font-size:16px">→</span>
+            </button>
+            <div class="row-wrap">
+              ${hasFirebase ? `<button type="button" class="btn btn-accent" id="home-btn-web-room">🔗 Mi Sala</button>` : ""}
+              <button type="button" class="btn" id="home-btn-copy-link">📋 Copiar enlace</button>
+              <button type="button" class="btn" id="home-btn-web-notes">📝 Notas</button>
             </div>
           </div>
-          <span class="muted" style="font-size:16px">→</span>
-        </button>
+        </div>
 
         <div class="accordion ${S.howToOpen ? "open" : ""}" id="home-howto">
           <button type="button" class="accordion-head" id="home-howto-toggle">
@@ -598,7 +610,38 @@
         await refreshState();
       } catch (e) { toast(e.message, "err"); }
     });
-    $("#home-btn-web")?.addEventListener("click", () => apiPost("/api/open-web"));
+    $("#home-btn-backup")?.addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/backup-save", { id: game?.id, savePath: game?.savePath || "" });
+        toast(`Backup creado: ${res.fileName}`);
+      } catch (e) { toast(e.message, "err"); }
+    });
+    $("#home-btn-web")?.addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/open-web", { target: "web" });
+        toast(`Abriendo ${res.url || webUrl}`);
+      } catch (e) { toast(e.message, "err"); }
+    });
+    $("#home-btn-web-room")?.addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/open-web", { target: "room" });
+        toast(`Abriendo sala en ${res.url || inviteUrl}`);
+      } catch (e) { toast(e.message, "err"); }
+    });
+    $("#home-btn-web-notes")?.addEventListener("click", async () => {
+      try {
+        await apiPost("/api/open-web", { target: "changelog" });
+        toast("Abriendo notas de actualización en la web");
+      } catch (e) { toast(e.message, "err"); }
+    });
+    $("#home-btn-copy-link")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(hasFirebase ? inviteUrl : webUrl);
+        toast(hasFirebase ? "Enlace de invitación de sala copiado" : "Enlace oficial de la web copiado");
+      } catch {
+        toast(hasFirebase ? inviteUrl : webUrl);
+      }
+    });
     $("#home-howto-toggle")?.addEventListener("click", () => {
       S.howToOpen = !S.howToOpen;
       renderHome();
@@ -726,6 +769,7 @@
         <div class="row-wrap">
           <button class="btn btn-accent" id="ga-play">▶ Jugar ahora</button>
           <button class="btn" id="ga-sync">↻ Sincronizar ahora</button>
+          ${game.savePath ? `<button class="btn" id="ga-backup">🛡️ Backup .sav</button>` : ""}
           <button class="btn" id="ga-edit">Editar</button>
           <button class="btn" id="ga-cover">Cambiar portada</button>
           <button class="btn btn-danger" id="ga-del">Quitar</button>
@@ -746,6 +790,12 @@
             const res = await apiPost("/api/sync/now", { id: game.id });
             toast(res.message || "Sync OK");
             await refreshState();
+          } catch (e) { toast(e.message, "err"); }
+        });
+        $("#ga-backup", box)?.addEventListener("click", async () => {
+          try {
+            const res = await apiPost("/api/backup-save", { id: game.id, savePath: game.savePath });
+            toast(`Backup creado: ${res.fileName}`);
           } catch (e) { toast(e.message, "err"); }
         });
         $("#ga-edit", box).addEventListener("click", () => {
@@ -884,6 +934,7 @@
     const isRedeemable = (it) => resolveEntryBb2Id(it) > 0;
     const visiblePockets = S.invPocket === "all" ? POCKETS : POCKETS.filter((p) => p.key === S.invPocket);
     const selectableUids = visiblePockets.flatMap((p) => byPocket[p.key].filter(isRedeemable).map((it) => it.uid));
+    const bb2ReadyUids = inv.filter((it) => !it.used && isRedeemable(it)).map((it) => it.uid);
 
     root.innerHTML = `
       <div class="page-head">
@@ -916,6 +967,7 @@
       <div class="glass-card inv-action-bar">
         <span>${S.invSelected.size ? `${S.invSelected.size} objeto(s) seleccionado(s)` : "Toca los objetos que quieras canjear"}</span>
         <div class="row-wrap">
+          ${bb2ReadyUids.length >= 2 ? `<button type="button" class="btn" id="inv-redeem-all-ready">⚡ Canjear todos listos (${bb2ReadyUids.length})</button>` : ""}
           <button type="button" class="btn" id="inv-sel-all" ${selectableUids.length ? "" : "disabled"}>Seleccionar todo</button>
           <button type="button" class="btn btn-accent" id="inv-redeem" ${S.invSelected.size ? "" : "disabled"}>Canjear seleccionados</button>
         </div>
@@ -1020,6 +1072,16 @@
       if (S.invSelected.size === selectableUids.length) S.invSelected.clear();
       else selectableUids.forEach((u) => S.invSelected.add(u));
       renderInventory();
+    });
+    $("#inv-redeem-all-ready")?.addEventListener("click", async () => {
+      if (!bb2ReadyUids.length) return;
+      try {
+        const game = getContinueGame();
+        const res = await apiPost("/api/inventory/redeem", { selectedUids: bb2ReadyUids, savePath: game?.savePath || "" });
+        S.invSelected.clear();
+        toast(`Canjeados ${res.redeemed.length} objeto(s) listos con backup .bak`);
+        await refreshState();
+      } catch (e) { toast(e.message, "err"); }
     });
     $("#inv-redeem")?.addEventListener("click", async () => {
       const uids = [...S.invSelected];
@@ -1390,7 +1452,13 @@
           <div class="form-field"><label>Avatar</label><select class="select" id="st-avatar">${AVATARS.map((a) => `<option value="${a}" ${sess.avatar === a ? "selected" : ""}>${a}</option>`).join("")}</select></div>
           <div class="form-field"><label>Caja Cementerio (0-40)</label><input class="input" type="number" id="st-gy" min="0" max="40" value="${Number(sess.gyBox) || 0}" /></div>
           <div class="form-field"><label>Intervalo sync (s)</label><input class="input" type="number" step="0.5" min="0.8" max="30" id="st-int" value="${Number(sess.interval) || 2}" /></div>
-          <div class="form-field"><label>URL Web</label><input class="input" id="st-web" value="${esc(sess.webUrl || "")}" /></div>
+          <div class="form-field" style="grid-column:1 / -1">
+            <label>URL Web oficial</label>
+            <div class="row-wrap">
+              <input class="input" style="flex:1" id="st-web" value="${esc(S.state.resolvedWebUrl || sess.webUrl || "")}" />
+              <button type="button" class="btn" id="st-web-reset" title="Restaurar enlace oficial de GitHub Pages">Restaurar oficial</button>
+            </div>
+          </div>
         </div>
         <div class="row-wrap" style="margin-top:12px">
           <button type="button" class="btn btn-accent" id="st-save-conn">Guardar conexión</button>
@@ -1421,19 +1489,20 @@
         "Actualizaciones",
         (() => {
           const upd = S.state.updateInfo || {};
-          const appVer = S.state.appVersion || "2.1.0";
+          const appVer = S.state.appVersion || "2.2.0";
           const statusLine = upd.hasUpdate
             ? `<span style="color:var(--ok);font-weight:700">⬆ Nueva versión disponible: ${esc(upd.latestVersion || "")}</span>`
             : upd.message
             ? `<span class="muted">${esc(upd.message)}</span>`
-            : `<span class="muted">Comprueba si hay una versión nueva publicada en GitHub Releases.</span>`;
+            : `<span class="muted">Cada actualización de la web compila automáticamente una versión nueva del Launcher.</span>`;
           return `<p class="accordion-desc">Versión instalada: <strong class="mono">v${esc(appVer)}</strong> (WebView2 Desktop).</p>
             <p class="accordion-desc" style="margin-top:-4px">${statusLine}</p>
+            <label class="opt-row" style="margin-bottom:10px"><input type="checkbox" id="st-autoupdate" ${sess.autoUpdate !== false ? "checked" : ""} /><span>Actualizar Launcher automáticamente al iniciar cuando la web publique nueva versión</span></label>
             <div class="row-wrap">
               <button type="button" class="btn" id="st-upd-check">↻ Buscar actualizaciones</button>
               ${upd.hasUpdate ? `<button type="button" class="btn btn-accent" id="st-upd-install">⬇ Actualizar ahora</button>` : ""}
               <button type="button" class="btn" id="st-upd-dl">⬇ Descarga manual (.exe)</button>
-              <button type="button" class="btn" id="st-check-web">Abrir web / Notas</button>
+              <button type="button" class="btn" id="st-check-web">📝 Ver Notas en la Web</button>
             </div>`;
         })()
       )}
@@ -1546,7 +1615,24 @@
         url: S.state.latestDownloadUrl || "https://github.com/aleqpneo07/pokedata-locke/releases/latest/download/PokeData-Launcher.exe",
       });
     });
-    $("#st-check-web")?.addEventListener("click", () => apiPost("/api/open-web"));
+    $("#st-web-reset")?.addEventListener("click", async () => {
+      const defUrl = S.state.defaultWebUrl || "https://aleqpneo07.github.io/pokedata-locke/";
+      $("#st-web").value = defUrl;
+      await apiPost("/api/session", { webUrl: defUrl });
+      toast("URL oficial restaurada");
+      await refreshState();
+    });
+    $("#st-autoupdate")?.addEventListener("change", async (e) => {
+      await apiPost("/api/session", { autoUpdate: e.target.checked });
+      S.state.session.autoUpdate = e.target.checked;
+      toast(e.target.checked ? "Auto-actualización activada" : "Auto-actualización manual", "ok");
+    });
+    $("#st-check-web")?.addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/open-web", { target: "changelog" });
+        toast(`Abriendo ${res.url || "notas en la web"}`);
+      } catch (e) { toast(e.message, "err"); }
+    });
     $("#st-lang")?.addEventListener("change", async (e) => {
       await apiPost("/api/session", { language: e.target.value });
       await refreshState();
