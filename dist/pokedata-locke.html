@@ -13033,6 +13033,29 @@ body {
   white-space: nowrap;
 }
 
+.ch-th-sort {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s ease;
+}
+
+.ch-th-sort:hover,
+.ch-th-sort.is-active {
+  color: var(--rf-cyan);
+}
+
+.ch-tier-tie-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--rf-cyan);
+  background: var(--rf-cyan-soft);
+  vertical-align: middle;
+}
+
 .ch-mu-table td,
 .ch-db-table td {
   padding: 10px 10px;
@@ -33017,16 +33040,33 @@ function _chvRenderPokemonRoster(ctx) {
   });
 
   filtered.sort((a, b) => {
-    if (sortKey === "bst") return (b.sp.bst || 0) - (a.sp.bst || 0);
-    if (sortKey === "spe") return (b.sp.stats?.spe || 0) - (a.sp.stats?.spe || 0);
-    if (sortKey === "num") return (a.sp.num || 0) - (b.sp.num || 0);
-    return (b.meta?.usage || 0) - (a.meta?.usage || 0);
+    if (sortKey === "bst") {
+      return (b.sp.bst || 0) - (a.sp.bst || 0) || (b.meta?.usage || 0) - (a.meta?.usage || 0);
+    }
+    if (sortKey === "spe") {
+      return (
+        (b.sp.stats?.spe || 0) - (a.sp.stats?.spe || 0) ||
+        (b.meta?.usage || 0) - (a.meta?.usage || 0) ||
+        (b.sp.bst || 0) - (a.sp.bst || 0)
+      );
+    }
+    if (sortKey === "num") {
+      return (a.sp.num || 0) - (b.sp.num || 0);
+    }
+    return (b.meta?.usage || 0) - (a.meta?.usage || 0) || (b.sp.bst || 0) - (a.sp.bst || 0);
   });
 
   const rowsHtml = filtered
     .slice(0, 120)
     .map(({ sp, meta }, idx) => {
       const isActive = sp.id === ch.selectedId;
+      const spe50 = calcChampionsStats6(sp.stats, {}, 0).spe;
+      const rightHtml =
+        sortKey === "spe"
+          ? `<span>Vel. ${spe50}</span><small class="dd-sub">Base ${sp.stats?.spe || 0}</small>`
+          : sortKey === "bst"
+          ? `<span>BST ${sp.bst}</span>${meta ? `<small class="dd-sub">${meta.usage.toFixed(1)}%</small>` : ""}`
+          : `<span>${meta ? `${meta.usage.toFixed(1)}%` : `BST ${sp.bst}`}</span>${meta ? _chvSegBar(Math.min(100, meta.usage * 1.7), 8, "is-amber") : ""}`;
       return `
         <button type="button" class="ch-roster-card ${isActive ? "active" : ""}" data-ch-select-mon="${_chvEsc(sp.id)}">
           <span class="ch-roster-rank">${meta ? `#${idx + 1}` : `#${sp.num}`}</span>
@@ -33036,8 +33076,7 @@ function _chvRenderPokemonRoster(ctx) {
             <div class="ch-roster-types">${(sp.types || []).map((t) => _chvTypeBadge(t, true)).join("")}</div>
           </div>
           <div class="ch-roster-usage">
-            <span>${meta ? `${meta.usage.toFixed(1)}%` : `BST ${sp.bst}`}</span>
-            ${meta ? _chvSegBar(Math.min(100, meta.usage * 1.7), 8, "is-amber") : ""}
+            ${rightHtml}
           </div>
         </button>
       `;
@@ -33535,6 +33574,7 @@ function _chvRenderPokemonView(ctx) {
           <div class="ch-tier-list">
             ${tiers.above.map((e) => `<button type="button" class="ch-tier-row" data-ch-select-mon="${_chvEsc(e.id)}"><span class="ch-tier-base">${e.baseSpe}</span><img data-ch-sp="${_chvEsc(e.id)}" alt="" class="ch-mini-sprite" /><span>${_chvEsc(e.nameEs)}</span><strong>${e.maxSpe}</strong></button>`).join("")}
             <div class="ch-tier-row is-self"><span class="ch-tier-base">${tiers.targetBase}</span><img data-ch-sp="${_chvEsc(sp.id)}" alt="" class="ch-mini-sprite" /><strong>${_chvEsc(sp.displayEs || sp.name)}</strong><strong>${tiers.targetMax}</strong></div>
+            ${(tiers.tied || []).map((e) => `<button type="button" class="ch-tier-row" data-ch-select-mon="${_chvEsc(e.id)}"><span class="ch-tier-base">${e.baseSpe}</span><img data-ch-sp="${_chvEsc(e.id)}" alt="" class="ch-mini-sprite" /><span>${_chvEsc(e.nameEs)} <span class="ch-tier-tie-tag">Empate</span></span><strong>${e.maxSpe}</strong></button>`).join("")}
             ${tiers.below.map((e) => `<button type="button" class="ch-tier-row" data-ch-select-mon="${_chvEsc(e.id)}"><span class="ch-tier-base">${e.baseSpe}</span><img data-ch-sp="${_chvEsc(e.id)}" alt="" class="ch-mini-sprite" /><span>${_chvEsc(e.nameEs)}</span><strong>${e.maxSpe}</strong></button>`).join("")}
           </div>
         </div>
@@ -34113,12 +34153,47 @@ function _chvRenderBuilderView(ctx) {
         if (megaOnly && sp.formCategory !== "mega") return false;
         return true;
       })
+      .map(({ sp, meta }) => ({
+        sp,
+        meta,
+        s50: calcChampionsStats6(sp.stats, {}, 0),
+        maxSpe: calcChampionsSpeedBenchmarks(sp.stats?.spe).maxPlus.val,
+      }))
       .sort((a, b) => {
-        if (sortKey === "spe") return (b.sp.stats?.spe || 0) - (a.sp.stats?.spe || 0);
-        if (sortKey === "bst") return (b.sp.bst || 0) - (a.sp.bst || 0);
-        if (sortKey === "num") return (a.sp.num || 0) - (b.sp.num || 0);
-        return (b.meta?.usage || 0) - (a.meta?.usage || 0) || (b.sp.bst || 0) - (a.sp.bst || 0);
+        if (sortKey === "spe") {
+          return (
+            (b.s50.spe - a.s50.spe) ||
+            (b.meta?.usage || 0) - (a.meta?.usage || 0) ||
+            (b.s50.total - a.s50.total)
+          );
+        }
+        if (["hp", "atk", "def", "spa", "spd"].includes(sortKey)) {
+          return (
+            (b.s50[sortKey] - a.s50[sortKey]) ||
+            (b.meta?.usage || 0) - (a.meta?.usage || 0) ||
+            (b.s50.total - a.s50.total)
+          );
+        }
+        if (sortKey === "bst") {
+          return (
+            (b.s50.total - a.s50.total) ||
+            (b.sp.bst || 0) - (a.sp.bst || 0) ||
+            (b.meta?.usage || 0) - (a.meta?.usage || 0)
+          );
+        }
+        if (sortKey === "num") {
+          return (a.sp.num || 0) - (b.sp.num || 0) || a.sp.name.localeCompare(b.sp.name);
+        }
+        return (
+          (b.meta?.usage || 0) - (a.meta?.usage || 0) ||
+          (b.s50.total - a.s50.total) ||
+          (a.sp.num || 0) - (b.sp.num || 0)
+        );
       });
+    const _chvThSort = (col, label) => {
+      const act = sortKey === col;
+      return `<th class="ch-th-sort ${act ? "is-active" : ""}" data-ch-b-sort-col="${col}" title="Ordenar por ${label} (mayor a menor)">${label}${act ? " ▼" : ""}</th>`;
+    };
     mainLeftHtml = `
       <div class="ch-panel">
         <div class="ch-panel-head">
@@ -34130,27 +34205,32 @@ function _chvRenderBuilderView(ctx) {
             </select>
             <select id="ch-b-sort" class="select-input ch-select">
               <option value="usage" ${sortKey === "usage" ? "selected" : ""}>↕ Uso</option>
-              <option value="bst" ${sortKey === "bst" ? "selected" : ""}>↕ BST</option>
-              <option value="spe" ${sortKey === "spe" ? "selected" : ""}>↕ Velocidad</option>
+              <option value="spe" ${sortKey === "spe" ? "selected" : ""}>↕ Velocidad (Nv. 50)</option>
+              <option value="bst" ${sortKey === "bst" ? "selected" : ""}>↕ Total Nv. 50</option>
               <option value="num" ${sortKey === "num" ? "selected" : ""}>↕ N.º Dex</option>
+              <option value="hp" ${sortKey === "hp" ? "selected" : ""}>↕ PS</option>
+              <option value="atk" ${sortKey === "atk" ? "selected" : ""}>↕ Ataque</option>
+              <option value="def" ${sortKey === "def" ? "selected" : ""}>↕ Defensa</option>
+              <option value="spa" ${sortKey === "spa" ? "selected" : ""}>↕ At. Esp.</option>
+              <option value="spd" ${sortKey === "spd" ? "selected" : ""}>↕ Def. Esp.</option>
             </select>
             <label class="check-inline"><input type="checkbox" id="ch-b-mega" ${megaOnly ? "checked" : ""} /> Megas</label>
             <label class="check-inline"><input type="checkbox" id="ch-b-all-dex" ${allDex ? "checked" : ""} /> Dex completa (1379)</label>
           </div>
         </div>
-        <input type="text" id="ch-b-search" class="text-input ch-input" style="margin-bottom:10px" value="${_chvEsc(ch.builderQuery || "")}" placeholder="Buscar Pokémon, Mega o #…" autocomplete="off" />
+        <input type="text" id="ch-b-search" class="text-input ch-input" style="margin-bottom:6px" value="${_chvEsc(ch.builderQuery || "")}" placeholder="Buscar Pokémon, Mega o #…" autocomplete="off" />
+        <p class="dd-sub" style="margin:0 0 8px">Stats al Nv. 50 sin inversión (0 SP, naturaleza neutra) · Al añadir al equipo se carga su set de torneo.</p>
         <div class="ch-table-scroll" style="max-height:430px">
           <table class="ch-db-table ch-b-table">
-            <thead><tr><th>Pokémon</th><th>Uso</th><th>PS</th><th>ATQ</th><th>DEF</th><th>ATE</th><th>DFE</th><th>VEL</th><th>Total</th><th></th></tr></thead>
+            <thead><tr><th>Pokémon</th>${_chvThSort("usage", "Uso")}${_chvThSort("hp", "PS")}${_chvThSort("atk", "ATQ")}${_chvThSort("def", "DEF")}${_chvThSort("spa", "ATE")}${_chvThSort("spd", "DFE")}${_chvThSort("spe", "VEL")}${_chvThSort("bst", "Total")}<th></th></tr></thead>
             <tbody>
               ${rows
                 .slice(0, 120)
-                .map(({ sp, meta }) => {
-                  const s50 = calcChampionsStats6(sp.stats, meta?.spreads?.[0]?.sp || {}, meta?.spreads?.[0]?.nature || 0);
+                .map(({ sp, meta, s50, maxSpe }) => {
                   return `<tr data-ch-b-preview="${_chvEsc(sp.id)}" class="${pvSp?.id === sp.id ? "is-selected" : ""}">
                     <td><div class="ch-mu-opp"><img data-ch-sp="${_chvEsc(sp.id)}" alt="" class="ch-mini-sprite" /><div><strong>${_chvEsc(sp.displayEs || sp.name)}</strong><div class="ch-roster-types">${(sp.types || []).map((t) => _chvTypeBadge(t, true)).join("")}</div></div></div></td>
                     <td>${meta ? `<div class="ch-usage-cell"><strong>${meta.usage.toFixed(1)}%</strong>${_chvSegBar(Math.min(100, meta.usage * 1.6), 8, "is-amber")}</div>` : `<span class="dd-sub">#${sp.num}</span>`}</td>
-                    <td style="color:#4ade80">${s50.hp}</td><td style="color:#f87171">${s50.atk}</td><td style="color:#facc15">${s50.def}</td><td style="color:#60a5fa">${s50.spa}</td><td style="color:#a78bfa">${s50.spd}</td><td style="color:#f472b6">${s50.spe}</td>
+                    <td style="color:#4ade80">${s50.hp}</td><td style="color:#f87171">${s50.atk}</td><td style="color:#facc15">${s50.def}</td><td style="color:#60a5fa">${s50.spa}</td><td style="color:#a78bfa">${s50.spd}</td><td style="color:#f472b6" title="Base ${sp.stats?.spe ?? 0} · Nv.50 (0 SP): ${s50.spe} · Máx. (+Vel 32 SP): ${maxSpe}">${s50.spe}</td>
                     <td><strong>${s50.total}</strong></td>
                     <td><button type="button" class="mini-btn" data-ch-b-add="${_chvEsc(sp.id)}" title="Añadir a la ranura ${activeSlot + 1}">+</button></td>
                   </tr>`;
@@ -34737,6 +34817,9 @@ function renderChampionsHub(container, ctx) {
   container.querySelector("#ch-b-search")?.addEventListener("input", (e) => ctx.onBuilderSearch?.(e.target.value, "ch-b-search"));
   container.querySelector("#ch-b-type")?.addEventListener("change", (e) => ctx.onBuilderFilter?.({ builderType: e.target.value }));
   container.querySelector("#ch-b-sort")?.addEventListener("change", (e) => ctx.onBuilderSort?.(e.target.value));
+  container.querySelectorAll("[data-ch-b-sort-col]").forEach((th) =>
+    th.addEventListener("click", () => ctx.onBuilderSort?.(th.dataset.chBSortCol))
+  );
   container.querySelector("#ch-b-mega")?.addEventListener("change", (e) => ctx.onBuilderFilter?.({ builderMegaOnly: e.target.checked }));
   container.querySelector("#ch-b-all-dex")?.addEventListener("change", (e) => ctx.onBuilderFilter?.({ builderAllDex: e.target.checked }));
   container.querySelectorAll("[data-ch-b-preview]").forEach((tr) =>

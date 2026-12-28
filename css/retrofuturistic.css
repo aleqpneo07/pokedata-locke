@@ -1790,6 +1790,29 @@ body {
   white-space: nowrap;
 }
 
+.ch-th-sort {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s ease;
+}
+
+.ch-th-sort:hover,
+.ch-th-sort.is-active {
+  color: var(--rf-cyan);
+}
+
+.ch-tier-tie-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--rf-cyan);
+  background: var(--rf-cyan-soft);
+  vertical-align: middle;
+}
+
 .ch-mu-table td,
 .ch-db-table td {
   padding: 10px 10px;
